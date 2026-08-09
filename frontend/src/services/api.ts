@@ -1,0 +1,267 @@
+import type {
+  AdminDashboard,
+  ApiResponse,
+  AuthResponse,
+  Batch,
+  BatchAttendance,
+  Course,
+  Notice,
+  PageResponse,
+  Plan,
+  Student,
+  StudyMaterial,
+  Subject,
+  SuperAdminDashboard,
+  Teacher,
+  Tenant,
+} from "@/types";
+
+const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080";
+
+class ApiClient {
+  private getToken(): string | null {
+    if (typeof window === "undefined") return null;
+    return localStorage.getItem("accessToken");
+  }
+
+  private async request<T>(path: string, options: RequestInit = {}): Promise<T> {
+    const token = this.getToken();
+    const headers: HeadersInit = {
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...options.headers,
+    };
+
+    const response = await fetch(`${API_BASE}${path}`, { ...options, headers });
+    const data: ApiResponse<T> = await response.json();
+
+    if (!response.ok || !data.success) {
+      throw new Error(data.error?.message || "Request failed");
+    }
+
+    return data.data;
+  }
+
+  // Auth
+  login(email: string, password: string) {
+    return this.request<AuthResponse>("/api/v1/auth/login", {
+      method: "POST",
+      body: JSON.stringify({ email, password }),
+    });
+  }
+
+  getMe() {
+    return this.request<AuthResponse["user"]>("/api/v1/auth/me");
+  }
+
+  // Super Admin
+  getTenants() {
+    return this.request<Tenant[]>("/api/v1/admin/tenants");
+  }
+
+  createTenant(data: Record<string, unknown>) {
+    return this.request<Tenant>("/api/v1/admin/tenants", {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
+  }
+
+  updateTenantStatus(id: number, status: string) {
+    return this.request<Tenant>(`/api/v1/admin/tenants/${id}/status`, {
+      method: "PATCH",
+      body: JSON.stringify({ status }),
+    });
+  }
+
+  getPlans() {
+    return this.request<Plan[]>("/api/v1/admin/plans");
+  }
+
+  getSuperAdminDashboard() {
+    return this.request<SuperAdminDashboard>("/api/v1/dashboard/super-admin");
+  }
+
+  // Institute Admin
+  getAdminDashboard() {
+    return this.request<AdminDashboard>("/api/v1/dashboard/admin");
+  }
+
+  getStudents(page = 0, search?: string) {
+    const params = new URLSearchParams({ page: String(page), size: "20" });
+    if (search) params.set("search", search);
+    return this.request<PageResponse<Student>>(`/api/v1/students?${params}`);
+  }
+
+  createStudent(data: Record<string, unknown>) {
+    return this.request<Student>("/api/v1/students", {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
+  }
+
+  updateStudent(id: number, data: Record<string, unknown>) {
+    return this.request<Student>(`/api/v1/students/${id}`, {
+      method: "PUT",
+      body: JSON.stringify(data),
+    });
+  }
+
+  deleteStudent(id: number) {
+    return this.request<void>(`/api/v1/students/${id}`, { method: "DELETE" });
+  }
+
+  getTeachers() {
+    return this.request<Teacher[]>("/api/v1/teachers");
+  }
+
+  createTeacher(data: Record<string, unknown>) {
+    return this.request<Teacher>("/api/v1/teachers", {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
+  }
+
+  updateTeacher(id: number, data: Record<string, unknown>) {
+    return this.request<Teacher>(`/api/v1/teachers/${id}`, {
+      method: "PUT",
+      body: JSON.stringify(data),
+    });
+  }
+
+  deleteTeacher(id: number) {
+    return this.request<void>(`/api/v1/teachers/${id}`, { method: "DELETE" });
+  }
+
+  getCourses() {
+    return this.request<Course[]>("/api/v1/courses");
+  }
+
+  createCourse(data: Record<string, unknown>) {
+    return this.request<Course>("/api/v1/courses", {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
+  }
+
+  updateCourse(id: number, data: Record<string, unknown>) {
+    return this.request<Course>(`/api/v1/courses/${id}`, {
+      method: "PUT",
+      body: JSON.stringify(data),
+    });
+  }
+
+  deleteCourse(id: number) {
+    return this.request<void>(`/api/v1/courses/${id}`, { method: "DELETE" });
+  }
+
+  getSubjects(courseId: number) {
+    return this.request<Subject[]>(`/api/v1/courses/${courseId}/subjects`);
+  }
+
+  createSubject(courseId: number, data: Record<string, unknown>) {
+    return this.request<Subject>(`/api/v1/courses/${courseId}/subjects`, {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
+  }
+
+  deleteSubject(id: number) {
+    return this.request<void>(`/api/v1/subjects/${id}`, { method: "DELETE" });
+  }
+
+  getBatches() {
+    return this.request<Batch[]>("/api/v1/batches");
+  }
+
+  createBatch(data: Record<string, unknown>) {
+    return this.request<Batch>("/api/v1/batches", {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
+  }
+
+  updateBatch(id: number, data: Record<string, unknown>) {
+    return this.request<Batch>(`/api/v1/batches/${id}`, {
+      method: "PUT",
+      body: JSON.stringify(data),
+    });
+  }
+
+  deleteBatch(id: number) {
+    return this.request<void>(`/api/v1/batches/${id}`, { method: "DELETE" });
+  }
+
+  assignStudentsToBatch(batchId: number, studentIds: number[]) {
+    return this.request<Batch>(`/api/v1/batches/${batchId}/students`, {
+      method: "POST",
+      body: JSON.stringify({ studentIds }),
+    });
+  }
+
+  // Phase 2 — Attendance
+  getBatchAttendance(batchId: number, date: string) {
+    return this.request<BatchAttendance>(
+      `/api/v1/batches/${batchId}/attendance?date=${date}`
+    );
+  }
+
+  saveBatchAttendance(
+    batchId: number,
+    date: string,
+    records: { studentId: number; status: string }[]
+  ) {
+    return this.request<BatchAttendance>(`/api/v1/batches/${batchId}/attendance`, {
+      method: "POST",
+      body: JSON.stringify({ date, records }),
+    });
+  }
+
+  // Phase 2 — Notices
+  getNotices() {
+    return this.request<Notice[]>("/api/v1/notices");
+  }
+
+  createNotice(data: Record<string, unknown>) {
+    return this.request<Notice>("/api/v1/notices", {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
+  }
+
+  updateNotice(id: number, data: Record<string, unknown>) {
+    return this.request<Notice>(`/api/v1/notices/${id}`, {
+      method: "PUT",
+      body: JSON.stringify(data),
+    });
+  }
+
+  publishNotice(id: number) {
+    return this.request<Notice>(`/api/v1/notices/${id}/publish`, { method: "POST" });
+  }
+
+  deleteNotice(id: number) {
+    return this.request<void>(`/api/v1/notices/${id}`, { method: "DELETE" });
+  }
+
+  // Phase 2 — Study Material
+  getMaterials(courseId?: number, batchId?: number) {
+    const params = new URLSearchParams();
+    if (courseId) params.set("courseId", String(courseId));
+    if (batchId) params.set("batchId", String(batchId));
+    const qs = params.toString();
+    return this.request<StudyMaterial[]>(`/api/v1/materials${qs ? `?${qs}` : ""}`);
+  }
+
+  createMaterial(data: Record<string, unknown>) {
+    return this.request<StudyMaterial>("/api/v1/materials", {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
+  }
+
+  deleteMaterial(id: number) {
+    return this.request<void>(`/api/v1/materials/${id}`, { method: "DELETE" });
+  }
+}
+
+export const api = new ApiClient();

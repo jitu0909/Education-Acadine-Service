@@ -1,0 +1,172 @@
+"use client";
+
+import { DashboardLayout } from "@/components/layout/DashboardLayout";
+import { Button } from "@/components/ui/Button";
+import { Input } from "@/components/ui/Input";
+import { Modal, ModalFooter, Select } from "@/components/ui/Modal";
+import { PageHeader, Table, TableCell, TableRow } from "@/components/ui/Table";
+import { useAuth } from "@/hooks/useAuth";
+import { api } from "@/services/api";
+import type { Batch, Course, Student, Teacher } from "@/types";
+import { Pencil, Plus, Trash2, UserPlus } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+
+export default function BatchesPage() {
+  const { user, loading } = useAuth();
+  const router = useRouter();
+  const [batches, setBatches] = useState<Batch[]>([]);
+  const [courses, setCourses] = useState<Course[]>([]);
+  const [teachers, setTeachers] = useState<Teacher[]>([]);
+  const [students, setStudents] = useState<Student[]>([]);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [assignModal, setAssignModal] = useState(false);
+  const [selectedBatch, setSelectedBatch] = useState<Batch | null>(null);
+  const [selectedStudentIds, setSelectedStudentIds] = useState<number[]>([]);
+  const [editing, setEditing] = useState<Batch | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [form, setForm] = useState({
+    name: "",
+    courseId: "",
+    teacherId: "",
+    startDate: "",
+    endDate: "",
+  });
+
+  useEffect(() => {
+    if (!loading && !user) router.replace("/login");
+  }, [user, loading, router]);
+
+  const load = () => {
+    api.getBatches().then(setBatches).catch(console.error);
+    api.getCourses().then(setCourses).catch(console.error);
+    api.getTeachers().then(setTeachers).catch(console.error);
+    api.getStudents().then((r) => setStudents(r.content)).catch(console.error);
+  };
+
+  useEffect(() => { if (user) load(); }, [user]);
+
+  const openCreate = () => {
+    setEditing(null);
+    setForm({ name: "", courseId: "", teacherId: "", startDate: "", endDate: "" });
+    setModalOpen(true);
+  };
+
+  const openEdit = (b: Batch) => {
+    setEditing(b);
+    setForm({
+      name: b.name,
+      courseId: String(b.courseId),
+      teacherId: b.teacherId ? String(b.teacherId) : "",
+      startDate: b.startDate || "",
+      endDate: b.endDate || "",
+    });
+    setModalOpen(true);
+  };
+
+  const handleSubmit = async () => {
+    setSubmitting(true);
+    try {
+      const payload = {
+        name: form.name,
+        courseId: Number(form.courseId),
+        teacherId: form.teacherId ? Number(form.teacherId) : null,
+        startDate: form.startDate || null,
+        endDate: form.endDate || null,
+      };
+      if (editing) await api.updateBatch(editing.id, payload);
+      else await api.createBatch(payload);
+      setModalOpen(false);
+      load();
+    } catch (err) {
+      alert(err instanceof Error ? err.message : "Failed");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const openAssign = (batch: Batch) => {
+    setSelectedBatch(batch);
+    setSelectedStudentIds([]);
+    setAssignModal(true);
+  };
+
+  const handleAssign = async () => {
+    if (!selectedBatch) return;
+    setSubmitting(true);
+    try {
+      await api.assignStudentsToBatch(selectedBatch.id, selectedStudentIds);
+      setAssignModal(false);
+      load();
+    } catch (err) {
+      alert(err instanceof Error ? err.message : "Failed");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const toggleStudent = (id: number) => {
+    setSelectedStudentIds((prev) =>
+      prev.includes(id) ? prev.filter((s) => s !== id) : [...prev, id]
+    );
+  };
+
+  if (loading || !user) return null;
+
+  return (
+    <DashboardLayout title="Batches">
+      <PageHeader
+        title="Batches"
+        description="Manage class batches"
+        action={<Button onClick={openCreate}><Plus className="mr-2 h-4 w-4" />Add Batch</Button>}
+      />
+
+      <Table headers={["Name", "Course", "Teacher", "Students", "Actions"]} isEmpty={batches.length === 0}>
+        {batches.map((b) => (
+          <TableRow key={b.id}>
+            <TableCell className="font-medium">{b.name}</TableCell>
+            <TableCell>{b.courseName || "—"}</TableCell>
+            <TableCell>{b.teacherName || "—"}</TableCell>
+            <TableCell>{b.studentCount}</TableCell>
+            <TableCell>
+              <div className="flex gap-2">
+                <button onClick={() => openAssign(b)} className="text-slate-400 hover:text-green-600" title="Assign students">
+                  <UserPlus className="h-4 w-4" />
+                </button>
+                <button onClick={() => openEdit(b)} className="text-slate-400 hover:text-blue-600"><Pencil className="h-4 w-4" /></button>
+                <button onClick={async () => { if (confirm("Deactivate?")) { await api.deleteBatch(b.id); load(); } }} className="text-slate-400 hover:text-red-600"><Trash2 className="h-4 w-4" /></button>
+              </div>
+            </TableCell>
+          </TableRow>
+        ))}
+      </Table>
+
+      <Modal open={modalOpen} onClose={() => setModalOpen(false)} title={editing ? "Edit Batch" : "Add Batch"}
+        footer={<ModalFooter onCancel={() => setModalOpen(false)} onSubmit={handleSubmit} loading={submitting} />}>
+        <div className="space-y-4">
+          <Input label="Batch Name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Morning Batch — 12th Science" />
+          <Select label="Course" value={form.courseId} onChange={(v) => setForm({ ...form, courseId: v })}
+            options={courses.map((c) => ({ value: String(c.id), label: c.name }))} />
+          <Select label="Teacher" value={form.teacherId} onChange={(v) => setForm({ ...form, teacherId: v })}
+            options={teachers.map((t) => ({ value: String(t.id), label: t.name }))} />
+          <Input label="Start Date" type="date" value={form.startDate} onChange={(e) => setForm({ ...form, startDate: e.target.value })} />
+          <Input label="End Date" type="date" value={form.endDate} onChange={(e) => setForm({ ...form, endDate: e.target.value })} />
+        </div>
+      </Modal>
+
+      <Modal open={assignModal} onClose={() => setAssignModal(false)} title={`Assign Students — ${selectedBatch?.name}`}
+        footer={<ModalFooter onCancel={() => setAssignModal(false)} onSubmit={handleAssign} loading={submitting} submitLabel="Assign" />}>
+        <div className="max-h-64 space-y-2 overflow-y-auto">
+          {students.map((s) => (
+            <label key={s.id} className="flex items-center gap-3 rounded-lg border border-slate-100 px-3 py-2 hover:bg-slate-50">
+              <input type="checkbox" checked={selectedStudentIds.includes(s.id)} onChange={() => toggleStudent(s.id)} />
+              <span className="text-sm">{s.name}</span>
+              {s.batchName && <span className="text-xs text-slate-400">({s.batchName})</span>}
+            </label>
+          ))}
+          {students.length === 0 && <p className="text-sm text-slate-400">No students yet. Add students first.</p>}
+        </div>
+      </Modal>
+    </DashboardLayout>
+  );
+}

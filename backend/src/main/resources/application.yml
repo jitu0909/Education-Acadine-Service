@@ -1,0 +1,36 @@
+spring:
+  profiles:
+    active: local
+
+  application:
+    name: education-acadine-service
+
+server:
+  port: 8080
+
+app:
+  jwt:
+    secret: ${JWT_SECRET:acadine-dev-secret-change-in-production-min-256-bits-long-key-here}
+    access-token-expiration-ms: 3600000
+    refresh-token-expiration-ms: 604800000
+  cors:
+    allowed-origins: http://localhost:3000
+  # Future infrastructure (Phase 5+)
+  redis:
+    enabled: false
+    host: ${REDIS_HOST:localhost}
+    port: ${REDIS_PORT:6379}
+  storage:
+    type: local
+    s3:
+      bucket: ${S3_BUCKET:}
+      region: ${S3_REGION:ap-south-1}
+      endpoint: ${S3_ENDPOINT:}
+  ai:
+    enabled: false
+    provider: ${AI_PROVIDER:gemini}
+
+logging:
+  level:
+    com.acadine.education: DEBUG
+    org.springframework.security: INFO
