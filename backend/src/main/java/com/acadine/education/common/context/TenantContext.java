@@ -2,7 +2,8 @@ package com.acadine.education.common.context;
 
 /**
  * Thread-local holder for the current request's tenant ID.
- * Set by TenantContextFilter from JWT claims.
+ * Set by {@link com.acadine.education.auth.JwtAuthenticationFilter} from the
+ * authenticated user's institute (never from request body or query params).
  * Cleared after every request to prevent leakage.
  *
  * Future: TenantResolver can route to different datasources

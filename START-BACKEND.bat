@@ -1,10 +1,9 @@
 @echo off
 cd /d "%~dp0backend"
-echo Spring Boot + Java 21 + PostgreSQL
-echo Profile: local (default)
+set "JAVA_HOME=C:\Users\HP\AppData\Local\Programs\Eclipse Adoptium\jdk-21.0.9.10-hotspot"
+set "PATH=%JAVA_HOME%\bin;%PATH%"
+echo Spring Boot + Java 21
+echo Profile: h2 (embedded DB, no PostgreSQL required)
 echo.
-echo Make sure PostgreSQL is running and database 'acadine' exists.
-echo Run scripts\setup-postgres.sql once if not created yet.
-echo.
-mvn spring-boot:run -Dspring-boot.run.profiles=local
+mvn spring-boot:run -Dspring-boot.run.profiles=h2
 pause

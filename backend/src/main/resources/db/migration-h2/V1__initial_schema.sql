@@ -7,7 +7,7 @@ CREATE TABLE plans (
     billing_cycle   VARCHAR(20) NOT NULL DEFAULT 'MONTHLY',
     max_students    INT NOT NULL DEFAULT 100,
     max_teachers    INT NOT NULL DEFAULT 10,
-    features        VARCHAR(2000) DEFAULT '{}',
+    features        JSON DEFAULT '{}',
     status          VARCHAR(20) NOT NULL DEFAULT 'ACTIVE',
     created_at      TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at      TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP

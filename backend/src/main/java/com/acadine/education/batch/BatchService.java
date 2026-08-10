@@ -98,7 +98,6 @@ public class BatchService {
             if (!batchStudentRepository.existsByTenantIdAndBatchIdAndStudentId(
                     tenantId, batchId, studentId)) {
                 BatchStudent bs = new BatchStudent();
-                bs.setTenantId(tenantId);
                 bs.setBatchId(batchId);
                 bs.setStudentId(studentId);
                 bs.setEnrolledAt(Instant.now());

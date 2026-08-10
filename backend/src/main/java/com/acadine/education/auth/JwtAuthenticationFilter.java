@@ -43,8 +43,19 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                     new WebAuthenticationDetailsSource().buildDetails(request));
                 SecurityContextHolder.getContext().setAuthentication(authentication);
 
-                Long tenantId = jwtTokenProvider.getTenantId(token);
-                if (tenantId != null) {
+                if (!principal.isSuperAdmin()) {
+                    Long tenantId = principal.getTenantId();
+                    if (tenantId == null) {
+                        response.sendError(HttpServletResponse.SC_FORBIDDEN,
+                            "Institute user must belong to a tenant");
+                        return;
+                    }
+                    Long jwtTenantId = jwtTokenProvider.getTenantId(token);
+                    if (jwtTenantId != null && !jwtTenantId.equals(tenantId)) {
+                        response.sendError(HttpServletResponse.SC_UNAUTHORIZED,
+                            "Tenant mismatch in token");
+                        return;
+                    }
                     TenantContext.setTenantId(tenantId);
                 }
             }

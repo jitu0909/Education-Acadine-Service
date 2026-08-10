@@ -1,12 +1,12 @@
 package com.acadine.education.batch.repository;
 
 import com.acadine.education.batch.entity.BatchStudent;
-import org.springframework.data.jpa.repository.JpaRepository;
+import com.acadine.education.common.repository.TenantAwareRepository;
 
 import java.util.List;
 import java.util.Optional;
 
-public interface BatchStudentRepository extends JpaRepository<BatchStudent, Long> {
+public interface BatchStudentRepository extends TenantAwareRepository<BatchStudent> {
 
     List<BatchStudent> findAllByTenantIdAndBatchId(Long tenantId, Long batchId);
 

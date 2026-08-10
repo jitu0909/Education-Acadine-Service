@@ -40,7 +40,9 @@
 
 ## Multi-Tenancy Strategy
 
-### MVP: Shared Database, Shared Schema
+> Full specification: [`multi-tenancy-architecture.md`](multi-tenancy-architecture.md)
+
+### Phase 1: Shared Database, Shared Schema
 
 - **One** PostgreSQL database
 - **One** Spring Boot application

@@ -1,11 +1,14 @@
 # Database Design — Education Acadine Platform
 
+> **Authoritative multi-tenancy design:** See [`multi-tenancy-architecture.md`](multi-tenancy-architecture.md) for ERD, isolation strategy, indexes, migrations, and scaling (10 → 1,000+ institutes).
+
 ## Strategy
 
-- Single PostgreSQL database
+- Single PostgreSQL database (Phase 1 — no database-per-institute)
 - Shared schema with `tenant_id` on every tenant-owned table
 - Composite indexes on `(tenant_id, ...)` for query performance
-- Foreign keys scoped within tenant where applicable
+- Composite foreign keys to prevent cross-tenant references at DB level
+- Backend enforces tenant isolation via JWT → TenantContext (never trust frontend `tenant_id`)
 
 ## Entity Relationship
 
@@ -38,9 +41,13 @@ TENANT
 
 Later:
 ├── FEES, PAYMENTS
-├── ASSIGNMENTS, QUESTIONS, QUESTION_BANK
-├── TESTS, TEST_RESULTS, RESULTS
+├── ASSIGNMENTS
+├── TESTS, RESULTS
 ├── ANALYTICS, NOTIFICATIONS
+
+### Tenant-owned entities (mandatory tenant_id)
+
+Student · Teacher · Course · Subject · Batch · Attendance · StudyMaterial · Notice · Assignment · Test · Result · Fee · Payment
 ```
 
 ## Core Tables

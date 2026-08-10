@@ -37,6 +37,10 @@ public interface TenantAwareRepository<T extends BaseTenantEntity>
             .orElseThrow(() -> new ResourceNotFoundException(getEntityName(), id));
     }
 
+    default void deleteByIdForCurrentTenant(Long id) {
+        delete(getByIdForCurrentTenant(id));
+    }
+
     default Long requireTenantId() {
         Long tenantId = TenantContext.getTenantId();
         if (tenantId == null) {

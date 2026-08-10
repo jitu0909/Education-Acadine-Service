@@ -86,9 +86,6 @@ public class AttendanceService {
             attendance.setDate(request.getDate());
             attendance.setStatus(entry.getStatus());
             attendance.setMarkedBy(markedBy);
-            if (attendance.getTenantId() == null) {
-                attendance.setTenantId(tenantId);
-            }
             attendanceRepository.save(attendance);
         }
 
