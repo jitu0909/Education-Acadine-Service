@@ -115,9 +115,9 @@ export default function MaterialsPage() {
           <TableRow key={m.id}>
             <TableCell>
               <div>
-                <p className="font-medium text-slate-900">{m.title}</p>
+                <p className="font-medium text-foreground">{m.title}</p>
                 {m.description && (
-                  <p className="text-xs text-slate-500">{m.description}</p>
+                  <p className="text-xs text-muted-foreground">{m.description}</p>
                 )}
               </div>
             </TableCell>
@@ -129,7 +129,7 @@ export default function MaterialsPage() {
                 href={m.fileUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 text-blue-600 hover:underline"
+                className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
               >
                 Open <ExternalLink className="h-3 w-3" />
               </Link>
@@ -138,7 +138,7 @@ export default function MaterialsPage() {
               <TableCell>
                 <button
                   onClick={() => handleDelete(m.id)}
-                  className="text-slate-400 hover:text-red-600"
+                  className="rounded p-1.5 text-muted-foreground hover:bg-red-50 hover:text-destructive"
                 >
                   <Trash2 className="h-4 w-4" />
                 </button>
@@ -200,7 +200,7 @@ export default function MaterialsPage() {
               onChange={(e) => setForm({ ...form, fileUrl: e.target.value })}
               placeholder="https://drive.google.com/... or PDF link"
             />
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-muted-foreground">
               Paste a Google Drive, Dropbox, or any public file link. File upload coming later.
             </p>
           </div>

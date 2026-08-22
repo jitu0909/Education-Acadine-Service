@@ -12,6 +12,9 @@ export interface User {
   role: UserRole;
   tenantId: number | null;
   tenantName: string | null;
+  teacherId?: number | null;
+  studentId?: number | null;
+  batchId?: number | null;
 }
 
 export interface AuthResponse {
@@ -73,6 +76,8 @@ export interface Student {
   batchName?: string;
   admissionDate?: string;
   status: string;
+  loginEmail?: string;
+  hasLogin?: boolean;
 }
 
 export interface Teacher {
@@ -118,6 +123,47 @@ export interface AdminDashboard {
   teacherCount: number;
   courseCount: number;
   batchCount: number;
+  pendingFeeCount?: number;
+  pendingFeeAmount?: number;
+}
+
+export interface TeacherDashboard {
+  batchCount: number;
+  studentCount: number;
+  todayPresentCount: number;
+  batches: {
+    id: number;
+    name: string;
+    courseName?: string;
+    studentCount: number;
+    todayPresentCount: number;
+  }[];
+}
+
+export interface StudentDashboard {
+  batchId?: number;
+  batchName?: string;
+  courseName?: string;
+  teacherName?: string;
+  presentCount: number;
+  absentCount: number;
+  noticeCount: number;
+  pendingFeeCount?: number;
+  pendingFeeBalance?: number;
+  recentNotices: {
+    id: number;
+    title: string;
+    publishedAt?: string;
+  }[];
+}
+
+export interface StudentAttendanceHistory {
+  batchId?: number;
+  batchName?: string;
+  records: { date: string; status: string }[];
+  presentCount: number;
+  absentCount: number;
+  lateCount: number;
 }
 
 export interface SuperAdminDashboard {
@@ -172,4 +218,61 @@ export interface StudyMaterial {
   batchName?: string;
   fileUrl: string;
   createdAt?: string;
+}
+
+export interface StudentFee {
+  id: number;
+  studentId: number;
+  studentName?: string;
+  title: string;
+  amount: number;
+  paidAmount: number;
+  balanceDue: number;
+  dueDate?: string;
+  status: string;
+  createdAt?: string;
+}
+
+export interface FeePayment {
+  id: number;
+  feeId: number;
+  amount: number;
+  paymentMethod?: string;
+  transactionRef?: string;
+  paidAt?: string;
+  status: string;
+}
+
+export interface Assignment {
+  id: number;
+  batchId: number;
+  batchName?: string;
+  subjectId?: number;
+  subjectName?: string;
+  title: string;
+  description?: string;
+  dueDate?: string;
+  maxMarks?: number;
+  status: string;
+  createdAt?: string;
+  submissionCount?: number;
+  mySubmission?: {
+    id: number;
+    status: string;
+    marksObtained?: number;
+    submittedAt?: string;
+  };
+}
+
+export interface AssignmentSubmission {
+  id: number;
+  assignmentId: number;
+  studentId: number;
+  studentName?: string;
+  content?: string;
+  fileUrl?: string;
+  submittedAt?: string;
+  marksObtained?: number;
+  feedback?: string;
+  status: string;
 }

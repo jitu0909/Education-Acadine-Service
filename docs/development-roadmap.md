@@ -1,4 +1,4 @@
-# Development Roadmap — Education Acadine Platform
+# Development Roadmap — EDVANTA Platform
 
 ## Build Order (Frozen)
 

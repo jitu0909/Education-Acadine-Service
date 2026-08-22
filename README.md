@@ -1,4 +1,4 @@
-# Education Acadine Platform
+# EDVANTA — Education Platform
 
 Multi-tenant Education SaaS for coaching institutes. One codebase, one PostgreSQL database, tenant isolation via `tenant_id`.
 
@@ -72,7 +72,14 @@ mvn spring-boot:run -Dspring-boot.run.profiles=h2
 
 | Role | Email | Password |
 |------|-------|----------|
-| Super Admin | superadmin@acadine.com | admin123 |
+| Super Admin | superadmin@edvanta.com | admin123 |
+| Institute Admin (demo) | admin@edvanta.com | admin123 |
+| Teacher (demo) | teacher@edvanta.com | teacher123 |
+| Student (demo) | student@edvanta.com | student123 |
+
+Legacy super admin (older DBs): `superadmin@acadine.com` / `admin123`
+
+Demo institute **ABC Physics Classes** is auto-seeded when using the H2 profile.
 
 ## Project Structure
 

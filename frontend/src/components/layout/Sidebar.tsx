@@ -1,3 +1,4 @@
+import { Logo } from "@/components/brand/Logo";
 import { cn } from "@/lib/utils";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -14,6 +15,8 @@ import {
   Settings,
   Building2,
   CreditCard,
+  Wallet,
+  ClipboardList,
 } from "lucide-react";
 
 const iconMap: Record<string, React.ComponentType<{ className?: string }>> = {
@@ -27,60 +30,69 @@ const iconMap: Record<string, React.ComponentType<{ className?: string }>> = {
   attendance: CalendarCheck,
   materials: FileText,
   notices: Bell,
+  fees: Wallet,
+  assignments: ClipboardList,
   settings: Settings,
 };
 
 interface SidebarProps {
   items: NavItem[];
   tenantName?: string | null;
-  primaryColor?: string;
 }
 
-export function Sidebar({ items, tenantName, primaryColor = "#2563EB" }: SidebarProps) {
+export function Sidebar({ items, tenantName }: SidebarProps) {
   const pathname = usePathname();
 
   return (
-    <aside
-      className="fixed left-0 top-0 z-40 h-screen w-[var(--sidebar-width)] border-r border-slate-200 bg-white"
-      style={{ "--primary": primaryColor } as React.CSSProperties}
-    >
-      <div className="flex h-16 items-center gap-3 border-b border-slate-100 px-6">
-        <div
-          className="flex h-9 w-9 items-center justify-center rounded-lg text-white text-sm font-bold"
-          style={{ backgroundColor: primaryColor }}
-        >
-          {tenantName?.charAt(0) || "A"}
-        </div>
-        <div className="min-w-0">
-          <p className="truncate text-sm font-semibold text-slate-900">
-            {tenantName || "Acadine"}
-          </p>
-          <p className="text-xs text-slate-500">Education Platform</p>
-        </div>
+    <aside className="fixed left-0 top-0 z-40 flex h-screen w-[var(--sidebar-width)] flex-col border-r border-border bg-white">
+      <div className="border-b border-border px-5 py-5">
+        {tenantName ? (
+          <div>
+            <Logo size="sm" />
+            <p className="mt-3 truncate text-sm font-semibold text-foreground">{tenantName}</p>
+            <p className="text-[11px] text-muted-foreground">Institute Portal</p>
+          </div>
+        ) : (
+          <Logo showTagline size="md" />
+        )}
       </div>
 
-      <nav className="space-y-1 p-4">
+      <nav className="flex-1 space-y-0.5 overflow-y-auto px-3 py-4">
+        <p className="mb-2 px-3 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+          Menu
+        </p>
         {items.map((item) => {
           const Icon = iconMap[item.icon] || LayoutDashboard;
-          const isActive = pathname === item.href || pathname.startsWith(item.href + "/");
+          const isActive =
+            pathname === item.href ||
+            (item.href !== "/app" &&
+              item.href !== "/super-admin" &&
+              pathname.startsWith(item.href + "/"));
 
           return (
             <Link
               key={item.href}
               href={item.href}
               className={cn(
-                "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
+                "flex items-center gap-3 rounded-lg px-3 py-2.5 text-[13px] font-medium transition-colors",
                 isActive
-                  ? "bg-blue-50 text-blue-700"
-                  : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+                  ? "nav-pill-active"
+                  : "text-muted-foreground hover:bg-slate-50 hover:text-foreground"
               )}
             >
-              <Icon className="h-5 w-5 shrink-0" />
+              <Icon className="h-4 w-4 shrink-0" />
               {item.label}
             </Link>
           );
         })}
       </nav>
+
+      <div className="border-t border-border p-4">
+        <div className="rounded-lg bg-blue-50 px-4 py-3">
+          <p className="text-[10px] font-semibold uppercase tracking-wide text-blue-600/80">Platform</p>
+          <p className="mt-0.5 text-sm font-bold text-foreground">EDVANTA</p>
+        </div>
+      </div>
     </aside>
   );
 }
@@ -100,20 +112,34 @@ export const instituteAdminNav: NavItem[] = [
   { label: "Attendance", href: "/app/attendance", icon: "attendance", roles: ["INSTITUTE_ADMIN", "TEACHER"] },
   { label: "Study Material", href: "/app/materials", icon: "materials", roles: ["INSTITUTE_ADMIN", "TEACHER"] },
   { label: "Notices", href: "/app/notices", icon: "notices", roles: ["INSTITUTE_ADMIN", "TEACHER", "STUDENT"] },
+  { label: "Assignments", href: "/app/assignments", icon: "assignments", roles: ["INSTITUTE_ADMIN", "TEACHER", "STUDENT"] },
+  { label: "Fees", href: "/app/fees", icon: "fees", roles: ["INSTITUTE_ADMIN", "STUDENT"] },
   { label: "Settings", href: "/app/settings", icon: "settings", roles: ["INSTITUTE_ADMIN"] },
 ];
 
 export function getNavForRole(role: UserRole): NavItem[] {
   if (role === "SUPER_ADMIN") return superAdminNav;
   if (role === "TEACHER") {
-    return instituteAdminNav.filter((item) =>
-      ["dashboard", "batches", "attendance", "materials", "notices"].includes(item.icon)
-    );
+    return [
+      { label: "Dashboard", href: "/app", icon: "dashboard", roles: ["TEACHER"] },
+      { label: "My Batches", href: "/app/batches", icon: "batches", roles: ["TEACHER"] },
+      { label: "My Students", href: "/app/my-students", icon: "students", roles: ["TEACHER"] },
+      { label: "Attendance", href: "/app/attendance", icon: "attendance", roles: ["TEACHER"] },
+      { label: "Study Material", href: "/app/materials", icon: "materials", roles: ["TEACHER"] },
+      { label: "Notices", href: "/app/notices", icon: "notices", roles: ["TEACHER"] },
+      { label: "Assignments", href: "/app/assignments", icon: "assignments", roles: ["TEACHER"] },
+    ];
   }
   if (role === "STUDENT") {
-    return instituteAdminNav.filter((item) =>
-      ["dashboard", "attendance", "materials", "notices"].includes(item.icon)
-    );
+    return [
+      { label: "Dashboard", href: "/app", icon: "dashboard", roles: ["STUDENT"] },
+      { label: "My Batch", href: "/app/my-batch", icon: "batches", roles: ["STUDENT"] },
+      { label: "Attendance", href: "/app/attendance", icon: "attendance", roles: ["STUDENT"] },
+      { label: "Study Material", href: "/app/materials", icon: "materials", roles: ["STUDENT"] },
+      { label: "Notices", href: "/app/notices", icon: "notices", roles: ["STUDENT"] },
+      { label: "Assignments", href: "/app/assignments", icon: "assignments", roles: ["STUDENT"] },
+      { label: "My Fees", href: "/app/fees", icon: "fees", roles: ["STUDENT"] },
+    ];
   }
   return instituteAdminNav;
 }

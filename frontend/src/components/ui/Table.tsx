@@ -14,14 +14,14 @@ export function PageHeader({
   action?: ReactNode;
 }) {
   return (
-    <div className="mb-6 flex items-start justify-between">
+    <div className="mb-5 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
       <div>
-        <h2 className="text-2xl font-bold text-slate-900">{title}</h2>
+        <h2 className="font-display text-xl font-bold tracking-tight text-foreground">{title}</h2>
         {description && (
-          <p className="mt-1 text-sm text-slate-500">{description}</p>
+          <p className="mt-1 text-sm text-muted-foreground">{description}</p>
         )}
       </div>
-      {action}
+      {action && <div className="shrink-0">{action}</div>}
     </div>
   );
 }
@@ -38,35 +38,34 @@ export function Table({
   isEmpty?: boolean;
 }) {
   return (
-    <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-      <table className="w-full text-sm">
-        <thead>
-          <tr className="border-b border-slate-100 bg-slate-50">
-            {headers.map((h) => (
-              <th
-                key={h}
-                className="px-6 py-3 text-left font-medium text-slate-600"
-              >
-                {h}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {isEmpty ? (
-            <tr>
-              <td
-                colSpan={headers.length}
-                className="px-6 py-12 text-center text-slate-400"
-              >
-                {emptyMessage}
-              </td>
+    <div className="surface-float overflow-hidden">
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[640px] text-sm">
+          <thead>
+            <tr className="border-b border-border bg-slate-50">
+              {headers.map((h) => (
+                <th
+                  key={h}
+                  className="px-5 py-3 text-left text-[11px] font-semibold uppercase tracking-wider text-muted-foreground"
+                >
+                  {h}
+                </th>
+              ))}
             </tr>
-          ) : (
-            children
-          )}
-        </tbody>
-      </table>
+          </thead>
+          <tbody className="divide-y divide-border bg-white">
+            {isEmpty ? (
+              <tr>
+                <td colSpan={headers.length} className="px-5 py-12 text-center text-muted-foreground">
+                  {emptyMessage}
+                </td>
+              </tr>
+            ) : (
+              children
+            )}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }
@@ -81,7 +80,7 @@ export function TableRow({
   return (
     <tr
       className={cn(
-        "border-b border-slate-50 hover:bg-slate-50/50",
+        "transition-colors hover:bg-slate-50",
         onClick && "cursor-pointer"
       )}
       onClick={onClick}
@@ -98,5 +97,20 @@ export function TableCell({
   children: ReactNode;
   className?: string;
 }) {
-  return <td className={cn("px-6 py-4 text-slate-700", className)}>{children}</td>;
+  return (
+    <td className={cn("px-5 py-3.5 text-[13px] text-foreground", className)}>{children}</td>
+  );
+}
+
+export function TableActions({ children }: { children: ReactNode }) {
+  return <div className="flex items-center gap-0.5">{children}</div>;
+}
+
+export function tableActionClass(variant: "default" | "primary" | "danger" = "default") {
+  return cn(
+    "rounded-lg p-2 transition-all duration-150",
+    variant === "default" && "text-muted-foreground hover:bg-white hover:text-foreground hover:shadow-sm",
+    variant === "primary" && "text-indigo-600 hover:bg-indigo-50 hover:shadow-sm",
+    variant === "danger" && "text-muted-foreground hover:bg-red-50 hover:text-destructive hover:shadow-sm"
+  );
 }

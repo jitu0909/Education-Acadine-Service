@@ -1,4 +1,4 @@
-# Product Requirements — Education Acadine Platform
+# Product Requirements — EDVANTA Platform
 
 ## Vision
 

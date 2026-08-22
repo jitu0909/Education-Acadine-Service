@@ -8,6 +8,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -27,19 +28,23 @@ public class AttendanceController {
     private final AttendanceService attendanceService;
 
     @GetMapping
+    @PreAuthorize("hasAnyRole('INSTITUTE_ADMIN', 'TEACHER')")
     public ResponseEntity<ApiResponse<BatchAttendanceResponse>> getAttendance(
+            @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable Long batchId,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
-        return ResponseEntity.ok(ApiResponse.ok(attendanceService.getBatchAttendance(batchId, date)));
+        return ResponseEntity.ok(ApiResponse.ok(
+            attendanceService.getBatchAttendance(principal, batchId, date)));
     }
 
     @PostMapping
+    @PreAuthorize("hasAnyRole('INSTITUTE_ADMIN', 'TEACHER')")
     public ResponseEntity<ApiResponse<BatchAttendanceResponse>> saveAttendance(
+            @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable Long batchId,
-            @Valid @RequestBody SaveAttendanceRequest request,
-            @AuthenticationPrincipal UserPrincipal principal) {
+            @Valid @RequestBody SaveAttendanceRequest request) {
         return ResponseEntity.ok(ApiResponse.ok(
-            attendanceService.saveBatchAttendance(batchId, request, principal.getId()),
+            attendanceService.saveBatchAttendance(principal, batchId, request, principal.getId()),
             "Attendance saved"));
     }
 }

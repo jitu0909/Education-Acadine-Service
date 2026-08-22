@@ -15,4 +15,9 @@ public class CreateStudentRequest {
     private String parentMobile;
     private Long batchId;
     private LocalDate admissionDate;
+
+    /** Login email — required when createLogin is true */
+    private String email;
+    private boolean createLogin;
+    private String password;
 }

@@ -62,15 +62,7 @@ public class AuthService {
             .accessToken(accessToken)
             .refreshToken(refreshToken)
             .expiresIn(3600)
-            .user(AuthResponse.UserInfo.builder()
-                .id(user.getId())
-                .email(user.getEmail())
-                .firstName(user.getFirstName())
-                .lastName(user.getLastName())
-                .role(user.getRole().name())
-                .tenantId(user.getTenantId())
-                .tenantName(tenantName)
-                .build())
+            .user(toUserInfo(principal, tenantName))
             .build();
     }
 
@@ -82,6 +74,10 @@ public class AuthService {
                 .orElse(null);
         }
 
+        return toUserInfo(principal, tenantName);
+    }
+
+    private AuthResponse.UserInfo toUserInfo(UserPrincipal principal, String tenantName) {
         return AuthResponse.UserInfo.builder()
             .id(principal.getId())
             .email(principal.getEmail())
@@ -90,6 +86,9 @@ public class AuthService {
             .role(principal.getRole().name())
             .tenantId(principal.getTenantId())
             .tenantName(tenantName)
+            .teacherId(principal.getTeacherId())
+            .studentId(principal.getStudentId())
+            .batchId(principal.getBatchId())
             .build();
     }
 

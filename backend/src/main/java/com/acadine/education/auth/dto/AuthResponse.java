@@ -22,5 +22,8 @@ public class AuthResponse {
         private String role;
         private Long tenantId;
         private String tenantName;
+        private Long teacherId;
+        private Long studentId;
+        private Long batchId;
     }
 }

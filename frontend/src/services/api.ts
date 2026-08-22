@@ -9,10 +9,17 @@ import type {
   PageResponse,
   Plan,
   Student,
+  StudentAttendanceHistory,
+  StudentDashboard,
+  StudentFee,
+  FeePayment,
+  Assignment,
+  AssignmentSubmission,
   StudyMaterial,
   Subject,
   SuperAdminDashboard,
   Teacher,
+  TeacherDashboard,
   Tenant,
 } from "@/types";
 
@@ -77,6 +84,31 @@ class ApiClient {
     return this.request<Plan[]>("/api/v1/admin/plans");
   }
 
+  createPlan(data: Record<string, unknown>) {
+    return this.request<Plan>("/api/v1/admin/plans", {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
+  }
+
+  getInstituteProfile() {
+    return this.request<Tenant>("/api/v1/institute/profile");
+  }
+
+  updateInstituteProfile(data: Record<string, unknown>) {
+    return this.request<Tenant>("/api/v1/institute/profile", {
+      method: "PUT",
+      body: JSON.stringify(data),
+    });
+  }
+
+  updateSubject(id: number, data: Record<string, unknown>) {
+    return this.request<Subject>(`/api/v1/subjects/${id}`, {
+      method: "PUT",
+      body: JSON.stringify(data),
+    });
+  }
+
   getSuperAdminDashboard() {
     return this.request<SuperAdminDashboard>("/api/v1/dashboard/super-admin");
   }
@@ -86,10 +118,33 @@ class ApiClient {
     return this.request<AdminDashboard>("/api/v1/dashboard/admin");
   }
 
-  getStudents(page = 0, search?: string) {
+  getTeacherDashboard() {
+    return this.request<TeacherDashboard>("/api/v1/dashboard/teacher");
+  }
+
+  getStudentDashboard() {
+    return this.request<StudentDashboard>("/api/v1/dashboard/student");
+  }
+
+  getStudents(page = 0, search?: string, batchId?: number) {
     const params = new URLSearchParams({ page: String(page), size: "20" });
     if (search) params.set("search", search);
+    if (batchId) params.set("batchId", String(batchId));
     return this.request<PageResponse<Student>>(`/api/v1/students?${params}`);
+  }
+
+  getMyProfile() {
+    return this.request<Student>("/api/v1/students/me");
+  }
+
+  getMyAttendance(from?: string, to?: string) {
+    const params = new URLSearchParams();
+    if (from) params.set("from", from);
+    if (to) params.set("to", to);
+    const qs = params.toString();
+    return this.request<StudentAttendanceHistory>(
+      `/api/v1/students/me/attendance${qs ? `?${qs}` : ""}`
+    );
   }
 
   createStudent(data: Record<string, unknown>) {
@@ -261,6 +316,71 @@ class ApiClient {
 
   deleteMaterial(id: number) {
     return this.request<void>(`/api/v1/materials/${id}`, { method: "DELETE" });
+  }
+
+  // Phase 4 â€” Fees
+  getFees(studentId?: number, status?: string) {
+    const params = new URLSearchParams();
+    if (studentId) params.set("studentId", String(studentId));
+    if (status) params.set("status", status);
+    const qs = params.toString();
+    return this.request<StudentFee[]>(`/api/v1/fees${qs ? `?${qs}` : ""}`);
+  }
+
+  createFee(data: Record<string, unknown>) {
+    return this.request<StudentFee>("/api/v1/fees", {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
+  }
+
+  recordFeePayment(feeId: number, data: Record<string, unknown>) {
+    return this.request<StudentFee>(`/api/v1/fees/${feeId}/payments`, {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
+  }
+
+  getFeePayments(feeId: number) {
+    return this.request<FeePayment[]>(`/api/v1/fees/${feeId}/payments`);
+  }
+  // Phase 5 — Assignments
+  getAssignments(batchId?: number) {
+    const qs = batchId ? `?batchId=${batchId}` : "";
+    return this.request<Assignment[]>(`/api/v1/assignments${qs}`);
+  }
+
+  createAssignment(data: Record<string, unknown>) {
+    return this.request<Assignment>("/api/v1/assignments", {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
+  }
+
+  publishAssignment(id: number) {
+    return this.request<Assignment>(`/api/v1/assignments/${id}/publish`, { method: "POST" });
+  }
+
+  deleteAssignment(id: number) {
+    return this.request<void>(`/api/v1/assignments/${id}`, { method: "DELETE" });
+  }
+
+  getAssignmentSubmissions(assignmentId: number) {
+    return this.request<AssignmentSubmission[]>(`/api/v1/assignments/${assignmentId}/submissions`);
+  }
+
+  submitAssignment(assignmentId: number, data: Record<string, unknown>) {
+    return this.request<AssignmentSubmission>(`/api/v1/assignments/${assignmentId}/submissions`, {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
+  }
+
+  evaluateSubmission(assignmentId: number, submissionId: number, data: Record<string, unknown>) {
+    return this.request<AssignmentSubmission>(
+      `/api/v1/assignments/${assignmentId}/submissions/${submissionId}/evaluate`,
+      { method: "POST", body: JSON.stringify(data) }
+    );
   }
 }
 

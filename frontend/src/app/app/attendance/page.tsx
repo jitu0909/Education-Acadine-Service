@@ -6,7 +6,7 @@ import { Select } from "@/components/ui/Modal";
 import { Badge, PageHeader, Table, TableCell, TableRow } from "@/components/ui/Table";
 import { useAuth } from "@/hooks/useAuth";
 import { api } from "@/services/api";
-import type { Batch, BatchAttendance } from "@/types";
+import type { Batch, BatchAttendance, StudentAttendanceHistory } from "@/types";
 import { Check, Save, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -16,10 +16,12 @@ const today = () => new Date().toISOString().split("T")[0];
 export default function AttendancePage() {
   const { user, loading } = useAuth();
   const router = useRouter();
+  const isStudent = user?.role === "STUDENT";
   const [batches, setBatches] = useState<Batch[]>([]);
   const [batchId, setBatchId] = useState("");
   const [date, setDate] = useState(today());
   const [attendance, setAttendance] = useState<BatchAttendance | null>(null);
+  const [myAttendance, setMyAttendance] = useState<StudentAttendanceHistory | null>(null);
   const [statuses, setStatuses] = useState<Record<number, string>>({});
   const [saving, setSaving] = useState(false);
   const [loadingData, setLoadingData] = useState(false);
@@ -29,8 +31,19 @@ export default function AttendancePage() {
   }, [user, loading, router]);
 
   useEffect(() => {
-    if (user) api.getBatches().then(setBatches).catch(console.error);
-  }, [user]);
+    if (!user || isStudent) return;
+    api.getBatches().then(setBatches).catch(console.error);
+  }, [user, isStudent]);
+
+  useEffect(() => {
+    if (!user || !isStudent) return;
+    setLoadingData(true);
+    api
+      .getMyAttendance()
+      .then(setMyAttendance)
+      .catch(console.error)
+      .finally(() => setLoadingData(false));
+  }, [user, isStudent]);
 
   const loadAttendance = async (bId: string, d: string) => {
     if (!bId || !d) return;
@@ -52,8 +65,9 @@ export default function AttendancePage() {
   };
 
   useEffect(() => {
-    if (batchId && date) loadAttendance(batchId, date);
-  }, [batchId, date]);
+    if (isStudent || !batchId || !date) return;
+    loadAttendance(batchId, date);
+  }, [batchId, date, isStudent]);
 
   const setStatus = (studentId: number, status: string) => {
     setStatuses((prev) => ({ ...prev, [studentId]: status }));
@@ -62,7 +76,9 @@ export default function AttendancePage() {
   const markAll = (status: string) => {
     if (!attendance) return;
     const map: Record<number, string> = {};
-    attendance.records.forEach((r) => { map[r.studentId] = status; });
+    attendance.records.forEach((r) => {
+      map[r.studentId] = status;
+    });
     setStatuses(map);
   };
 
@@ -85,6 +101,52 @@ export default function AttendancePage() {
 
   if (loading || !user) return null;
 
+  if (isStudent) {
+    return (
+      <DashboardLayout title="My Attendance">
+        <PageHeader
+          title="My Attendance"
+          description={
+            myAttendance?.batchName
+              ? `${myAttendance.batchName} · last 30 days`
+              : "Your attendance history"
+          }
+        />
+
+        <div className="mb-4 flex gap-2">
+          <Badge variant="success">{myAttendance?.presentCount ?? 0} Present</Badge>
+          <Badge variant="warning">{myAttendance?.absentCount ?? 0} Absent</Badge>
+          <Badge variant="default">{myAttendance?.lateCount ?? 0} Late</Badge>
+        </div>
+
+        <Table
+          headers={["Date", "Status"]}
+          isEmpty={!loadingData && (myAttendance?.records.length ?? 0) === 0}
+          emptyMessage={loadingData ? "Loading..." : "No attendance records yet"}
+        >
+          {myAttendance?.records.map((record) => (
+            <TableRow key={record.date}>
+              <TableCell className="font-medium">{record.date}</TableCell>
+              <TableCell>
+                <Badge
+                  variant={
+                    record.status === "PRESENT"
+                      ? "success"
+                      : record.status === "LATE"
+                      ? "warning"
+                      : "default"
+                  }
+                >
+                  {record.status}
+                </Badge>
+              </TableCell>
+            </TableRow>
+          ))}
+        </Table>
+      </DashboardLayout>
+    );
+  }
+
   return (
     <DashboardLayout title="Attendance">
       <PageHeader
@@ -100,7 +162,7 @@ export default function AttendancePage() {
         }
       />
 
-      <div className="mb-6 grid gap-4 md:grid-cols-3">
+      <div className="filter-bar mb-4 grid gap-3 md:grid-cols-3">
         <Select
           label="Batch"
           value={batchId}
@@ -109,16 +171,18 @@ export default function AttendancePage() {
           placeholder="Select batch"
         />
         <div className="space-y-1.5">
-          <label className="block text-sm font-medium text-slate-700">Date</label>
+          <label className="block text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            Date
+          </label>
           <input
             type="date"
             value={date}
             onChange={(e) => setDate(e.target.value)}
-            className="flex h-10 w-full rounded-lg border border-slate-200 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className="flex h-9 w-full rounded-md border border-input bg-card px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
           />
         </div>
         {attendance && (
-          <div className="flex items-end gap-3 pb-1">
+          <div className="flex items-end gap-2 pb-0.5">
             <Badge variant="success">{attendance.presentCount} Present</Badge>
             <Badge variant="warning">{attendance.absentCount} Absent</Badge>
           </div>
@@ -161,21 +225,21 @@ export default function AttendancePage() {
                   <div className="flex gap-2">
                     <button
                       onClick={() => setStatus(r.studentId, "PRESENT")}
-                      className={`rounded-lg p-1.5 ${statuses[r.studentId] === "PRESENT" ? "bg-green-100 text-green-700" : "text-slate-400 hover:bg-green-50"}`}
+                      className={`rounded-md p-1.5 ${statuses[r.studentId] === "PRESENT" ? "bg-emerald-100 text-emerald-700" : "text-muted-foreground hover:bg-emerald-50 hover:text-emerald-700"}`}
                       title="Present"
                     >
                       <Check className="h-4 w-4" />
                     </button>
                     <button
                       onClick={() => setStatus(r.studentId, "ABSENT")}
-                      className={`rounded-lg p-1.5 ${statuses[r.studentId] === "ABSENT" ? "bg-red-100 text-red-700" : "text-slate-400 hover:bg-red-50"}`}
+                      className={`rounded-md p-1.5 ${statuses[r.studentId] === "ABSENT" ? "bg-red-100 text-red-700" : "text-muted-foreground hover:bg-red-50 hover:text-red-700"}`}
                       title="Absent"
                     >
                       <X className="h-4 w-4" />
                     </button>
                     <button
                       onClick={() => setStatus(r.studentId, "LATE")}
-                      className={`rounded-lg px-2 py-1 text-xs font-medium ${statuses[r.studentId] === "LATE" ? "bg-amber-100 text-amber-700" : "text-slate-400 hover:bg-amber-50"}`}
+                      className={`rounded-md px-2 py-1 text-xs font-semibold ${statuses[r.studentId] === "LATE" ? "bg-amber-100 text-amber-700" : "text-muted-foreground hover:bg-amber-50 hover:text-amber-700"}`}
                     >
                       Late
                     </button>

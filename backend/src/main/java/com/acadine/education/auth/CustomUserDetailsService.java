@@ -1,5 +1,6 @@
 package com.acadine.education.auth;
 
+import com.acadine.education.common.security.PortalProfileService;
 import com.acadine.education.common.security.UserPrincipal;
 import com.acadine.education.user.entity.User;
 import com.acadine.education.user.repository.UserRepository;
@@ -14,6 +15,7 @@ import org.springframework.stereotype.Service;
 public class CustomUserDetailsService implements UserDetailsService {
 
     private final UserRepository userRepository;
+    private final PortalProfileService portalProfileService;
 
     @Override
     public UserDetails loadUserByUsername(String email) throws UsernameNotFoundException {
@@ -29,7 +31,7 @@ public class CustomUserDetailsService implements UserDetailsService {
     }
 
     private UserPrincipal toPrincipal(User user) {
-        return UserPrincipal.builder()
+        UserPrincipal base = UserPrincipal.builder()
             .id(user.getId())
             .email(user.getEmail())
             .password(user.getPasswordHash())
@@ -38,5 +40,6 @@ public class CustomUserDetailsService implements UserDetailsService {
             .firstName(user.getFirstName())
             .lastName(user.getLastName())
             .build();
+        return portalProfileService.enrich(base);
     }
 }

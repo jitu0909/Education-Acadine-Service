@@ -1,23 +1,16 @@
 "use client";
 
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
-import { Card, CardContent } from "@/components/ui/Card";
-import { useAuth } from "@/hooks/useAuth";
+import { StatCard } from "@/components/ui/StatCard";
+import { useRequireAuth } from "@/hooks/useRequireAuth";
 import { api } from "@/services/api";
 import type { SuperAdminDashboard } from "@/types";
-import { useRouter } from "next/navigation";
+import { Building2, CreditCard, Users } from "lucide-react";
 import { useEffect, useState } from "react";
 
 export default function SuperAdminDashboard() {
-  const { user, loading } = useAuth();
-  const router = useRouter();
+  const { user, loading } = useRequireAuth(["SUPER_ADMIN"]);
   const [stats, setStats] = useState<SuperAdminDashboard | null>(null);
-
-  useEffect(() => {
-    if (!loading && (!user || user.role !== "SUPER_ADMIN")) {
-      router.replace("/login");
-    }
-  }, [user, loading, router]);
 
   useEffect(() => {
     if (user?.role === "SUPER_ADMIN") {
@@ -28,20 +21,11 @@ export default function SuperAdminDashboard() {
   if (loading || !user) return null;
 
   return (
-    <DashboardLayout title="Super Admin Dashboard">
-      <div className="grid gap-6 md:grid-cols-3">
-        {[
-          { label: "Total Institutes", value: stats?.tenantCount ?? "—" },
-          { label: "Active Institutes", value: stats?.activeTenantCount ?? "—" },
-          { label: "Plans", value: stats?.planCount ?? "—" },
-        ].map((stat) => (
-          <Card key={stat.label}>
-            <CardContent className="pt-6">
-              <p className="text-sm text-slate-500">{stat.label}</p>
-              <p className="mt-1 text-3xl font-bold text-slate-900">{stat.value}</p>
-            </CardContent>
-          </Card>
-        ))}
+    <DashboardLayout title="Platform Overview" subtitle="EDVANTA Super Admin">
+      <div className="grid gap-3 sm:grid-cols-3">
+        <StatCard label="Total institutes" value={stats?.tenantCount ?? "—"} icon={Building2} theme="blue" />
+        <StatCard label="Active institutes" value={stats?.activeTenantCount ?? "—"} icon={Users} theme="emerald" />
+        <StatCard label="Plans" value={stats?.planCount ?? "—"} icon={CreditCard} theme="indigo" />
       </div>
     </DashboardLayout>
   );

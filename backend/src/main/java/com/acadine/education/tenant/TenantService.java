@@ -1,11 +1,13 @@
 package com.acadine.education.tenant;
 
+import com.acadine.education.common.context.TenantContext;
 import com.acadine.education.common.exception.ConflictException;
 import com.acadine.education.common.exception.ResourceNotFoundException;
 import com.acadine.education.tenant.dto.CreatePlanRequest;
 import com.acadine.education.tenant.dto.CreateTenantRequest;
 import com.acadine.education.tenant.dto.PlanResponse;
 import com.acadine.education.tenant.dto.TenantResponse;
+import com.acadine.education.tenant.dto.UpdateInstituteProfileRequest;
 import com.acadine.education.tenant.entity.Plan;
 import com.acadine.education.tenant.entity.Tenant;
 import com.acadine.education.tenant.repository.PlanRepository;
@@ -17,7 +19,11 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
 import java.util.List;
+import java.util.Map;
 
 @Service
 @RequiredArgsConstructor
@@ -27,6 +33,7 @@ public class TenantService {
     private final PlanRepository planRepository;
     private final UserRepository userRepository;
     private final org.springframework.security.crypto.password.PasswordEncoder passwordEncoder;
+    private final ObjectMapper objectMapper;
 
     @Transactional
     public TenantResponse createTenant(CreateTenantRequest request) {
@@ -111,9 +118,45 @@ public class TenantService {
         plan.setBillingCycle(request.getBillingCycle());
         plan.setMaxStudents(request.getMaxStudents());
         plan.setMaxTeachers(request.getMaxTeachers());
-        plan.setFeatures(request.getFeatures());
+        plan.setFeatures(serializeFeatures(request.getFeatures()));
         plan.setStatus("ACTIVE");
         return toPlanResponse(planRepository.save(plan));
+    }
+
+    public TenantResponse getCurrentInstituteProfile() {
+        Long tenantId = TenantContext.getTenantId();
+        if (tenantId == null) {
+            throw new IllegalStateException("Tenant context is required");
+        }
+        Tenant tenant = tenantRepository.findById(tenantId)
+            .orElseThrow(() -> new ResourceNotFoundException("Tenant", tenantId));
+        String planName = tenant.getPlanId() != null
+            ? planRepository.findById(tenant.getPlanId()).map(Plan::getName).orElse(null)
+            : null;
+        return toResponse(tenant, planName, findAdminEmailDirect(tenant.getId()));
+    }
+
+    @Transactional
+    public TenantResponse updateCurrentInstituteProfile(UpdateInstituteProfileRequest request) {
+        Long tenantId = TenantContext.getTenantId();
+        if (tenantId == null) {
+            throw new IllegalStateException("Tenant context is required");
+        }
+        Tenant tenant = tenantRepository.findById(tenantId)
+            .orElseThrow(() -> new ResourceNotFoundException("Tenant", tenantId));
+
+        if (request.getName() != null) tenant.setName(request.getName());
+        if (request.getEmail() != null) tenant.setEmail(request.getEmail());
+        if (request.getPhone() != null) tenant.setPhone(request.getPhone());
+        if (request.getAddress() != null) tenant.setAddress(request.getAddress());
+        if (request.getLogoUrl() != null) tenant.setLogoUrl(request.getLogoUrl());
+        if (request.getPrimaryColor() != null) tenant.setPrimaryColor(request.getPrimaryColor());
+
+        tenant = tenantRepository.save(tenant);
+        String planName = tenant.getPlanId() != null
+            ? planRepository.findById(tenant.getPlanId()).map(Plan::getName).orElse(null)
+            : null;
+        return toResponse(tenant, planName, findAdminEmailDirect(tenant.getId()));
     }
 
     private TenantResponse toResponse(Tenant tenant, String planName, String adminEmail) {
@@ -143,8 +186,30 @@ public class TenantService {
             .billingCycle(plan.getBillingCycle())
             .maxStudents(plan.getMaxStudents())
             .maxTeachers(plan.getMaxTeachers())
-            .features(plan.getFeatures())
+            .features(parseFeatures(plan.getFeatures()))
             .status(plan.getStatus())
             .build();
+    }
+
+    private String serializeFeatures(Map<String, Object> features) {
+        try {
+            if (features == null || features.isEmpty()) {
+                return "{}";
+            }
+            return objectMapper.writeValueAsString(features);
+        } catch (Exception e) {
+            throw new IllegalArgumentException("Invalid plan features", e);
+        }
+    }
+
+    private Map<String, Object> parseFeatures(String featuresJson) {
+        if (featuresJson == null || featuresJson.isBlank()) {
+            return Map.of();
+        }
+        try {
+            return objectMapper.readValue(featuresJson, new TypeReference<>() {});
+        } catch (Exception e) {
+            return Map.of();
+        }
     }
 }

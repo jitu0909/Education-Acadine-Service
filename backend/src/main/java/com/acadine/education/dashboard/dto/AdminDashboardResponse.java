@@ -11,4 +11,6 @@ public class AdminDashboardResponse {
     private long teacherCount;
     private long courseCount;
     private long batchCount;
+    private long pendingFeeCount;
+    private java.math.BigDecimal pendingFeeAmount;
 }

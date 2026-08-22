@@ -4,10 +4,13 @@ import com.acadine.education.batch.dto.AssignStudentsRequest;
 import com.acadine.education.batch.dto.BatchResponse;
 import com.acadine.education.batch.dto.CreateBatchRequest;
 import com.acadine.education.common.dto.ApiResponse;
+import com.acadine.education.common.security.UserPrincipal;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -27,16 +30,20 @@ public class BatchController {
     private final BatchService batchService;
 
     @GetMapping
-    public ResponseEntity<ApiResponse<List<BatchResponse>>> list() {
-        return ResponseEntity.ok(ApiResponse.ok(batchService.list()));
+    public ResponseEntity<ApiResponse<List<BatchResponse>>> list(
+            @AuthenticationPrincipal UserPrincipal principal) {
+        return ResponseEntity.ok(ApiResponse.ok(batchService.list(principal)));
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<ApiResponse<BatchResponse>> getById(@PathVariable Long id) {
-        return ResponseEntity.ok(ApiResponse.ok(batchService.getById(id)));
+    public ResponseEntity<ApiResponse<BatchResponse>> getById(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @PathVariable Long id) {
+        return ResponseEntity.ok(ApiResponse.ok(batchService.getById(principal, id)));
     }
 
     @PostMapping
+    @PreAuthorize("hasRole('INSTITUTE_ADMIN')")
     public ResponseEntity<ApiResponse<BatchResponse>> create(
             @Valid @RequestBody CreateBatchRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED)
@@ -44,6 +51,7 @@ public class BatchController {
     }
 
     @PutMapping("/{id}")
+    @PreAuthorize("hasRole('INSTITUTE_ADMIN')")
     public ResponseEntity<ApiResponse<BatchResponse>> update(
             @PathVariable Long id,
             @Valid @RequestBody CreateBatchRequest request) {
@@ -51,12 +59,14 @@ public class BatchController {
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasRole('INSTITUTE_ADMIN')")
     public ResponseEntity<ApiResponse<Void>> delete(@PathVariable Long id) {
         batchService.delete(id);
         return ResponseEntity.ok(ApiResponse.ok(null, "Batch deactivated"));
     }
 
     @PostMapping("/{id}/students")
+    @PreAuthorize("hasRole('INSTITUTE_ADMIN')")
     public ResponseEntity<ApiResponse<BatchResponse>> assignStudents(
             @PathVariable Long id,
             @RequestBody AssignStudentsRequest request) {

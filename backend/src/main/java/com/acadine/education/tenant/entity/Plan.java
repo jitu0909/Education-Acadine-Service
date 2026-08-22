@@ -10,7 +10,6 @@ import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
 import java.math.BigDecimal;
-import java.util.Map;
 
 @Entity
 @Table(name = "plans")
@@ -33,8 +32,10 @@ public class Plan extends BaseEntity {
     @Column(name = "max_teachers", nullable = false)
     private Integer maxTeachers;
 
+    /** Stored as JSON text — avoids Map deserialization issues on H2. */
     @JdbcTypeCode(SqlTypes.JSON)
-    private Map<String, Object> features;
+    @Column(name = "features")
+    private String features;
 
     @Column(nullable = false)
     private String status = "ACTIVE";

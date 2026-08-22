@@ -1,0 +1,141 @@
+package com.acadine.education.common.config;
+
+import com.acadine.education.batch.BatchEnrollmentService;
+import com.acadine.education.batch.entity.Batch;
+import com.acadine.education.batch.repository.BatchRepository;
+import com.acadine.education.common.context.TenantContext;
+import com.acadine.education.course.entity.Course;
+import com.acadine.education.course.repository.CourseRepository;
+import com.acadine.education.student.entity.Student;
+import com.acadine.education.student.repository.StudentRepository;
+import com.acadine.education.teacher.entity.Teacher;
+import com.acadine.education.teacher.repository.TeacherRepository;
+import com.acadine.education.tenant.entity.Tenant;
+import com.acadine.education.tenant.repository.TenantRepository;
+import com.acadine.education.user.entity.User;
+import com.acadine.education.user.entity.UserRole;
+import com.acadine.education.user.repository.UserRepository;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.boot.CommandLineRunner;
+import org.springframework.context.annotation.Profile;
+import org.springframework.core.annotation.Order;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDate;
+
+/**
+ * Seeds a full demo institute for local H2 runs (Valsad demo flow).
+ */
+@Component
+@Profile("h2")
+@Order(2)
+@RequiredArgsConstructor
+@Slf4j
+public class DevDemoDataInitializer implements CommandLineRunner {
+
+    private static final String DEMO_CODE = "EDVANTA-DEMO";
+
+    private final TenantRepository tenantRepository;
+    private final UserRepository userRepository;
+    private final CourseRepository courseRepository;
+    private final TeacherRepository teacherRepository;
+    private final StudentRepository studentRepository;
+    private final BatchRepository batchRepository;
+    private final BatchEnrollmentService batchEnrollmentService;
+    private final PasswordEncoder passwordEncoder;
+
+    @Override
+    @Transactional
+    public void run(String... args) {
+        if (tenantRepository.findByCode(DEMO_CODE).isPresent()) {
+            log.info("Demo institute {} already seeded", DEMO_CODE);
+            return;
+        }
+
+        Tenant tenant = new Tenant();
+        tenant.setName("ABC Physics Classes");
+        tenant.setCode(DEMO_CODE);
+        tenant.setEmail("contact@edvanta.com");
+        tenant.setPhone("+91 98765 43210");
+        tenant.setAddress("Valsad, Gujarat");
+        tenant.setPrimaryColor("#2563EB");
+        tenant.setPlanId(1L);
+        tenant.setStatus("ACTIVE");
+        tenant.setSubscriptionStatus("TRIAL");
+        tenant = tenantRepository.save(tenant);
+
+        Long tenantId = tenant.getId();
+        TenantContext.setTenantId(tenantId);
+        try {
+            User admin = saveUser(tenantId, "admin@edvanta.com", "admin123", "Institute", "Admin",
+                UserRole.INSTITUTE_ADMIN);
+
+            Course course = new Course();
+            course.setName("12th Science — Physics");
+            course.setDescription("Board + competitive prep");
+            course.setStatus("ACTIVE");
+            course = courseRepository.save(course);
+
+            User teacherUser = saveUser(tenantId, "teacher@edvanta.com", "teacher123", "Rahul", "Sir",
+                UserRole.TEACHER);
+            Teacher teacher = new Teacher();
+            teacher.setName("Rahul Sir — Physics");
+            teacher.setEmail("teacher@edvanta.com");
+            teacher.setMobile("+91 90000 11111");
+            teacher.setQualification("M.Sc Physics");
+            teacher.setUserId(teacherUser.getId());
+            teacher.setStatus("ACTIVE");
+            teacher = teacherRepository.save(teacher);
+
+            Batch batch = new Batch();
+            batch.setCourseId(course.getId());
+            batch.setTeacherId(teacher.getId());
+            batch.setName("12th Science — Morning");
+            batch.setStartDate(LocalDate.now().minusMonths(1));
+            batch.setEndDate(LocalDate.now().plusMonths(10));
+            batch.setStatus("ACTIVE");
+            batch = batchRepository.save(batch);
+
+            User studentUser = saveUser(tenantId, "student@edvanta.com", "student123", "Demo", "Student",
+                UserRole.STUDENT);
+            Student student = new Student();
+            student.setName("Aarav Patel");
+            student.setMobile("+91 90000 22222");
+            student.setParentMobile("+91 90000 33333");
+            student.setAdmissionDate(LocalDate.now().minusWeeks(2));
+            student.setUserId(studentUser.getId());
+            student.setStatus("ACTIVE");
+            student = studentRepository.save(student);
+
+            batchEnrollmentService.syncStudentBatch(tenantId, student.getId(), batch.getId());
+
+            log.info("========================================");
+            log.info(" EDVANTA demo institute seeded (H2)");
+            log.info(" Institute: ABC Physics Classes ({})", DEMO_CODE);
+            log.info(" Super Admin : superadmin@edvanta.com / admin123");
+            log.info(" Institute   : admin@edvanta.com / admin123");
+            log.info(" Teacher     : teacher@edvanta.com / teacher123");
+            log.info(" Student     : student@edvanta.com / student123");
+            log.info(" Legacy SA   : superadmin@acadine.com / admin123");
+            log.info("========================================");
+        } finally {
+            TenantContext.clear();
+        }
+    }
+
+    private User saveUser(
+            Long tenantId, String email, String password, String firstName, String lastName, UserRole role) {
+        User user = new User();
+        user.setTenantId(tenantId);
+        user.setEmail(email);
+        user.setPasswordHash(passwordEncoder.encode(password));
+        user.setFirstName(firstName);
+        user.setLastName(lastName);
+        user.setRole(role);
+        user.setStatus("ACTIVE");
+        return userRepository.save(user);
+    }
+}

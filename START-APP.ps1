@@ -27,6 +27,10 @@ Start-Process powershell -ArgumentList "-NoExit", "-Command", "cd '$Root\fronten
 
 Write-Host "`n========================================" -ForegroundColor Green
 Write-Host " Open: http://localhost:3000" -ForegroundColor White
-Write-Host " Login: superadmin@acadine.com / admin123" -ForegroundColor Green
+Write-Host " Login credentials (EDVANTA):" -ForegroundColor Green
+Write-Host "   Super Admin  : superadmin@edvanta.com / admin123" -ForegroundColor White
+Write-Host "   Institute    : admin@edvanta.com / admin123" -ForegroundColor White
+Write-Host "   Teacher      : teacher@edvanta.com / teacher123" -ForegroundColor White
+Write-Host "   Student      : student@edvanta.com / student123" -ForegroundColor White
 Write-Host "========================================" -ForegroundColor Green
 pause

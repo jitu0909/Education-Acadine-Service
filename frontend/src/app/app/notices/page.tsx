@@ -121,27 +121,24 @@ export default function NoticesPage() {
       />
 
       {notices.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-slate-200 py-16 text-center text-slate-400">
+        <div className="panel py-10 text-center text-muted-foreground">
           No notices yet
         </div>
       ) : (
-        <div className="space-y-4">
+        <div className="space-y-3">
           {notices.map((n) => (
-            <div
-              key={n.id}
-              className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm"
-            >
-              <div className="flex items-start justify-between gap-4">
+            <div key={n.id} className="notice-card">
+              <div className="flex items-start justify-between gap-3">
                 <div className="flex-1">
-                  <div className="flex items-center gap-3">
-                    <Megaphone className="h-5 w-5 text-blue-600" />
-                    <h3 className="text-lg font-semibold text-slate-900">{n.title}</h3>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Megaphone className="h-4 w-4 text-primary" />
+                    <h3 className="text-base font-bold text-foreground">{n.title}</h3>
                     <Badge variant={n.status === "PUBLISHED" ? "success" : "warning"}>
                       {n.status}
                     </Badge>
                   </div>
-                  <p className="mt-3 whitespace-pre-wrap text-sm text-slate-600">{n.content}</p>
-                  <div className="mt-3 flex gap-4 text-xs text-slate-400">
+                  <p className="mt-2 whitespace-pre-wrap text-[13px] text-muted-foreground">{n.content}</p>
+                  <div className="mt-2 flex gap-3 text-[11px] text-muted-foreground">
                     {n.batchName ? <span>Batch: {n.batchName}</span> : <span>All students</span>}
                     {n.publishedAt && (
                       <span>Published: {new Date(n.publishedAt).toLocaleDateString()}</span>
@@ -155,10 +152,10 @@ export default function NoticesPage() {
                         Publish
                       </Button>
                     )}
-                    <button onClick={() => openEdit(n)} className="text-slate-400 hover:text-blue-600">
+                    <button onClick={() => openEdit(n)} className="rounded p-1.5 text-muted-foreground hover:bg-accent hover:text-primary">
                       <Pencil className="h-4 w-4" />
                     </button>
-                    <button onClick={() => handleDelete(n.id)} className="text-slate-400 hover:text-red-600">
+                    <button onClick={() => handleDelete(n.id)} className="rounded p-1.5 text-muted-foreground hover:bg-red-50 hover:text-destructive">
                       <Trash2 className="h-4 w-4" />
                     </button>
                   </div>
@@ -191,12 +188,12 @@ export default function NoticesPage() {
               placeholder="Holiday Notice"
             />
             <div className="space-y-1.5">
-              <label className="block text-sm font-medium text-slate-700">Content</label>
+              <label className="block text-xs font-semibold uppercase tracking-wide text-muted-foreground">Content</label>
               <textarea
                 value={form.content}
                 onChange={(e) => setForm({ ...form, content: e.target.value })}
                 rows={4}
-                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full rounded-md border border-input bg-card px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
                 placeholder="Institute will remain closed on..."
               />
             </div>

@@ -4,21 +4,20 @@ import com.acadine.education.batch.dto.AssignStudentsRequest;
 import com.acadine.education.batch.dto.BatchResponse;
 import com.acadine.education.batch.dto.CreateBatchRequest;
 import com.acadine.education.batch.entity.Batch;
-import com.acadine.education.batch.entity.BatchStudent;
 import com.acadine.education.batch.repository.BatchRepository;
 import com.acadine.education.batch.repository.BatchStudentRepository;
 import com.acadine.education.common.exception.ResourceNotFoundException;
+import com.acadine.education.common.security.BatchAccessService;
+import com.acadine.education.common.security.UserPrincipal;
 import com.acadine.education.course.entity.Course;
 import com.acadine.education.course.repository.CourseRepository;
-import com.acadine.education.student.entity.Student;
-import com.acadine.education.student.repository.StudentRepository;
 import com.acadine.education.teacher.entity.Teacher;
 import com.acadine.education.teacher.repository.TeacherRepository;
+import com.acadine.education.user.entity.UserRole;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.Instant;
 import java.util.List;
 
 @Service
@@ -27,20 +26,28 @@ public class BatchService {
 
     private final BatchRepository batchRepository;
     private final BatchStudentRepository batchStudentRepository;
+    private final BatchEnrollmentService batchEnrollmentService;
     private final CourseRepository courseRepository;
     private final TeacherRepository teacherRepository;
-    private final StudentRepository studentRepository;
+    private final BatchAccessService batchAccessService;
 
-    public List<BatchResponse> list() {
+    public List<BatchResponse> list(UserPrincipal principal) {
         Long tenantId = batchRepository.requireTenantId();
-        return batchRepository.findAllForCurrentTenant().stream()
-            .filter(b -> "ACTIVE".equals(b.getStatus()))
-            .map(b -> toResponse(b, tenantId))
-            .toList();
+        List<Batch> batches;
+        if (principal.getRole() == UserRole.TEACHER && principal.getTeacherId() != null) {
+            batches = batchRepository.findAllByTenantIdAndTeacherIdAndStatus(
+                tenantId, principal.getTeacherId(), "ACTIVE");
+        } else {
+            batches = batchRepository.findAllForCurrentTenant().stream()
+                .filter(b -> "ACTIVE".equals(b.getStatus()))
+                .toList();
+        }
+        return batches.stream().map(b -> toResponse(b, tenantId)).toList();
     }
 
-    public BatchResponse getById(Long id) {
+    public BatchResponse getById(UserPrincipal principal, Long id) {
         Batch batch = batchRepository.getByIdForCurrentTenant(id);
+        batchAccessService.assertCanAccessBatch(principal, batch);
         return toResponse(batch, batch.getTenantId());
     }
 
@@ -93,20 +100,7 @@ public class BatchService {
             return toResponse(batch, tenantId);
         }
 
-        for (Long studentId : request.getStudentIds()) {
-            Student student = studentRepository.getByIdForCurrentTenant(studentId);
-            if (!batchStudentRepository.existsByTenantIdAndBatchIdAndStudentId(
-                    tenantId, batchId, studentId)) {
-                BatchStudent bs = new BatchStudent();
-                bs.setBatchId(batchId);
-                bs.setStudentId(studentId);
-                bs.setEnrolledAt(Instant.now());
-                bs.setStatus("ACTIVE");
-                batchStudentRepository.save(bs);
-            }
-            student.setBatchId(batchId);
-            studentRepository.save(student);
-        }
+        batchEnrollmentService.enrollStudents(tenantId, batchId, request.getStudentIds());
 
         return toResponse(batch, tenantId);
     }
@@ -119,8 +113,10 @@ public class BatchService {
             teacherName = teacherRepository.findByIdAndTenantId(batch.getTeacherId(), tenantId)
                 .map(Teacher::getName).orElse(null);
         }
-        int studentCount = batchStudentRepository
-            .findAllByTenantIdAndBatchId(tenantId, batch.getId()).size();
+        int studentCount = (int) batchStudentRepository
+            .findAllByTenantIdAndBatchId(tenantId, batch.getId()).stream()
+            .filter(bs -> "ACTIVE".equals(bs.getStatus()))
+            .count();
 
         return BatchResponse.builder()
             .id(batch.getId())

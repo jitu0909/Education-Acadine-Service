@@ -3,6 +3,9 @@ package com.acadine.education.batch.repository;
 import com.acadine.education.common.repository.TenantAwareRepository;
 import com.acadine.education.batch.entity.Batch;
 
+import java.util.List;
+import java.util.Optional;
+
 public interface BatchRepository extends TenantAwareRepository<Batch> {
 
     @Override
@@ -11,4 +14,8 @@ public interface BatchRepository extends TenantAwareRepository<Batch> {
     }
 
     long countByTenantIdAndStatus(Long tenantId, String status);
+
+    List<Batch> findAllByTenantIdAndTeacherIdAndStatus(Long tenantId, Long teacherId, String status);
+
+    long countByTenantIdAndTeacherIdAndStatus(Long tenantId, Long teacherId, String status);
 }

@@ -7,6 +7,9 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.List;
+import java.util.Optional;
+
 public interface StudentRepository extends TenantAwareRepository<Student> {
 
     @Override
@@ -30,4 +33,17 @@ public interface StudentRepository extends TenantAwareRepository<Student> {
         Long tenantId, Long batchId, String status);
 
     java.util.List<Student> findAllByTenantIdAndStatus(Long tenantId, String status);
+
+    Optional<Student> findByTenantIdAndUserIdAndStatus(Long tenantId, Long userId, String status);
+
+    Page<Student> findAllByTenantIdAndBatchIdIn(Long tenantId, List<Long> batchIds, Pageable pageable);
+
+    long countByTenantIdAndBatchIdInAndStatus(Long tenantId, List<Long> batchIds, String status);
+
+    @Query("SELECT s FROM Student s WHERE s.tenantId = :tenantId AND s.batchId IN :batchIds AND " +
+           "LOWER(s.name) LIKE LOWER(CONCAT('%', :search, '%'))")
+    Page<Student> searchByTenantIdAndBatchIdIn(@Param("tenantId") Long tenantId,
+                                               @Param("batchIds") List<Long> batchIds,
+                                               @Param("search") String search,
+                                               Pageable pageable);
 }

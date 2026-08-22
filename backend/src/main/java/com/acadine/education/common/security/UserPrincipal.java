@@ -23,6 +23,9 @@ public class UserPrincipal implements UserDetails {
     private final Long tenantId;
     private final String firstName;
     private final String lastName;
+    private final Long teacherId;
+    private final Long studentId;
+    private final Long batchId;
 
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {

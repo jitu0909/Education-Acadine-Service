@@ -4,17 +4,15 @@ import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Modal, ModalFooter } from "@/components/ui/Modal";
-import { PageHeader, Table, TableCell, TableRow } from "@/components/ui/Table";
-import { useAuth } from "@/hooks/useAuth";
+import { PageHeader, Table, TableCell, TableRow, TableActions, tableActionClass } from "@/components/ui/Table";
+import { useRequireAuth } from "@/hooks/useRequireAuth";
 import { api } from "@/services/api";
 import type { Teacher } from "@/types";
 import { Pencil, Plus, Trash2 } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 export default function TeachersPage() {
-  const { user, loading } = useAuth();
-  const router = useRouter();
+  const { user, loading } = useRequireAuth(["INSTITUTE_ADMIN"]);
   const [teachers, setTeachers] = useState<Teacher[]>([]);
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Teacher | null>(null);
@@ -28,9 +26,6 @@ export default function TeachersPage() {
     password: "",
   });
 
-  useEffect(() => {
-    if (!loading && !user) router.replace("/login");
-  }, [user, loading, router]);
 
   const load = () => api.getTeachers().then(setTeachers).catch(console.error);
   useEffect(() => { if (user) load(); }, [user]);
@@ -80,10 +75,10 @@ export default function TeachersPage() {
             <TableCell>{t.mobile || "—"}</TableCell>
             <TableCell>{t.qualification || "—"}</TableCell>
             <TableCell>
-              <div className="flex gap-2">
-                <button onClick={() => openEdit(t)} className="text-slate-400 hover:text-blue-600"><Pencil className="h-4 w-4" /></button>
-                <button onClick={async () => { if (confirm("Deactivate?")) { await api.deleteTeacher(t.id); load(); } }} className="text-slate-400 hover:text-red-600"><Trash2 className="h-4 w-4" /></button>
-              </div>
+              <TableActions>
+                <button onClick={() => openEdit(t)} className={tableActionClass("primary")}><Pencil className="h-4 w-4" /></button>
+                <button onClick={async () => { if (confirm("Deactivate?")) { await api.deleteTeacher(t.id); load(); } }} className={tableActionClass("danger")}><Trash2 className="h-4 w-4" /></button>
+              </TableActions>
             </TableCell>
           </TableRow>
         ))}

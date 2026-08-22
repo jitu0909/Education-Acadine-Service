@@ -8,8 +8,6 @@ import com.acadine.education.notice.dto.CreateNoticeRequest;
 import com.acadine.education.notice.dto.NoticeResponse;
 import com.acadine.education.notice.entity.Notice;
 import com.acadine.education.notice.repository.NoticeRepository;
-import com.acadine.education.student.entity.Student;
-import com.acadine.education.student.repository.StudentRepository;
 import com.acadine.education.user.entity.UserRole;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -24,14 +22,13 @@ public class NoticeService {
 
     private final NoticeRepository noticeRepository;
     private final BatchRepository batchRepository;
-    private final StudentRepository studentRepository;
 
     public List<NoticeResponse> list(UserPrincipal principal) {
         Long tenantId = noticeRepository.requireTenantId();
         List<Notice> notices = noticeRepository.findAllByTenantIdOrderByCreatedAtDesc(tenantId);
 
         if (principal.getRole() == UserRole.STUDENT) {
-            Long studentBatchId = findStudentBatchId(principal.getId(), tenantId);
+            Long studentBatchId = principal.getBatchId();
             notices = notices.stream()
                 .filter(n -> "PUBLISHED".equals(n.getStatus()))
                 .filter(n -> n.getBatchId() == null || n.getBatchId().equals(studentBatchId))
@@ -93,14 +90,6 @@ public class NoticeService {
             batchRepository.findByIdAndTenantId(batchId, tenantId)
                 .orElseThrow(() -> new ResourceNotFoundException("Batch", batchId));
         }
-    }
-
-    private Long findStudentBatchId(Long userId, Long tenantId) {
-        return studentRepository.findAllByTenantIdAndStatus(tenantId, "ACTIVE").stream()
-            .filter(s -> userId.equals(s.getUserId()))
-            .map(Student::getBatchId)
-            .findFirst()
-            .orElse(null);
     }
 
     private NoticeResponse toResponse(Notice notice, Long tenantId) {

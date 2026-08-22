@@ -8,9 +8,13 @@ import com.acadine.education.attendance.repository.AttendanceRepository;
 import com.acadine.education.batch.entity.Batch;
 import com.acadine.education.batch.repository.BatchRepository;
 import com.acadine.education.common.exception.ResourceNotFoundException;
+import com.acadine.education.common.security.BatchAccessService;
+import com.acadine.education.common.security.UserPrincipal;
 import com.acadine.education.student.entity.Student;
 import com.acadine.education.student.repository.StudentRepository;
+import com.acadine.education.user.entity.UserRole;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -26,11 +30,18 @@ public class AttendanceService {
     private final AttendanceRepository attendanceRepository;
     private final BatchRepository batchRepository;
     private final StudentRepository studentRepository;
+    private final BatchAccessService batchAccessService;
 
-    public BatchAttendanceResponse getBatchAttendance(Long batchId, LocalDate date) {
+    public BatchAttendanceResponse getBatchAttendance(
+            UserPrincipal principal, Long batchId, LocalDate date) {
+        if (principal.getRole() == UserRole.STUDENT) {
+            throw new AccessDeniedException("Students cannot view batch attendance sheets");
+        }
+
         Long tenantId = attendanceRepository.requireTenantId();
         Batch batch = batchRepository.findByIdAndTenantId(batchId, tenantId)
             .orElseThrow(() -> new ResourceNotFoundException("Batch", batchId));
+        batchAccessService.assertCanAccessBatch(principal, batch);
 
         List<Student> students = studentRepository
             .findAllByTenantIdAndBatchIdAndStatus(tenantId, batchId, "ACTIVE");
@@ -67,10 +78,15 @@ public class AttendanceService {
 
     @Transactional
     public BatchAttendanceResponse saveBatchAttendance(
-            Long batchId, SaveAttendanceRequest request, Long markedBy) {
+            UserPrincipal principal, Long batchId, SaveAttendanceRequest request, Long markedBy) {
+        if (principal.getRole() == UserRole.STUDENT) {
+            throw new AccessDeniedException("Students cannot mark attendance");
+        }
+
         Long tenantId = attendanceRepository.requireTenantId();
-        batchRepository.findByIdAndTenantId(batchId, tenantId)
+        Batch batch = batchRepository.findByIdAndTenantId(batchId, tenantId)
             .orElseThrow(() -> new ResourceNotFoundException("Batch", batchId));
+        batchAccessService.assertCanAccessBatch(principal, batch);
 
         for (SaveAttendanceRequest.AttendanceEntry entry : request.getRecords()) {
             studentRepository.findByIdAndTenantId(entry.getStudentId(), tenantId)
@@ -89,6 +105,6 @@ public class AttendanceService {
             attendanceRepository.save(attendance);
         }
 
-        return getBatchAttendance(batchId, request.getDate());
+        return getBatchAttendance(principal, batchId, request.getDate());
     }
 }

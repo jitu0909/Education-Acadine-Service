@@ -10,8 +10,6 @@ import com.acadine.education.material.dto.CreateMaterialRequest;
 import com.acadine.education.material.dto.MaterialResponse;
 import com.acadine.education.material.entity.StudyMaterial;
 import com.acadine.education.material.repository.StudyMaterialRepository;
-import com.acadine.education.student.entity.Student;
-import com.acadine.education.student.repository.StudentRepository;
 import com.acadine.education.subject.entity.Subject;
 import com.acadine.education.subject.repository.SubjectRepository;
 import com.acadine.education.user.entity.UserRole;
@@ -29,7 +27,6 @@ public class MaterialService {
     private final CourseRepository courseRepository;
     private final SubjectRepository subjectRepository;
     private final BatchRepository batchRepository;
-    private final StudentRepository studentRepository;
 
     public List<MaterialResponse> list(UserPrincipal principal, Long courseId, Long batchId) {
         Long tenantId = materialRepository.requireTenantId();
@@ -46,7 +43,7 @@ public class MaterialService {
                 .toList();
         }
         if (principal.getRole() == UserRole.STUDENT) {
-            Long studentBatchId = findStudentBatchId(principal.getId(), tenantId);
+            Long studentBatchId = principal.getBatchId();
             materials = materials.stream()
                 .filter(m -> m.getBatchId() == null || m.getBatchId().equals(studentBatchId))
                 .toList();
@@ -89,14 +86,6 @@ public class MaterialService {
             batchRepository.findByIdAndTenantId(request.getBatchId(), tenantId)
                 .orElseThrow(() -> new ResourceNotFoundException("Batch", request.getBatchId()));
         }
-    }
-
-    private Long findStudentBatchId(Long userId, Long tenantId) {
-        return studentRepository.findAllByTenantIdAndStatus(tenantId, "ACTIVE").stream()
-            .filter(s -> userId.equals(s.getUserId()))
-            .map(Student::getBatchId)
-            .findFirst()
-            .orElse(null);
     }
 
     private MaterialResponse toResponse(StudyMaterial material, Long tenantId) {
