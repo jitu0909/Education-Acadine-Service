@@ -2,7 +2,8 @@ export type UserRole =
   | "SUPER_ADMIN"
   | "INSTITUTE_ADMIN"
   | "TEACHER"
-  | "STUDENT";
+  | "STUDENT"
+  | "PARENT";
 
 export interface User {
   id: number;
@@ -15,6 +16,7 @@ export interface User {
   teacherId?: number | null;
   studentId?: number | null;
   batchId?: number | null;
+  linkedStudentIds?: number[];
 }
 
 export interface AuthResponse {
@@ -28,7 +30,7 @@ export interface ApiResponse<T> {
   success: boolean;
   data: T;
   message?: string;
-  error?: { code: string; message: string };
+  error?: { code: string; message: string; fields?: Record<string, string> };
 }
 
 export interface PageResponse<T> {
@@ -114,6 +116,8 @@ export interface Batch {
   name: string;
   startDate?: string;
   endDate?: string;
+  classStartTime?: string;
+  classEndTime?: string;
   status: string;
   studentCount: number;
 }
@@ -275,4 +279,95 @@ export interface AssignmentSubmission {
   marksObtained?: number;
   feedback?: string;
   status: string;
+}
+
+export interface Exam {
+  id: number;
+  batchId: number;
+  batchName?: string;
+  subjectId?: number;
+  subjectName?: string;
+  title: string;
+  description?: string;
+  topic?: string;
+  scheduledAt?: string;
+  maxMarks?: number;
+  status: string;
+  resultCount?: number;
+}
+
+export interface ExamResult {
+  id: number;
+  testId: number;
+  testTitle?: string;
+  topic?: string;
+  studentId: number;
+  studentName?: string;
+  marksObtained?: number;
+  maxMarks?: number;
+  percentage?: number;
+  grade?: string;
+  remarks?: string;
+  status: string;
+  publicReportToken?: string;
+  answerSheetUrl?: string;
+  publicReportUrl?: string;
+}
+
+export interface PublicReport {
+  instituteName: string;
+  studentName: string;
+  batchName?: string;
+  batchTimeLabel?: string;
+  subjectName?: string;
+  testTitle: string;
+  topic?: string;
+  testDate?: string;
+  marksObtained?: number;
+  maxMarks?: number;
+  percentage?: number;
+  rank?: number;
+  totalStudents?: number;
+  percentileLabel?: string;
+  answerSheetUrl?: string;
+  publicReportUrl?: string;
+  topicPerformance: TopicPerformance[];
+}
+
+export interface TopicPerformance {
+  topic: string;
+  attemptCount: number;
+  averagePercentage: number;
+  weak: boolean;
+}
+
+export interface ParentChildDashboard {
+  studentId: number;
+  studentName: string;
+  batchName?: string;
+  attendance: StudentAttendanceHistory;
+  pendingFeeCount: number;
+  pendingFeeBalance: number;
+  recentResults: ExamResult[];
+  topicPerformance: TopicPerformance[];
+  averageScorePercentage?: number;
+  weakTopicCount: number;
+}
+
+export interface AppNotification {
+  id: number;
+  title: string;
+  message: string;
+  type: string;
+  channel: string;
+  read: boolean;
+  createdAt?: string;
+}
+
+export interface NotificationSettings {
+  absentSmsEnabled: boolean;
+  smsEnabled: boolean;
+  emailEnabled: boolean;
+  whatsappEnabled: boolean;
+  resultNotificationsEnabled: boolean;
 }

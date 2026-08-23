@@ -57,15 +57,34 @@ const config: Config = {
       },
       boxShadow: {
         soft: "0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 24px rgba(15, 23, 42, 0.06)",
-        float: "0 4px 24px -4px rgba(99, 102, 241, 0.12), 0 8px 16px -8px rgba(15, 23, 42, 0.08)",
-        glass: "0 8px 32px rgba(99, 102, 241, 0.08), inset 0 1px 0 rgba(255,255,255,0.8)",
-        glow: "0 4px 20px -2px rgba(99, 102, 241, 0.45)",
-        "glow-lg": "0 8px 32px -4px rgba(99, 102, 241, 0.5), 0 0 0 1px rgba(99, 102, 241, 0.1)",
-        header: "0 1px 0 rgba(15, 23, 42, 0.06)",
+        float: "0 4px 24px -4px rgba(3, 105, 161, 0.12), 0 8px 16px -8px rgba(15, 23, 42, 0.08)",
+      },
+      keyframes: {
+        float: {
+          "0%, 100%": { transform: "translateY(0px)" },
+          "50%": { transform: "translateY(-10px)" },
+        },
+        drift: {
+          "0%, 100%": { transform: "translate(0, 0)" },
+          "50%": { transform: "translate(12px, -16px)" },
+        },
+        "drift-reverse": {
+          "0%, 100%": { transform: "translate(0, 0)" },
+          "50%": { transform: "translate(-10px, 12px)" },
+        },
+        "pulse-glow": {
+          "0%, 100%": { boxShadow: "0 8px 30px rgba(3, 105, 161, 0.08)" },
+          "50%": { boxShadow: "0 12px 40px rgba(3, 105, 161, 0.16)" },
+        },
+      },
+      animation: {
+        float: "float 6s ease-in-out infinite",
+        drift: "drift 14s ease-in-out infinite",
+        "drift-reverse": "drift-reverse 16s ease-in-out infinite",
+        "pulse-glow": "pulse-glow 4s ease-in-out infinite",
       },
       backgroundImage: {
-        "gradient-brand": "linear-gradient(135deg, #6366f1 0%, #8b5cf6 45%, #06b6d4 100%)",
-        "gradient-radial": "radial-gradient(var(--tw-gradient-stops))",
+        "gradient-brand": "linear-gradient(135deg, #0369a1 0%, #0ea5e9 50%, #0891b2 100%)",
       },
     },
   },

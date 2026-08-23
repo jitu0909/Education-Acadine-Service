@@ -10,34 +10,34 @@
     --card-foreground: 222 47% 11%;
     --popover: 0 0% 100%;
     --popover-foreground: 222 47% 11%;
-    --primary: 217 91% 53%;
+    --primary: 199 89% 32%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 210 40% 96%;
+    --secondary: 204 45% 97%;
     --secondary-foreground: 222 47% 11%;
     --muted: 210 40% 96%;
     --muted-foreground: 215 16% 47%;
-    --accent: 214 100% 97%;
-    --accent-foreground: 217 91% 40%;
+    --accent: 199 89% 96%;
+    --accent-foreground: 199 89% 28%;
     --destructive: 0 84% 60%;
     --destructive-foreground: 0 0% 100%;
     --border: 214 32% 91%;
     --input: 214 32% 91%;
-    --ring: 217 91% 53%;
-    --radius: 0.75rem;
+    --ring: 199 89% 32%;
+    --radius: 0.625rem;
     --sidebar-width: 260px;
-    --sidebar-bg: 0 0% 100%;
+    --sidebar-bg: 210 40% 98%;
     --sidebar-fg: 222 47% 11%;
     --sidebar-muted: 215 16% 47%;
-    --sidebar-accent: 214 100% 97%;
-    --sidebar-active: 217 91% 53%;
+    --sidebar-accent: 199 89% 96%;
+    --sidebar-active: 199 89% 32%;
     --success: 142 71% 45%;
     --warning: 38 92% 50%;
-    --canvas: 210 40% 98%;
-    --gradient-brand: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+    --canvas: 204 40% 98%;
+    --gradient-brand: linear-gradient(135deg, #0369a1 0%, #0ea5e9 100%);
     --gradient-mesh:
-      radial-gradient(ellipse 70% 50% at 50% -10%, rgba(59, 130, 246, 0.08), transparent),
-      radial-gradient(ellipse 50% 40% at 100% 50%, rgba(14, 165, 233, 0.06), transparent);
-    --hero-gradient: linear-gradient(180deg, #eff6ff 0%, #f8fafc 45%, #ffffff 100%);
+      radial-gradient(ellipse 70% 50% at 50% -10%, rgba(3, 105, 161, 0.07), transparent),
+      radial-gradient(ellipse 50% 40% at 100% 50%, rgba(14, 165, 233, 0.05), transparent);
+    --hero-gradient: linear-gradient(180deg, #f0f9ff 0%, #f8fafc 50%, #ffffff 100%);
   }
 
   * {
@@ -58,11 +58,11 @@
   }
 
   .glass {
-    @apply rounded-2xl border border-border bg-white p-6 shadow-sm;
+    @apply rounded-xl border border-border bg-white p-4 shadow-sm sm:p-6;
   }
 
   .surface-float {
-    @apply overflow-hidden rounded-xl border border-border bg-white shadow-sm;
+    @apply overflow-hidden rounded-lg border border-border bg-white shadow-sm;
   }
 
   .panel {
@@ -70,11 +70,7 @@
   }
 
   .panel-header {
-    @apply border-b border-border bg-slate-50/80 px-5 py-3.5;
-  }
-
-  .stat-card {
-    @apply relative overflow-hidden rounded-xl border border-border bg-white p-5 shadow-sm transition-shadow hover:shadow-md;
+    @apply border-b border-border bg-slate-50/80 px-3 py-3 sm:px-5 sm:py-3.5;
   }
 
   .hero-light {
@@ -83,7 +79,7 @@
   }
 
   .text-gradient {
-    @apply bg-gradient-to-r from-blue-600 to-sky-500 bg-clip-text text-transparent;
+    @apply bg-gradient-to-r from-sky-700 to-cyan-600 bg-clip-text text-transparent;
   }
 
   .btn-gradient {
@@ -91,15 +87,39 @@
   }
 
   .marketing-section {
-    @apply relative mx-auto max-w-6xl px-5;
+    @apply relative mx-auto max-w-6xl px-4 sm:px-5;
   }
 
   .app-main {
-    @apply px-5 py-5;
+    @apply px-3 py-4 sm:px-5 sm:py-5;
+  }
+
+  .app-main-mobile-nav {
+    @apply pb-[calc(4.5rem+env(safe-area-inset-bottom))];
   }
 
   .filter-bar {
-    @apply mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-border bg-white px-4 py-3 shadow-sm;
+    @apply mb-4 flex flex-col gap-3 rounded-lg border border-border bg-white px-3 py-3 shadow-sm sm:flex-row sm:flex-wrap sm:items-end sm:px-4;
+  }
+
+  .stat-card {
+    @apply relative overflow-hidden rounded-lg border border-border border-l-[3px] border-l-primary bg-white p-4 shadow-sm transition-shadow hover:shadow-md sm:p-5;
+  }
+
+  .quick-action {
+    @apply flex min-h-[44px] items-center gap-3 rounded-lg border border-border bg-white px-3 py-3 text-[13px] font-medium text-foreground transition-all hover:border-primary/25 hover:bg-sky-50/60 sm:px-4;
+  }
+
+  .bento-card {
+    @apply rounded-lg border border-border bg-white p-4 shadow-sm transition-shadow hover:shadow-md sm:p-6;
+  }
+
+  .table-scroll-wrap {
+    @apply overflow-x-auto [-webkit-overflow-scrolling:touch];
+  }
+
+  .table-scroll-hint {
+    @apply border-t border-border bg-slate-50 px-3 py-2 text-center text-[11px] text-muted-foreground lg:hidden;
   }
 
   .section-title {
@@ -107,22 +127,18 @@
   }
 
   .notice-card {
-    @apply rounded-xl border border-border bg-white p-5 shadow-sm;
+    @apply rounded-lg border border-border bg-white p-5 shadow-sm;
   }
 
-  .quick-action {
-    @apply flex items-center gap-3 rounded-lg border border-border bg-white px-4 py-3 text-[13px] font-medium text-foreground transition-all hover:border-primary/30 hover:bg-blue-50/50 hover:shadow-sm;
-  }
-
-  .nav-pill-active {
-    @apply bg-accent font-semibold text-primary;
-  }
-
-  .bento-card {
-    @apply rounded-xl border border-border bg-white p-6 shadow-sm transition-shadow hover:shadow-md;
+  .nav-item-active {
+    @apply border-l-[3px] border-primary bg-sky-50 font-semibold text-primary;
   }
 
   .feature-icon {
-    @apply flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary text-sm font-bold text-white;
+    @apply flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-primary text-white;
+  }
+
+  .edvanta-kicker {
+    @apply inline-flex items-center rounded-md border border-sky-200 bg-sky-50 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-sky-800;
   }
 }

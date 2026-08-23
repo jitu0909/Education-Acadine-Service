@@ -10,6 +10,7 @@ import com.acadine.education.batch.repository.BatchRepository;
 import com.acadine.education.common.exception.ResourceNotFoundException;
 import com.acadine.education.common.security.BatchAccessService;
 import com.acadine.education.common.security.UserPrincipal;
+import com.acadine.education.notification.NotificationService;
 import com.acadine.education.student.entity.Student;
 import com.acadine.education.student.repository.StudentRepository;
 import com.acadine.education.user.entity.UserRole;
@@ -31,6 +32,7 @@ public class AttendanceService {
     private final BatchRepository batchRepository;
     private final StudentRepository studentRepository;
     private final BatchAccessService batchAccessService;
+    private final NotificationService notificationService;
 
     public BatchAttendanceResponse getBatchAttendance(
             UserPrincipal principal, Long batchId, LocalDate date) {
@@ -89,7 +91,7 @@ public class AttendanceService {
         batchAccessService.assertCanAccessBatch(principal, batch);
 
         for (SaveAttendanceRequest.AttendanceEntry entry : request.getRecords()) {
-            studentRepository.findByIdAndTenantId(entry.getStudentId(), tenantId)
+            Student student = studentRepository.findByIdAndTenantId(entry.getStudentId(), tenantId)
                 .orElseThrow(() -> new ResourceNotFoundException("Student", entry.getStudentId()));
 
             Attendance attendance = attendanceRepository
@@ -97,12 +99,18 @@ public class AttendanceService {
                     tenantId, batchId, entry.getStudentId(), request.getDate())
                 .orElse(new Attendance());
 
+            String previousStatus = attendance.getId() != null ? attendance.getStatus() : null;
+
             attendance.setBatchId(batchId);
             attendance.setStudentId(entry.getStudentId());
             attendance.setDate(request.getDate());
             attendance.setStatus(entry.getStatus());
             attendance.setMarkedBy(markedBy);
             attendanceRepository.save(attendance);
+
+            if ("ABSENT".equals(entry.getStatus()) && !"ABSENT".equals(previousStatus)) {
+                notificationService.notifyStudentAbsent(student, batch, request.getDate(), tenantId);
+            }
         }
 
         return getBatchAttendance(principal, batchId, request.getDate());

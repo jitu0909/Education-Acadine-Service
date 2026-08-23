@@ -18,6 +18,8 @@ public class BatchResponse {
     private String name;
     private LocalDate startDate;
     private LocalDate endDate;
+    private String classStartTime;
+    private String classEndTime;
     private String status;
     private int studentCount;
     private Instant createdAt;

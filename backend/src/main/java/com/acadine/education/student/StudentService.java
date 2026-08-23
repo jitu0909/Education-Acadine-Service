@@ -9,6 +9,7 @@ import com.acadine.education.common.dto.PageResponse;
 import com.acadine.education.common.exception.ConflictException;
 import com.acadine.education.common.exception.ResourceNotFoundException;
 import com.acadine.education.common.security.BatchAccessService;
+import com.acadine.education.common.security.ParentAccessService;
 import com.acadine.education.common.security.UserPrincipal;
 import com.acadine.education.student.dto.CreateStudentRequest;
 import com.acadine.education.student.dto.StudentAttendanceHistoryResponse;
@@ -40,6 +41,7 @@ public class StudentService {
     private final PasswordEncoder passwordEncoder;
     private final BatchEnrollmentService batchEnrollmentService;
     private final BatchAccessService batchAccessService;
+    private final ParentAccessService parentAccessService;
     private final AttendanceRepository attendanceRepository;
 
     public PageResponse<StudentResponse> list(
@@ -99,8 +101,26 @@ public class StudentService {
         if (principal.getStudentId() == null) {
             throw new ResourceNotFoundException("Student profile not linked to this account");
         }
+        return getStudentAttendance(principal, principal.getStudentId(), from, to);
+    }
+
+    public StudentAttendanceHistoryResponse getStudentAttendance(
+            UserPrincipal principal, Long studentId, LocalDate from, LocalDate to) {
+        if (principal.getRole() == UserRole.STUDENT) {
+            if (principal.getStudentId() == null || !principal.getStudentId().equals(studentId)) {
+                throw new AccessDeniedException("Access denied");
+            }
+        } else if (principal.getRole() == UserRole.PARENT) {
+            parentAccessService.assertCanAccessStudent(principal, studentId);
+        } else if (principal.getRole() == UserRole.TEACHER) {
+            Student student = studentRepository.getByIdForCurrentTenant(studentId);
+            assertCanAccessStudent(principal, student);
+        } else if (principal.getRole() != UserRole.INSTITUTE_ADMIN) {
+            throw new AccessDeniedException("Access denied");
+        }
+
         Long tenantId = studentRepository.requireTenantId();
-        Student student = studentRepository.getByIdForCurrentTenant(principal.getStudentId());
+        Student student = studentRepository.getByIdForCurrentTenant(studentId);
 
         LocalDate rangeFrom = from != null ? from : LocalDate.now().minusDays(30);
         LocalDate rangeTo = to != null ? to : LocalDate.now();
@@ -157,11 +177,14 @@ public class StudentService {
             if (userRepository.existsByEmailAndTenantId(request.getEmail(), tenantId)) {
                 throw new ConflictException("Email already exists: " + request.getEmail());
             }
+            String password = request.getPassword() != null ? request.getPassword() : "student123";
+            if (password.length() < 6) {
+                throw new ConflictException("Password must be at least 6 characters");
+            }
             User user = new User();
             user.setTenantId(tenantId);
             user.setEmail(request.getEmail());
-            user.setPasswordHash(passwordEncoder.encode(
-                request.getPassword() != null ? request.getPassword() : "student123"));
+            user.setPasswordHash(passwordEncoder.encode(password));
             user.setFirstName(request.getName());
             user.setRole(UserRole.STUDENT);
             user.setStatus("ACTIVE");

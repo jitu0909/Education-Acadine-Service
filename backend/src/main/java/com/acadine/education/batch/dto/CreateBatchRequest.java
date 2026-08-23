@@ -19,4 +19,6 @@ public class CreateBatchRequest {
 
     private LocalDate startDate;
     private LocalDate endDate;
+    private String classStartTime;
+    private String classEndTime;
 }

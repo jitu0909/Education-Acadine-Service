@@ -1,10 +1,19 @@
 import type {
   AdminDashboard,
   ApiResponse,
+  Assignment,
+  AssignmentSubmission,
+  AppNotification,
+  Exam,
+  ExamResult,
+  NotificationSettings,
+  ParentChildDashboard,
+  TopicPerformance,
   AuthResponse,
   Batch,
   BatchAttendance,
   Course,
+  FeePayment,
   Notice,
   PageResponse,
   Plan,
@@ -12,9 +21,6 @@ import type {
   StudentAttendanceHistory,
   StudentDashboard,
   StudentFee,
-  FeePayment,
-  Assignment,
-  AssignmentSubmission,
   StudyMaterial,
   Subject,
   SuperAdminDashboard,
@@ -40,10 +46,23 @@ class ApiClient {
     };
 
     const response = await fetch(`${API_BASE}${path}`, { ...options, headers });
-    const data: ApiResponse<T> = await response.json();
+    let data: ApiResponse<T>;
+    try {
+      data = await response.json();
+    } catch {
+      throw new Error(
+        response.ok ? "Invalid server response" : `Request failed (${response.status})`
+      );
+    }
 
     if (!response.ok || !data.success) {
-      throw new Error(data.error?.message || "Request failed");
+      const error = new Error(data.error?.message || "Request failed") as Error & {
+        code?: string;
+        fields?: Record<string, string>;
+      };
+      error.code = data.error?.code;
+      error.fields = data.error?.fields;
+      throw error;
     }
 
     return data.data;
@@ -253,7 +272,7 @@ class ApiClient {
     });
   }
 
-  // Phase 2 — Attendance
+  // Attendance
   getBatchAttendance(batchId: number, date: string) {
     return this.request<BatchAttendance>(
       `/api/v1/batches/${batchId}/attendance?date=${date}`
@@ -271,7 +290,7 @@ class ApiClient {
     });
   }
 
-  // Phase 2 — Notices
+  // Notices
   getNotices() {
     return this.request<Notice[]>("/api/v1/notices");
   }
@@ -298,7 +317,7 @@ class ApiClient {
     return this.request<void>(`/api/v1/notices/${id}`, { method: "DELETE" });
   }
 
-  // Phase 2 — Study Material
+  // Study Material
   getMaterials(courseId?: number, batchId?: number) {
     const params = new URLSearchParams();
     if (courseId) params.set("courseId", String(courseId));
@@ -318,7 +337,7 @@ class ApiClient {
     return this.request<void>(`/api/v1/materials/${id}`, { method: "DELETE" });
   }
 
-  // Phase 4 — Fees
+  // Fees
   getFees(studentId?: number, status?: string) {
     const params = new URLSearchParams();
     if (studentId) params.set("studentId", String(studentId));
@@ -344,7 +363,8 @@ class ApiClient {
   getFeePayments(feeId: number) {
     return this.request<FeePayment[]>(`/api/v1/fees/${feeId}/payments`);
   }
-  // Phase 5 � Assignments
+
+  // Assignments
   getAssignments(batchId?: number) {
     const qs = batchId ? `?batchId=${batchId}` : "";
     return this.request<Assignment[]>(`/api/v1/assignments${qs}`);
@@ -381,6 +401,81 @@ class ApiClient {
       `/api/v1/assignments/${assignmentId}/submissions/${submissionId}/evaluate`,
       { method: "POST", body: JSON.stringify(data) }
     );
+  }
+
+  // Tests & Results
+  getExams(batchId?: number) {
+    const qs = batchId ? `?batchId=${batchId}` : "";
+    return this.request<Exam[]>(`/api/v1/exams${qs}`);
+  }
+
+  createExam(data: Record<string, unknown>) {
+    return this.request<Exam>("/api/v1/exams", { method: "POST", body: JSON.stringify(data) });
+  }
+
+  publishExam(id: number) {
+    return this.request<Exam>(`/api/v1/exams/${id}/publish`, { method: "POST" });
+  }
+
+  saveExamResults(examId: number, results: Record<string, unknown>[]) {
+    return this.request<ExamResult[]>(`/api/v1/exams/${examId}/results`, {
+      method: "POST",
+      body: JSON.stringify({ results }),
+    });
+  }
+
+  getExamResults(examId: number) {
+    return this.request<ExamResult[]>(`/api/v1/exams/${examId}/results`);
+  }
+
+  getStudentResults(studentId: number) {
+    return this.request<ExamResult[]>(`/api/v1/exams/students/${studentId}/results`);
+  }
+
+  getWeakTopics(studentId: number) {
+    return this.request<TopicPerformance[]>(`/api/v1/exams/students/${studentId}/weak-topics`);
+  }
+
+  // Parent portal
+  getParentChildren() {
+    return this.request<{ studentId: number; studentName: string; batchName?: string }[]>(
+      "/api/v1/parent/children"
+    );
+  }
+
+  getParentChildDashboard(studentId: number) {
+    return this.request<ParentChildDashboard>(`/api/v1/parent/children/${studentId}/dashboard`);
+  }
+
+  createParentLogin(studentId: number, data: Record<string, unknown>) {
+    return this.request<{ studentId: number; studentName: string }>(
+      `/api/v1/students/${studentId}/parent-login`,
+      { method: "POST", body: JSON.stringify(data) }
+    );
+  }
+
+  // Notifications
+  getNotifications() {
+    return this.request<AppNotification[]>("/api/v1/notifications");
+  }
+
+  getUnreadNotificationCount() {
+    return this.request<{ count: number }>("/api/v1/notifications/unread-count");
+  }
+
+  markNotificationRead(id: number) {
+    return this.request<void>(`/api/v1/notifications/${id}/read`, { method: "PATCH" });
+  }
+
+  getNotificationSettings() {
+    return this.request<NotificationSettings>("/api/v1/notifications/settings");
+  }
+
+  updateNotificationSettings(data: Record<string, unknown>) {
+    return this.request<NotificationSettings>("/api/v1/notifications/settings", {
+      method: "PUT",
+      body: JSON.stringify(data),
+    });
   }
 }
 

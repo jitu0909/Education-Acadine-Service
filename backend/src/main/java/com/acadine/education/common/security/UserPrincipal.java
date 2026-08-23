@@ -26,6 +26,8 @@ public class UserPrincipal implements UserDetails {
     private final Long teacherId;
     private final Long studentId;
     private final Long batchId;
+    @Builder.Default
+    private final List<Long> linkedStudentIds = List.of();
 
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {

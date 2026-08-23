@@ -4,8 +4,18 @@ import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/Button";
 import { Card, CardContent, CardHeader } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
+import { FormAlert } from "@/components/ui/FormAlert";
 import { PageHeader } from "@/components/ui/Table";
 import { useRequireAuth } from "@/hooks/useRequireAuth";
+import {
+  FieldErrors,
+  getApiErrorMessage,
+  getApiFieldErrors,
+  hasFieldErrors,
+  mergeFieldErrors,
+  validateEmail,
+  validateRequired,
+} from "@/lib/validation";
 import { api } from "@/services/api";
 import type { Tenant } from "@/types";
 import { useEffect, useState } from "react";
@@ -15,6 +25,17 @@ export default function SettingsPage() {
   const [profile, setProfile] = useState<Tenant | null>(null);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
+  const [messageVariant, setMessageVariant] = useState<"error" | "success">("success");
+  const [profileErrors, setProfileErrors] = useState<FieldErrors>({});
+  const [notifSettings, setNotifSettings] = useState({
+    absentSmsEnabled: false,
+    smsEnabled: false,
+    emailEnabled: false,
+    whatsappEnabled: false,
+    resultNotificationsEnabled: true,
+  });
+  const [notifMessage, setNotifMessage] = useState("");
+  const [notifVariant, setNotifVariant] = useState<"error" | "success">("success");
   const [form, setForm] = useState({
     name: "",
     email: "",
@@ -37,18 +58,53 @@ export default function SettingsPage() {
           primaryColor: p.primaryColor || "#2563EB",
         });
       }).catch(console.error);
+      api.getNotificationSettings().then(setNotifSettings).catch(console.error);
     }
   }, [user]);
 
-  const handleSave = async () => {
-    setSaving(true);
-    setMessage("");
+  const handleSaveNotifications = async () => {
+    setNotifMessage("");
     try {
-      const updated = await api.updateInstituteProfile(form);
+      await api.updateNotificationSettings(notifSettings);
+      setNotifVariant("success");
+      setNotifMessage("Notification settings saved.");
+    } catch (err) {
+      setNotifVariant("error");
+      setNotifMessage(getApiErrorMessage(err, "Failed to save notification settings"));
+    }
+  };
+
+  const validateProfile = (): FieldErrors => {
+    const errors: FieldErrors = {};
+    const nameError = validateRequired(form.name, "Institute name");
+    if (nameError) errors.name = nameError;
+    if (form.email.trim()) {
+      const emailError = validateEmail(form.email);
+      if (emailError) errors.email = emailError;
+    }
+    return errors;
+  };
+
+  const handleSave = async () => {
+    const clientErrors = validateProfile();
+    setProfileErrors(clientErrors);
+    setMessage("");
+    if (hasFieldErrors(clientErrors)) return;
+
+    setSaving(true);
+    try {
+      const updated = await api.updateInstituteProfile({
+        ...form,
+        name: form.name.trim(),
+        email: form.email.trim(),
+      });
       setProfile(updated);
+      setMessageVariant("success");
       setMessage("Institute profile saved.");
     } catch (err) {
-      setMessage(err instanceof Error ? err.message : "Failed to save");
+      setProfileErrors(mergeFieldErrors({}, getApiFieldErrors(err)));
+      setMessageVariant("error");
+      setMessage(getApiErrorMessage(err, "Failed to save profile"));
     } finally {
       setSaving(false);
     }
@@ -68,10 +124,13 @@ export default function SettingsPage() {
           <h3 className="text-sm font-bold text-foreground">Profile & branding</h3>
         </CardHeader>
         <CardContent className="space-y-4">
-          <Input label="Institute Name" value={form.name}
-            onChange={(e) => setForm({ ...form, name: e.target.value })} />
+          <FormAlert message={message} variant={messageVariant} />
+          <Input label="Institute Name *" value={form.name}
+            onChange={(e) => setForm({ ...form, name: e.target.value })}
+            error={profileErrors.name} />
           <Input label="Contact Email" type="email" value={form.email}
-            onChange={(e) => setForm({ ...form, email: e.target.value })} />
+            onChange={(e) => setForm({ ...form, email: e.target.value })}
+            error={profileErrors.email} />
           <Input label="Phone" value={form.phone}
             onChange={(e) => setForm({ ...form, phone: e.target.value })} />
           <Input label="Address" value={form.address}
@@ -83,10 +142,40 @@ export default function SettingsPage() {
           {profile?.planName && (
             <p className="text-sm text-muted-foreground">Plan: {profile.planName}</p>
           )}
-          {message && <p className="text-sm font-medium text-foreground">{message}</p>}
           <Button onClick={handleSave} disabled={saving}>
             {saving ? "Saving..." : "Save Changes"}
           </Button>
+        </CardContent>
+      </Card>
+
+      <Card className="mt-6 max-w-2xl">
+        <CardHeader>
+          <h3 className="text-sm font-bold text-foreground">Notifications</h3>
+          <p className="text-xs text-muted-foreground">
+            Parents receive SMS/WhatsApp/email with public report links when results are uploaded.
+          </p>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <FormAlert message={notifMessage} variant={notifVariant} />
+          {[
+            { key: "smsEnabled", label: "Enable SMS notifications" },
+            { key: "absentSmsEnabled", label: "Send SMS when student is marked absent" },
+            { key: "emailEnabled", label: "Enable email notifications (stub)" },
+            { key: "whatsappEnabled", label: "Enable WhatsApp notifications (stub)" },
+            { key: "resultNotificationsEnabled", label: "Notify parents when test results are uploaded" },
+          ].map((item) => (
+            <label key={item.key} className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={notifSettings[item.key as keyof typeof notifSettings]}
+                onChange={(e) =>
+                  setNotifSettings({ ...notifSettings, [item.key]: e.target.checked })
+                }
+              />
+              {item.label}
+            </label>
+          ))}
+          <Button onClick={handleSaveNotifications}>Save Notification Settings</Button>
         </CardContent>
       </Card>
     </DashboardLayout>

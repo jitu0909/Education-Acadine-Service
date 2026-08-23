@@ -24,18 +24,24 @@ export function Modal({
     <DialogPrimitive.Root open={open} onOpenChange={(v) => !v && onClose()}>
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-[hsl(var(--sidebar-bg))]/50 backdrop-blur-md" />
-        <DialogPrimitive.Content className="fixed left-1/2 top-1/2 z-50 w-full max-w-lg -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-xl border border-border bg-white shadow-lg">
-          <div className="flex items-center justify-between border-b border-border bg-slate-50 px-6 py-4">
+        <DialogPrimitive.Content
+          className={cn(
+            "fixed z-50 flex w-full flex-col border border-border bg-white shadow-lg",
+            "inset-x-0 bottom-0 max-h-[92dvh] rounded-t-2xl",
+            "sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:max-h-[85vh] sm:max-w-lg sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-xl"
+          )}
+        >
+          <div className="flex shrink-0 items-center justify-between border-b border-border bg-slate-50 px-4 py-3.5 sm:px-6 sm:py-4">
             <DialogPrimitive.Title className="font-display text-base font-bold text-foreground">
               {title}
             </DialogPrimitive.Title>
-            <DialogPrimitive.Close className="rounded-xl p-1.5 text-muted-foreground transition-colors hover:bg-white hover:text-foreground">
+            <DialogPrimitive.Close className="rounded-xl p-2 text-muted-foreground transition-colors hover:bg-white hover:text-foreground">
               <X className="h-4 w-4" />
             </DialogPrimitive.Close>
           </div>
-          <div className="px-6 py-5">{children}</div>
+          <div className="flex-1 overflow-y-auto px-4 py-4 sm:px-6 sm:py-5">{children}</div>
           {footer && (
-            <div className="flex justify-end gap-2 border-t border-border/50 bg-muted/20 px-6 py-4">
+            <div className="flex shrink-0 flex-col-reverse gap-2 border-t border-border/50 bg-muted/20 px-4 py-3 sm:flex-row sm:justify-end sm:px-6 sm:py-4">
               {footer}
             </div>
           )}
@@ -58,10 +64,10 @@ export function ModalFooter({
 }) {
   return (
     <>
-      <Button variant="secondary" onClick={onCancel}>
+      <Button variant="secondary" onClick={onCancel} className="w-full sm:w-auto">
         Cancel
       </Button>
-      <Button onClick={onSubmit} disabled={loading}>
+      <Button onClick={onSubmit} disabled={loading} className="w-full sm:w-auto">
         {loading ? "Saving..." : submitLabel}
       </Button>
     </>
@@ -75,6 +81,7 @@ export function Select({
   onChange,
   options,
   placeholder = "Select...",
+  error,
 }: {
   label?: string;
   id?: string;
@@ -82,6 +89,7 @@ export function Select({
   onChange: (value: string) => void;
   options: { value: string; label: string }[];
   placeholder?: string;
+  error?: string;
 }) {
   return (
     <div className="space-y-2">
@@ -93,7 +101,10 @@ export function Select({
       <SelectPrimitive.Root value={value || undefined} onValueChange={onChange}>
         <SelectPrimitive.Trigger
           id={id}
-          className="flex h-10 w-full items-center justify-between rounded-lg border border-input bg-card px-3.5 py-2 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-ring"
+          className={cn(
+            "flex h-11 w-full items-center justify-between rounded-lg border border-input bg-card px-3.5 py-2 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-ring sm:h-10",
+            error && "border-destructive focus:ring-destructive"
+          )}
         >
           <SelectPrimitive.Value placeholder={placeholder} />
           <SelectPrimitive.Icon>
@@ -101,13 +112,13 @@ export function Select({
           </SelectPrimitive.Icon>
         </SelectPrimitive.Trigger>
         <SelectPrimitive.Portal>
-          <SelectPrimitive.Content className="z-50 overflow-hidden rounded-lg border border-border bg-popover shadow-lg">
+          <SelectPrimitive.Content className="z-50 max-h-[min(50vh,320px)] overflow-hidden rounded-lg border border-border bg-popover shadow-lg">
             <SelectPrimitive.Viewport className="p-1">
               {options.map((o) => (
                 <SelectPrimitive.Item
                   key={o.value}
                   value={o.value}
-                  className="relative flex cursor-pointer select-none items-center rounded-md py-2 pl-8 pr-3 text-sm outline-none focus:bg-accent"
+                  className="relative flex min-h-[44px] cursor-pointer select-none items-center rounded-md py-2 pl-8 pr-3 text-sm outline-none focus:bg-accent"
                 >
                   <span className="absolute left-2 flex h-3.5 w-3.5 items-center justify-center">
                     <SelectPrimitive.ItemIndicator>
@@ -121,6 +132,7 @@ export function Select({
           </SelectPrimitive.Content>
         </SelectPrimitive.Portal>
       </SelectPrimitive.Root>
+      {error && <p className="text-sm text-destructive">{error}</p>}
     </div>
   );
 }

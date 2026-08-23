@@ -9,6 +9,8 @@ export function getDashboardPath(role: string): string {
   switch (role) {
     case "SUPER_ADMIN":
       return "/super-admin";
+    case "PARENT":
+      return "/app/my-child";
     default:
       return "/app";
   }

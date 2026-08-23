@@ -6,6 +6,10 @@ import com.acadine.education.batch.repository.BatchRepository;
 import com.acadine.education.common.context.TenantContext;
 import com.acadine.education.course.entity.Course;
 import com.acadine.education.course.repository.CourseRepository;
+import com.acadine.education.notification.entity.TenantNotificationSettings;
+import com.acadine.education.notification.repository.TenantNotificationSettingsRepository;
+import com.acadine.education.parent.entity.ParentStudentLink;
+import com.acadine.education.parent.repository.ParentStudentLinkRepository;
 import com.acadine.education.student.entity.Student;
 import com.acadine.education.student.repository.StudentRepository;
 import com.acadine.education.teacher.entity.Teacher;
@@ -45,6 +49,8 @@ public class DevDemoDataInitializer implements CommandLineRunner {
     private final StudentRepository studentRepository;
     private final BatchRepository batchRepository;
     private final BatchEnrollmentService batchEnrollmentService;
+    private final ParentStudentLinkRepository parentStudentLinkRepository;
+    private final TenantNotificationSettingsRepository notificationSettingsRepository;
     private final PasswordEncoder passwordEncoder;
 
     @Override
@@ -94,6 +100,8 @@ public class DevDemoDataInitializer implements CommandLineRunner {
             batch.setCourseId(course.getId());
             batch.setTeacherId(teacher.getId());
             batch.setName("12th Science — Morning");
+            batch.setClassStartTime("08:00 AM");
+            batch.setClassEndTime("09:00 AM");
             batch.setStartDate(LocalDate.now().minusMonths(1));
             batch.setEndDate(LocalDate.now().plusMonths(10));
             batch.setStatus("ACTIVE");
@@ -112,6 +120,19 @@ public class DevDemoDataInitializer implements CommandLineRunner {
 
             batchEnrollmentService.syncStudentBatch(tenantId, student.getId(), batch.getId());
 
+            User parentUser = saveUser(tenantId, "parent@edvanta.com", "parent123", "Priya", "Patel",
+                UserRole.PARENT);
+            ParentStudentLink link = new ParentStudentLink();
+            link.setParentUserId(parentUser.getId());
+            link.setStudentId(student.getId());
+            parentStudentLinkRepository.save(link);
+
+            TenantNotificationSettings settings = new TenantNotificationSettings();
+            settings.setTenantId(tenantId);
+            settings.setSmsEnabled(true);
+            settings.setAbsentSmsEnabled(true);
+            notificationSettingsRepository.save(settings);
+
             log.info("========================================");
             log.info(" EDVANTA demo institute seeded (H2)");
             log.info(" Institute: ABC Physics Classes ({})", DEMO_CODE);
@@ -119,6 +140,7 @@ public class DevDemoDataInitializer implements CommandLineRunner {
             log.info(" Institute   : admin@edvanta.com / admin123");
             log.info(" Teacher     : teacher@edvanta.com / teacher123");
             log.info(" Student     : student@edvanta.com / student123");
+            log.info(" Parent      : parent@edvanta.com / parent123");
             log.info(" Legacy SA   : superadmin@acadine.com / admin123");
             log.info("========================================");
         } finally {

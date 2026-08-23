@@ -30,6 +30,12 @@ public class Batch extends BaseTenantEntity {
     @Column(name = "end_date")
     private LocalDate endDate;
 
+    @Column(name = "class_start_time")
+    private String classStartTime;
+
+    @Column(name = "class_end_time")
+    private String classEndTime;
+
     @Column(nullable = false)
     private String status = "ACTIVE";
 }

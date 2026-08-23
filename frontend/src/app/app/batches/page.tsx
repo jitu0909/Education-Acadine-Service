@@ -31,6 +31,8 @@ export default function BatchesPage() {
     teacherId: "",
     startDate: "",
     endDate: "",
+    classStartTime: "",
+    classEndTime: "",
   });
 
   useEffect(() => {
@@ -52,7 +54,7 @@ export default function BatchesPage() {
 
   const openCreate = () => {
     setEditing(null);
-    setForm({ name: "", courseId: "", teacherId: "", startDate: "", endDate: "" });
+    setForm({ name: "", courseId: "", teacherId: "", startDate: "", endDate: "", classStartTime: "", classEndTime: "" });
     setModalOpen(true);
   };
 
@@ -64,6 +66,8 @@ export default function BatchesPage() {
       teacherId: b.teacherId ? String(b.teacherId) : "",
       startDate: b.startDate || "",
       endDate: b.endDate || "",
+      classStartTime: b.classStartTime || "",
+      classEndTime: b.classEndTime || "",
     });
     setModalOpen(true);
   };
@@ -77,6 +81,8 @@ export default function BatchesPage() {
         teacherId: form.teacherId ? Number(form.teacherId) : null,
         startDate: form.startDate || null,
         endDate: form.endDate || null,
+        classStartTime: form.classStartTime || null,
+        classEndTime: form.classEndTime || null,
       };
       if (editing) await api.updateBatch(editing.id, payload);
       else await api.createBatch(payload);
@@ -223,6 +229,18 @@ export default function BatchesPage() {
                 type="date"
                 value={form.endDate}
                 onChange={(e) => setForm({ ...form, endDate: e.target.value })}
+              />
+              <Input
+                label="Class Start Time"
+                value={form.classStartTime}
+                onChange={(e) => setForm({ ...form, classStartTime: e.target.value })}
+                placeholder="08:00 AM"
+              />
+              <Input
+                label="Class End Time"
+                value={form.classEndTime}
+                onChange={(e) => setForm({ ...form, classEndTime: e.target.value })}
+                placeholder="09:00 AM"
               />
             </div>
           </Modal>

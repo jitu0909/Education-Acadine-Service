@@ -41,4 +41,6 @@ public class Exam extends BaseTenantEntity {
 
     @Column(name = "created_by")
     private Long createdBy;
+
+    private String topic;
 }

@@ -30,4 +30,10 @@ public class ExamResult extends BaseTenantEntity {
 
     @Column(nullable = false)
     private String status = "PENDING";
+
+    @Column(name = "public_report_token", unique = true)
+    private String publicReportToken;
+
+    @Column(name = "answer_sheet_url")
+    private String answerSheetUrl;
 }

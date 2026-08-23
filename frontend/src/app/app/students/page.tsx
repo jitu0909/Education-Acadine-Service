@@ -2,14 +2,71 @@
 
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/Button";
+import { FormAlert } from "@/components/ui/FormAlert";
 import { Input } from "@/components/ui/Input";
 import { Modal, ModalFooter, Select } from "@/components/ui/Modal";
 import { PageHeader, Table, TableCell, TableRow, TableActions, tableActionClass } from "@/components/ui/Table";
 import { useRequireAuth } from "@/hooks/useRequireAuth";
+import {
+  FieldErrors,
+  getApiErrorMessage,
+  getApiFieldErrors,
+  hasFieldErrors,
+  mergeFieldErrors,
+  validateEmail,
+  validateMinLength,
+  validateMobile,
+  validateRequired,
+} from "@/lib/validation";
 import { api } from "@/services/api";
 import type { Batch, Student } from "@/types";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { Pencil, Plus, Trash2, Users } from "lucide-react";
 import { useEffect, useState } from "react";
+
+function validateStudentForm(
+  form: {
+    name: string;
+    mobile: string;
+    parentMobile: string;
+    email: string;
+    createLogin: boolean;
+    password: string;
+  },
+  editing: boolean
+): FieldErrors {
+  const errors: FieldErrors = {};
+  const nameError = validateRequired(form.name, "Name");
+  if (nameError) errors.name = nameError;
+
+  const mobileError = validateMobile(form.mobile, "Mobile");
+  if (mobileError) errors.mobile = mobileError;
+
+  const parentMobileError = validateMobile(form.parentMobile, "Parent mobile");
+  if (parentMobileError) errors.parentMobile = parentMobileError;
+
+  if (!editing && form.createLogin) {
+    const emailError = validateEmail(form.email);
+    if (emailError) errors.email = emailError;
+    if (form.password) {
+      const passwordError = validateMinLength(form.password, 6, "Password");
+      if (passwordError) errors.password = passwordError;
+    }
+  }
+
+  return errors;
+}
+
+function validateParentForm(form: {
+  email: string;
+  password: string;
+}): FieldErrors {
+  const errors: FieldErrors = {};
+  const emailError = validateEmail(form.email);
+  if (emailError) errors.email = emailError;
+  const passwordError = validateMinLength(form.password, 6, "Password");
+  if (passwordError) errors.password = passwordError;
+  return errors;
+}
 
 export default function StudentsPage() {
   const { user, loading } = useRequireAuth(["INSTITUTE_ADMIN"]);
@@ -19,8 +76,20 @@ export default function StudentsPage() {
   const [page, setPage] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
   const [modalOpen, setModalOpen] = useState(false);
+  const [parentModalOpen, setParentModalOpen] = useState(false);
+  const [parentStudent, setParentStudent] = useState<Student | null>(null);
+  const [parentForm, setParentForm] = useState({
+    email: "",
+    password: "parent123",
+    firstName: "Parent",
+    lastName: "",
+  });
   const [editing, setEditing] = useState<Student | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [formErrors, setFormErrors] = useState<FieldErrors>({});
+  const [formMessage, setFormMessage] = useState("");
+  const [parentErrors, setParentErrors] = useState<FieldErrors>({});
+  const [parentMessage, setParentMessage] = useState("");
   const [form, setForm] = useState({
     name: "",
     mobile: "",
@@ -51,6 +120,8 @@ export default function StudentsPage() {
 
   const openCreate = () => {
     setEditing(null);
+    setFormErrors({});
+    setFormMessage("");
     setForm({
       name: "", mobile: "", parentMobile: "", batchId: "", admissionDate: "",
       email: "", createLogin: false, password: "",
@@ -60,6 +131,8 @@ export default function StudentsPage() {
 
   const openEdit = (s: Student) => {
     setEditing(s);
+    setFormErrors({});
+    setFormMessage("");
     setForm({
       name: s.name,
       mobile: s.mobile || "",
@@ -74,15 +147,20 @@ export default function StudentsPage() {
   };
 
   const handleSubmit = async () => {
+    const clientErrors = validateStudentForm(form, Boolean(editing));
+    setFormErrors(clientErrors);
+    setFormMessage("");
+    if (hasFieldErrors(clientErrors)) return;
+
     setSubmitting(true);
     try {
       const payload = {
-        name: form.name,
-        mobile: form.mobile || null,
-        parentMobile: form.parentMobile || null,
+        name: form.name.trim(),
+        mobile: form.mobile.trim() || null,
+        parentMobile: form.parentMobile.trim() || null,
         batchId: form.batchId ? Number(form.batchId) : null,
         admissionDate: form.admissionDate || null,
-        email: form.email || null,
+        email: form.email.trim() || null,
         createLogin: !editing && form.createLogin,
         password: form.password || null,
       };
@@ -91,7 +169,8 @@ export default function StudentsPage() {
       setModalOpen(false);
       load();
     } catch (err) {
-      alert(err instanceof Error ? err.message : "Failed to save");
+      setFormErrors(mergeFieldErrors({}, getApiFieldErrors(err)));
+      setFormMessage(getApiErrorMessage(err, "Failed to save student"));
     } finally {
       setSubmitting(false);
     }
@@ -101,6 +180,45 @@ export default function StudentsPage() {
     if (!confirm("Deactivate this student?")) return;
     await api.deleteStudent(id);
     load();
+  };
+
+  const openParentLogin = (s: Student) => {
+    setParentStudent(s);
+    setParentErrors({});
+    setParentMessage("");
+    setParentForm({
+      email: "",
+      password: "parent123",
+      firstName: "Parent",
+      lastName: s.name.split(" ").slice(-1)[0] || "",
+    });
+    setParentModalOpen(true);
+  };
+
+  const handleParentLogin = async () => {
+    if (!parentStudent) return;
+
+    const clientErrors = validateParentForm(parentForm);
+    setParentErrors(clientErrors);
+    setParentMessage("");
+    if (hasFieldErrors(clientErrors)) return;
+
+    setSubmitting(true);
+    try {
+      await api.createParentLogin(parentStudent.id, {
+        email: parentForm.email.trim(),
+        password: parentForm.password,
+        firstName: parentForm.firstName.trim() || "Parent",
+        lastName: parentForm.lastName.trim(),
+      });
+      setParentModalOpen(false);
+      setParentMessage("");
+    } catch (err) {
+      setParentErrors(mergeFieldErrors({}, getApiFieldErrors(err)));
+      setParentMessage(getApiErrorMessage(err, "Failed to create parent login"));
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   if (loading || !user) return null;
@@ -144,6 +262,9 @@ export default function StudentsPage() {
                 <button onClick={() => openEdit(s)} className={tableActionClass("primary")}>
                   <Pencil className="h-4 w-4" />
                 </button>
+                <button onClick={() => openParentLogin(s)} className={tableActionClass("primary")} title="Create parent login">
+                  <Users className="h-4 w-4" />
+                </button>
                 <button onClick={() => handleDelete(s.id)} className={tableActionClass("danger")}>
                   <Trash2 className="h-4 w-4" />
                 </button>
@@ -167,28 +288,112 @@ export default function StudentsPage() {
         footer={<ModalFooter onCancel={() => setModalOpen(false)} onSubmit={handleSubmit} loading={submitting} />}
       >
         <div className="space-y-4">
-          <Input label="Name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-          <Input label="Mobile" value={form.mobile} onChange={(e) => setForm({ ...form, mobile: e.target.value })} />
-          <Input label="Parent Mobile" value={form.parentMobile} onChange={(e) => setForm({ ...form, parentMobile: e.target.value })} />
-          <Select label="Batch" value={form.batchId} onChange={(v) => setForm({ ...form, batchId: v })}
-            options={batches.map((b) => ({ value: String(b.id), label: b.name }))} />
-          <Input label="Admission Date" type="date" value={form.admissionDate} onChange={(e) => setForm({ ...form, admissionDate: e.target.value })} />
+          <FormAlert message={formMessage} />
+          <Input
+            label="Name *"
+            value={form.name}
+            onChange={(e) => setForm({ ...form, name: e.target.value })}
+            error={formErrors.name}
+          />
+          <Input
+            label="Mobile"
+            value={form.mobile}
+            onChange={(e) => setForm({ ...form, mobile: e.target.value })}
+            error={formErrors.mobile}
+          />
+          <Input
+            label="Parent Mobile"
+            value={form.parentMobile}
+            onChange={(e) => setForm({ ...form, parentMobile: e.target.value })}
+            placeholder="Required for absent SMS alerts"
+            error={formErrors.parentMobile}
+          />
+          <Select
+            label="Batch"
+            value={form.batchId}
+            onChange={(v) => setForm({ ...form, batchId: v })}
+            options={batches.map((b) => ({ value: String(b.id), label: b.name }))}
+          />
+          <Input
+            label="Admission Date"
+            type="date"
+            value={form.admissionDate}
+            onChange={(e) => setForm({ ...form, admissionDate: e.target.value })}
+          />
           {!editing && (
             <>
               <label className="flex items-center gap-2 text-sm">
-                <input type="checkbox" checked={form.createLogin}
-                  onChange={(e) => setForm({ ...form, createLogin: e.target.checked })} />
+                <input
+                  type="checkbox"
+                  checked={form.createLogin}
+                  onChange={(e) => setForm({ ...form, createLogin: e.target.checked })}
+                />
                 Create student portal login
               </label>
               {form.createLogin && (
                 <>
-                  <Input label="Login Email" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
-                  <Input label="Password" type="password" value={form.password} placeholder="Default: student123"
-                    onChange={(e) => setForm({ ...form, password: e.target.value })} />
+                  <Input
+                    label="Login Email *"
+                    type="email"
+                    value={form.email}
+                    onChange={(e) => setForm({ ...form, email: e.target.value })}
+                    error={formErrors.email}
+                  />
+                  <Input
+                    label="Password"
+                    type="password"
+                    value={form.password}
+                    placeholder="Default: student123"
+                    onChange={(e) => setForm({ ...form, password: e.target.value })}
+                    error={formErrors.password}
+                  />
                 </>
               )}
             </>
           )}
+        </div>
+      </Modal>
+
+      <Modal
+        open={parentModalOpen}
+        onClose={() => setParentModalOpen(false)}
+        title={parentStudent ? `Parent login for ${parentStudent.name}` : "Create parent login"}
+        footer={
+          <ModalFooter
+            onCancel={() => setParentModalOpen(false)}
+            onSubmit={handleParentLogin}
+            loading={submitting}
+            submitLabel="Create login"
+          />
+        }
+      >
+        <div className="space-y-4">
+          <FormAlert message={parentMessage} />
+          <Input
+            label="Parent email *"
+            type="email"
+            value={parentForm.email}
+            onChange={(e) => setParentForm({ ...parentForm, email: e.target.value })}
+            placeholder="parent@example.com"
+            error={parentErrors.email}
+          />
+          <Input
+            label="Password *"
+            type="password"
+            value={parentForm.password}
+            onChange={(e) => setParentForm({ ...parentForm, password: e.target.value })}
+            error={parentErrors.password}
+          />
+          <Input
+            label="First name"
+            value={parentForm.firstName}
+            onChange={(e) => setParentForm({ ...parentForm, firstName: e.target.value })}
+          />
+          <Input
+            label="Last name"
+            value={parentForm.lastName}
+            onChange={(e) => setParentForm({ ...parentForm, lastName: e.target.value })}
+          />
         </div>
       </Modal>
     </DashboardLayout>

@@ -7,6 +7,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.time.Instant;
+import java.util.Map;
 
 @Data
 @Builder
@@ -32,9 +33,13 @@ public class ApiResponse<T> {
     }
 
     public static <T> ApiResponse<T> error(String code, String message) {
+        return error(code, message, null);
+    }
+
+    public static <T> ApiResponse<T> error(String code, String message, Map<String, String> fields) {
         return ApiResponse.<T>builder()
             .success(false)
-            .error(ErrorDetail.builder().code(code).message(message).build())
+            .error(ErrorDetail.builder().code(code).message(message).fields(fields).build())
             .build();
     }
 
@@ -45,5 +50,6 @@ public class ApiResponse<T> {
     public static class ErrorDetail {
         private String code;
         private String message;
+        private Map<String, String> fields;
     }
 }

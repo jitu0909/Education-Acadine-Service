@@ -25,5 +25,6 @@ public class AuthResponse {
         private Long teacherId;
         private Long studentId;
         private Long batchId;
+        private java.util.List<Long> linkedStudentIds;
     }
 }

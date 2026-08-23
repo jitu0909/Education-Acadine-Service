@@ -89,6 +89,7 @@ public class AuthService {
             .teacherId(principal.getTeacherId())
             .studentId(principal.getStudentId())
             .batchId(principal.getBatchId())
+            .linkedStudentIds(principal.getLinkedStudentIds())
             .build();
     }
 

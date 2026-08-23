@@ -68,6 +68,8 @@ public class BatchService {
         batch.setName(request.getName());
         batch.setStartDate(request.getStartDate());
         batch.setEndDate(request.getEndDate());
+        batch.setClassStartTime(request.getClassStartTime());
+        batch.setClassEndTime(request.getClassEndTime());
         batch.setStatus("ACTIVE");
         return toResponse(batchRepository.save(batch), tenantId);
     }
@@ -81,6 +83,8 @@ public class BatchService {
         batch.setName(request.getName());
         batch.setStartDate(request.getStartDate());
         batch.setEndDate(request.getEndDate());
+        batch.setClassStartTime(request.getClassStartTime());
+        batch.setClassEndTime(request.getClassEndTime());
         return toResponse(batchRepository.save(batch), tenantId);
     }
 
@@ -127,6 +131,8 @@ public class BatchService {
             .name(batch.getName())
             .startDate(batch.getStartDate())
             .endDate(batch.getEndDate())
+            .classStartTime(batch.getClassStartTime())
+            .classEndTime(batch.getClassEndTime())
             .status(batch.getStatus())
             .studentCount(studentCount)
             .createdAt(batch.getCreatedAt())
