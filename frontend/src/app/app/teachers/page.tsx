@@ -1,6 +1,7 @@
 "use client";
 
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
+import { AuthLoadingScreen } from "@/components/ui/AppLoadingShell";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Modal, ModalFooter } from "@/components/ui/Modal";
@@ -57,11 +58,12 @@ export default function TeachersPage() {
     }
   };
 
-  if (loading || !user) return null;
+  if (loading || !user) return <AuthLoadingScreen />;
 
   return (
     <DashboardLayout title="Teachers">
       <PageHeader
+        iconKey="teachers"
         title="Teachers"
         description="Manage teaching staff"
         action={<Button onClick={openCreate}><Plus className="mr-2 h-4 w-4" />Add Teacher</Button>}

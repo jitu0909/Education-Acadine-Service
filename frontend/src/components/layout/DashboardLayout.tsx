@@ -2,8 +2,10 @@
 
 import { MobileBottomNav } from "@/components/layout/MobileBottomNav";
 import { Sidebar, getMobileBottomNav, getNavForRole } from "@/components/layout/Sidebar";
+import { AuthLoadingScreen } from "@/components/ui/AppLoadingShell";
 import { Button } from "@/components/ui/Button";
 import { useAuth } from "@/hooks/useAuth";
+import { useToast } from "@/hooks/useToast";
 import { api } from "@/services/api";
 import type { AppNotification } from "@/types";
 import { Bell, LogOut, Menu } from "lucide-react";
@@ -23,6 +25,7 @@ function roleLabel(role: string) {
 
 export function DashboardLayout({ children, title, subtitle, hideTitle }: DashboardLayoutProps) {
   const { user, logout } = useAuth();
+  const { toast } = useToast();
   const router = useRouter();
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [unread, setUnread] = useState(0);
@@ -35,7 +38,16 @@ export function DashboardLayout({ children, title, subtitle, hideTitle }: Dashbo
     api.getUnreadNotificationCount().then((r) => setUnread(r.count)).catch(() => {});
   }, [user]);
 
-  if (!user) return null;
+  useEffect(() => {
+    if (!mobileNavOpen) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, [mobileNavOpen]);
+
+  if (!user) return <AuthLoadingScreen />;
 
   const navItems = getNavForRole(user.role);
   const bottomNavItems = getMobileBottomNav(user.role);
@@ -49,24 +61,25 @@ export function DashboardLayout({ children, title, subtitle, hideTitle }: Dashbo
       prev.map((n) => (n.id === id ? { ...n, read: true } : n))
     );
     setUnread((c) => Math.max(0, c - 1));
+    toast({ title: "Notification marked read", variant: "success" });
   };
 
   return (
     <div className="min-h-[100dvh]">
-      <Sidebar items={navItems} tenantName={user.tenantName} className="hidden lg:flex" />
+      <Sidebar items={navItems} tenantName={user.tenantName} className="hidden md:flex" />
 
       {mobileNavOpen && (
         <>
           <button
             type="button"
-            className="fixed inset-0 z-40 bg-slate-900/40 lg:hidden"
+            className="fixed inset-0 z-40 bg-slate-900/40 md:hidden"
             aria-label="Close menu overlay"
             onClick={() => setMobileNavOpen(false)}
           />
           <Sidebar
             items={navItems}
             tenantName={user.tenantName}
-            className="lg:hidden"
+            className="md:hidden"
             showClose
             onClose={() => setMobileNavOpen(false)}
             onLinkClick={() => setMobileNavOpen(false)}
@@ -74,14 +87,14 @@ export function DashboardLayout({ children, title, subtitle, hideTitle }: Dashbo
         </>
       )}
 
-      <div className="lg:pl-[var(--sidebar-width)]">
+      <div className="md:pl-[var(--sidebar-width)]">
         <header className="sticky top-0 z-30 border-b border-border border-t-[3px] border-t-primary bg-white">
           <div className="flex h-14 items-center justify-between gap-2 px-3 sm:px-6">
             <div className="flex min-w-0 flex-1 items-center gap-2">
               <button
                 type="button"
                 onClick={() => setMobileNavOpen(true)}
-                className="rounded-xl p-2.5 text-muted-foreground transition-colors hover:bg-slate-50 hover:text-foreground lg:hidden"
+                className="rounded-xl p-2.5 text-muted-foreground transition-colors hover:bg-slate-50 hover:text-foreground md:hidden"
                 aria-label="Open menu"
               >
                 <Menu className="h-5 w-5" />
@@ -137,6 +150,9 @@ export function DashboardLayout({ children, title, subtitle, hideTitle }: Dashbo
                 )}
               </div>
               <div className="mx-1 hidden h-6 w-px bg-border/60 sm:block" />
+              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary text-xs font-bold text-white sm:hidden">
+                {initials}
+              </div>
               <div className="hidden items-center gap-2.5 sm:flex">
                 <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary text-xs font-bold text-white">
                   {initials}

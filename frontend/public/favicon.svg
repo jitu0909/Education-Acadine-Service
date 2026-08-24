@@ -1,0 +1,22 @@
+<svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="bg" x1="10" y1="8" x2="40" y2="42" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#0C4A6E"/>
+      <stop offset="0.5" stop-color="#0369A1"/>
+      <stop offset="1" stop-color="#22D3EE"/>
+    </linearGradient>
+    <linearGradient id="shine" x1="24" y1="8" x2="24" y2="44" gradientUnits="userSpaceOnUse">
+      <stop stop-color="white" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="white" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect width="48" height="48" rx="12" fill="url(#bg)"/>
+  <rect width="48" height="48" rx="12" fill="url(#shine)"/>
+  <g transform="translate(0 1)">
+    <path d="M18 34L24 14" stroke="white" stroke-width="3.2" stroke-linecap="round"/>
+    <path d="M24 14L30 34" stroke="white" stroke-width="3.2" stroke-linecap="round"/>
+    <path d="M35 11L35.8 13.2L38 14L35.8 14.8L35 17L34.2 14.8L32 14L34.2 13.2Z" fill="#22D3EE"/>
+    <path d="M39.5 9L40 10L41 10.3L40 10.6L39.5 11.6L39 10.6L38 10.3L39 10Z" fill="#0EA5E9" opacity="0.9"/>
+    <path d="M37 8.2L37.3 9L38.1 9.2L37.3 9.4L37 10.2L36.7 9.4L35.9 9.2L36.7 9Z" fill="#38BDF8" opacity="0.85"/>
+  </g>
+</svg>

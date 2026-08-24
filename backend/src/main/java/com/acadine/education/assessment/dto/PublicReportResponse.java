@@ -22,6 +22,13 @@ public class PublicReportResponse {
     private BigDecimal marksObtained;
     private BigDecimal maxMarks;
     private BigDecimal percentage;
+    private String grade;
+    private String remarks;
+    private Integer durationMinutes;
+    private BigDecimal classAverageMarks;
+    private BigDecimal classAveragePercentage;
+    private BigDecimal classTopMarks;
+    private Integer weakTopicCount;
     private Integer rank;
     private Integer totalStudents;
     private String percentileLabel;

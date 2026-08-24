@@ -1,6 +1,7 @@
 "use client";
 
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
+import { AuthLoadingScreen } from "@/components/ui/AppLoadingShell";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Modal, ModalFooter, Select } from "@/components/ui/Modal";
@@ -69,11 +70,12 @@ export default function InstitutesPage() {
     load();
   };
 
-  if (loading || !user) return null;
+  if (loading || !user) return <AuthLoadingScreen />;
 
   return (
     <DashboardLayout title="Institutes">
       <PageHeader
+        iconKey="institutes"
         title="Institutes"
         description="Manage coaching institutes on EDVANTA"
         action={<Button onClick={() => setModalOpen(true)}><Plus className="mr-2 h-4 w-4" />Create Institute</Button>}

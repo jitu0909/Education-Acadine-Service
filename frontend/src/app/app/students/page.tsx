@@ -1,6 +1,7 @@
 "use client";
 
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
+import { AuthLoadingScreen } from "@/components/ui/AppLoadingShell";
 import { Button } from "@/components/ui/Button";
 import { FormAlert } from "@/components/ui/FormAlert";
 import { Input } from "@/components/ui/Input";
@@ -221,11 +222,12 @@ export default function StudentsPage() {
     }
   };
 
-  if (loading || !user) return null;
+  if (loading || !user) return <AuthLoadingScreen />;
 
   return (
     <DashboardLayout title="Students">
       <PageHeader
+        iconKey="students"
         title="Students"
         description="Manage student records and portal logins"
         action={

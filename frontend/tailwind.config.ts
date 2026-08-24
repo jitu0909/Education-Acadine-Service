@@ -76,12 +76,60 @@ const config: Config = {
           "0%, 100%": { boxShadow: "0 8px 30px rgba(3, 105, 161, 0.08)" },
           "50%": { boxShadow: "0 12px 40px rgba(3, 105, 161, 0.16)" },
         },
+        shimmer: {
+          "0%": { backgroundPosition: "-200% 0" },
+          "100%": { backgroundPosition: "200% 0" },
+        },
+        "toast-in": {
+          "0%": { opacity: "0", transform: "translateY(12px) scale(0.96)" },
+          "100%": { opacity: "1", transform: "translateY(0) scale(1)" },
+        },
+        "stat-enter": {
+          "0%": { opacity: "0", transform: "translateY(10px)" },
+          "100%": { opacity: "1", transform: "translateY(0)" },
+        },
+        "activity-in": {
+          "0%": { opacity: "0", transform: "translateX(-8px)" },
+          "100%": { opacity: "1", transform: "translateX(0)" },
+        },
+        "icon-bounce": {
+          "0%, 100%": { transform: "translateY(0)" },
+          "50%": { transform: "translateY(-6px)" },
+        },
+        "icon-pulse": {
+          "0%, 100%": { transform: "scale(1)" },
+          "50%": { transform: "scale(1.08)" },
+        },
+        "icon-wiggle": {
+          "0%, 100%": { transform: "rotate(0deg)" },
+          "25%": { transform: "rotate(-6deg)" },
+          "75%": { transform: "rotate(6deg)" },
+        },
+        "icon-ring": {
+          "0%": { transform: "scale(0.92)", opacity: "0.55" },
+          "70%": { transform: "scale(1.08)", opacity: "0.15" },
+          "100%": { transform: "scale(0.92)", opacity: "0.55" },
+        },
+        marquee: {
+          "0%": { transform: "translateX(0)" },
+          "100%": { transform: "translateX(-50%)" },
+        },
       },
       animation: {
         float: "float 6s ease-in-out infinite",
         drift: "drift 14s ease-in-out infinite",
         "drift-reverse": "drift-reverse 16s ease-in-out infinite",
         "pulse-glow": "pulse-glow 4s ease-in-out infinite",
+        shimmer: "shimmer 1.6s ease-in-out infinite",
+        "toast-in": "toast-in 0.35s cubic-bezier(0.4, 0, 0.2, 1)",
+        "stat-enter": "stat-enter 0.5s cubic-bezier(0.4, 0, 0.2, 1) forwards",
+        "activity-in": "activity-in 0.45s cubic-bezier(0.4, 0, 0.2, 1) forwards",
+        "icon-bounce": "icon-bounce 2.4s ease-in-out infinite",
+        "icon-pulse": "icon-pulse 2.8s ease-in-out infinite",
+        "icon-wiggle": "icon-wiggle 2.5s ease-in-out infinite",
+        "icon-ring": "icon-ring 2.2s ease-out infinite",
+        marquee: "marquee 32s linear infinite",
+        "spin-slow": "spin 8s linear infinite",
       },
       backgroundImage: {
         "gradient-brand": "linear-gradient(135deg, #0369a1 0%, #0ea5e9 50%, #0891b2 100%)",

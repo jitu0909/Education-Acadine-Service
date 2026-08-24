@@ -1,6 +1,7 @@
 "use client";
 
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
+import { AuthLoadingScreen } from "@/components/ui/AppLoadingShell";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Modal, ModalFooter } from "@/components/ui/Modal";
@@ -69,11 +70,12 @@ export default function CoursesPage() {
     }
   };
 
-  if (loading || !user) return null;
+  if (loading || !user) return <AuthLoadingScreen />;
 
   return (
     <DashboardLayout title="Courses">
       <PageHeader
+        iconKey="courses"
         title="Courses & Subjects"
         description="Manage courses and their subjects"
         action={

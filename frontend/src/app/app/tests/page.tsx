@@ -1,6 +1,7 @@
 "use client";
 
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
+import { AuthLoadingScreen } from "@/components/ui/AppLoadingShell";
 import { Button } from "@/components/ui/Button";
 import { FormAlert } from "@/components/ui/FormAlert";
 import { Input } from "@/components/ui/Input";
@@ -16,6 +17,7 @@ import {
   validatePositiveNumber,
   validateRequired,
 } from "@/lib/validation";
+import { publicReportShareUrl } from "@/lib/report-url";
 import { api } from "@/services/api";
 import type { Batch, Exam, Student } from "@/types";
 import { Plus } from "lucide-react";
@@ -184,7 +186,10 @@ export default function TestsPage() {
           answerSheetUrl: answerSheetRows[s.id]?.trim() || null,
         }));
       const saved = await api.saveExamResults(selectedExam.id, results);
-      const links = saved.filter((r) => r.publicReportUrl).map((r) => r.publicReportUrl).join("\n");
+      const links = saved
+        .filter((r) => r.publicReportToken)
+        .map((r) => publicReportShareUrl(r.publicReportToken!, r.publicReportUrl))
+        .join("\n");
       setResultsOpen(false);
       load();
       if (links) {
@@ -198,11 +203,12 @@ export default function TestsPage() {
     }
   };
 
-  if (loading || !user || !isAdminOrTeacher) return null;
+  if (loading || !user || !isAdminOrTeacher) return <AuthLoadingScreen />;
 
   return (
     <DashboardLayout title="Tests & Results">
       <PageHeader
+        iconKey="tests"
         title="Tests & Results"
         description="Create tests and upload marks — visible to students and parents"
         action={

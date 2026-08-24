@@ -14,8 +14,8 @@ app:
     access-token-expiration-ms: 3600000
     refresh-token-expiration-ms: 604800000
   cors:
-    allowed-origins: http://localhost:3000
-  public-base-url: ${PUBLIC_BASE_URL:http://localhost:3000}
+    allowed-origins: http://localhost:3000,http://192.168.1.40:3000
+  public-base-url: ${PUBLIC_BASE_URL:http://192.168.1.40:3000}
   # Future infrastructure (Phase 5+)
   redis:
     enabled: false

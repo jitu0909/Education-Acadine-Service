@@ -1,6 +1,8 @@
 "use client";
 
 import { Logo } from "@/components/brand/Logo";
+import { AnimatedIcon } from "@/components/marketing/AnimatedIcon";
+import { AuthLoadingScreen } from "@/components/ui/AppLoadingShell";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { FormAlert } from "@/components/ui/FormAlert";
@@ -15,9 +17,15 @@ import {
   validateRequired,
 } from "@/lib/validation";
 import Link from "next/link";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { CheckCircle2, Shield } from "lucide-react";
+import { ArrowRight, Shield, Sparkles } from "lucide-react";
+
+const HERO_IMAGE =
+  "https://images.unsplash.com/photo-1524178232363-1fb2b075b655?auto=format&fit=crop&w=1400&q=80";
+const TEAM_IMAGE =
+  "https://images.unsplash.com/photo-1522202176988-66273c2fd55f?auto=format&fit=crop&w=900&q=80";
 
 export default function LoginPage() {
   const { login, user, loading } = useAuth();
@@ -28,9 +36,11 @@ export default function LoginPage() {
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [submitting, setSubmitting] = useState(false);
 
-  if (!loading && user) {
+  if (loading) return <AuthLoadingScreen />;
+
+  if (user) {
     router.replace(getDashboardPath(user.role));
-    return null;
+    return <AuthLoadingScreen />;
   }
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -56,76 +66,165 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="flex min-h-[100dvh] bg-slate-50">
-      <div className="relative hidden w-[44%] flex-col justify-between bg-gradient-to-br from-sky-50 via-cyan-50/40 to-white lg:flex">
-        <div className="p-8">
-          <Logo showTagline size="md" />
-        </div>
-        <div className="px-8 pb-12">
-          <h1 className="font-display text-3xl font-bold leading-snug text-foreground">
-            {BRAND.tagline}
-          </h1>
-          <p className="mt-4 text-muted-foreground">{BRAND.description}</p>
-          <ul className="mt-6 space-y-3">
-            {LOGIN_POINTS.map((t) => (
-              <li key={t} className="flex items-center gap-2.5 text-sm text-foreground">
-                <CheckCircle2 className="h-4 w-4 text-emerald-500" />
-                {t}
-              </li>
-            ))}
-          </ul>
-        </div>
-        <div className="flex items-center gap-2 px-8 pb-6 text-xs text-muted-foreground">
-          <Shield className="h-4 w-4" />
-          {BRAND.name} · Encrypted & secure
+    <div className="relative flex min-h-[100dvh] flex-col lg:flex-row">
+      {/* Mobile hero strip */}
+      <div className="relative h-44 overflow-hidden lg:hidden">
+        <Image src={HERO_IMAGE} alt="" fill className="object-cover" priority sizes="100vw" />
+        <div className="absolute inset-0 bg-gradient-to-r from-sky-900/90 via-cyan-800/80 to-teal-900/75" />
+        <div className="relative flex h-full flex-col justify-end p-5 text-white">
+          <Logo variant="light" size="sm" href="/" />
+          <p className="mt-2 font-display text-lg font-bold">{BRAND.tagline}</p>
         </div>
       </div>
 
-      <div className="flex flex-1 items-center justify-center p-4 sm:p-6">
-        <div className="w-full max-w-[420px]">
-          <div className="mb-6 lg:hidden">
-            <Logo showTagline size="md" />
+      {/* Left visual panel — desktop */}
+      <div className="relative hidden min-h-[100dvh] w-[46%] overflow-hidden lg:flex lg:flex-col">
+        <Image
+          src={HERO_IMAGE}
+          alt="Students learning in a coaching institute"
+          fill
+          className="object-cover"
+          priority
+          sizes="46vw"
+        />
+        <div className="absolute inset-0 bg-gradient-to-br from-sky-950/90 via-cyan-900/80 to-teal-900/85" />
+        <div className="pointer-events-none absolute -left-16 top-20 h-64 w-64 rounded-full bg-cyan-400/20 blur-3xl animate-drift" />
+        <div className="pointer-events-none absolute -right-10 bottom-32 h-56 w-56 rounded-full bg-sky-300/15 blur-3xl animate-drift-reverse" />
+
+        <div className="relative z-10 flex flex-1 flex-col justify-between p-10">
+          <div>
+            <Logo variant="light" showTagline size="md" href="/" />
+            <span className="mt-6 inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-sky-100 backdrop-blur-sm">
+              <Sparkles className="h-3.5 w-3.5" />
+              Secure institute portal
+            </span>
           </div>
-          <div className="glass">
-            <h2 className="font-display text-2xl font-bold tracking-tight">Sign in</h2>
-            <p className="mt-1 text-sm text-muted-foreground">Access your {BRAND.name} portal</p>
-            <form onSubmit={handleSubmit} className="mt-6 space-y-4">
-              <FormAlert message={error} />
-              <Input
-                id="email"
-                label="Email"
-                type="email"
-                placeholder="admin@institute.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                error={fieldErrors.email}
-                required
-              />
-              <Input
-                id="password"
-                label="Password"
-                type="password"
-                placeholder="••••••••"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                error={fieldErrors.password}
-                required
-              />
-              <Button type="submit" className="w-full" disabled={submitting}>
-                {submitting ? "Signing in..." : "Sign in to portal"}
-              </Button>
-            </form>
-            <p className="mt-4 text-center text-xs text-muted-foreground">
-              <Link href="/" className="font-semibold text-primary hover:underline">← Back to website</Link>
+
+          <div>
+            <h1 className="max-w-md font-display text-4xl font-extrabold leading-tight text-white">
+              Run your coaching institute with clarity &amp; confidence
+            </h1>
+            <p className="mt-4 max-w-md text-base leading-relaxed text-sky-100/90">
+              {BRAND.description}
             </p>
-            <div className="mt-6 rounded-lg border border-border bg-slate-50 p-3 text-[11px] text-muted-foreground sm:p-4 sm:text-xs">
-              <p className="font-semibold text-foreground">Demo logins (tenant: EDVANTA-DEMO)</p>
-              <ul className="mt-2 space-y-1.5 break-all">
-                <li>Admin: admin@edvanta.com / admin123</li>
-                <li>Teacher: teacher@edvanta.com / teacher123</li>
-                <li>Student: student@edvanta.com / student123</li>
-                <li>Parent: parent@edvanta.com / parent123</li>
-              </ul>
+
+            <ul className="mt-8 space-y-4">
+              {LOGIN_POINTS.map((item, i) => (
+                <li
+                  key={item.text}
+                  className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/10 px-4 py-3 text-sm font-medium text-white backdrop-blur-sm"
+                >
+                  <AnimatedIcon
+                    icon={item.icon}
+                    tone={item.tone}
+                    motion={i === 0 ? "bounce" : i === 1 ? "pulse" : "wiggle"}
+                    size="sm"
+                    variant="soft"
+                  />
+                  {item.text}
+                </li>
+              ))}
+            </ul>
+
+            <div className="mt-8 overflow-hidden rounded-2xl border border-white/15 shadow-float">
+              <div className="relative h-36">
+                <Image
+                  src={TEAM_IMAGE}
+                  alt="Connected coaching teams collaborating"
+                  fill
+                  className="object-cover"
+                  sizes="400px"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-sky-950/80 to-transparent" />
+                <div className="absolute bottom-0 left-0 right-0 p-4">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-sky-200">
+                    Community
+                  </p>
+                  <p className="font-display text-sm font-bold text-white">
+                    Connected coaching teams
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 text-xs text-sky-200/80">
+            <Shield className="h-4 w-4" />
+            {BRAND.name} · Encrypted &amp; secure
+          </div>
+        </div>
+      </div>
+
+      {/* Right sign-in panel */}
+      <div className="relative flex flex-1 flex-col bg-[linear-gradient(165deg,#f0f9ff_0%,#e0f2fe_35%,#ede9fe_70%,#fff7ed_100%)]">
+        <div className="pointer-events-none absolute inset-0 overflow-hidden">
+          <div className="absolute -right-20 top-10 h-72 w-72 rounded-full bg-violet-200/30 blur-3xl animate-drift" />
+          <div className="absolute -left-16 bottom-20 h-64 w-64 rounded-full bg-amber-200/25 blur-3xl animate-drift-reverse" />
+        </div>
+
+        <div className="relative flex flex-1 items-center justify-center p-4 sm:p-8">
+          <div className="w-full max-w-[440px]">
+            <div className="overflow-hidden rounded-3xl border border-white/70 bg-white/90 p-6 shadow-float backdrop-blur-md sm:p-8">
+              <div className="mb-6 flex items-center gap-3">
+                <AnimatedIcon icon={Shield} tone="sky" motion="float" size="md" variant="ring" />
+                <div>
+                  <h2 className="font-display text-2xl font-bold tracking-tight text-foreground">
+                    Sign in
+                  </h2>
+                  <p className="text-sm text-muted-foreground">Access your {BRAND.name} portal</p>
+                </div>
+              </div>
+
+              <form onSubmit={handleSubmit} className="space-y-4">
+                <FormAlert message={error} />
+                <Input
+                  id="email"
+                  label="Email"
+                  type="email"
+                  placeholder="admin@edvanta.com"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  error={fieldErrors.email}
+                  required
+                />
+                <Input
+                  id="password"
+                  label="Password"
+                  type="password"
+                  placeholder="••••••••"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  error={fieldErrors.password}
+                  required
+                />
+                <Button
+                  type="submit"
+                  className="w-full shadow-soft transition-transform hover:scale-[1.01]"
+                  disabled={submitting}
+                >
+                  {submitting ? "Signing in..." : "Sign in to portal"}
+                  {!submitting && <ArrowRight className="h-4 w-4" />}
+                </Button>
+              </form>
+
+              <p className="mt-4 text-center text-xs text-muted-foreground">
+                <Link href="/" className="font-semibold text-primary hover:underline">
+                  ← Back to website
+                </Link>
+              </p>
+
+              <div className="mt-6 rounded-2xl border border-sky-100 bg-gradient-to-br from-sky-50 via-white to-violet-50/40 p-4 text-[11px] text-muted-foreground sm:text-xs">
+                <p className="font-semibold text-foreground">
+                  Demo logins (tenant: EDVANTA-DEMO)
+                </p>
+                <ul className="mt-2 grid gap-1.5 md:grid-cols-2">
+                  <li className="rounded-lg bg-white/80 px-2 py-1.5">Admin: admin@edvanta.com</li>
+                  <li className="rounded-lg bg-white/80 px-2 py-1.5">Teacher: teacher@edvanta.com</li>
+                  <li className="rounded-lg bg-white/80 px-2 py-1.5">Student: student@edvanta.com</li>
+                  <li className="rounded-lg bg-white/80 px-2 py-1.5">Parent: parent@edvanta.com</li>
+                </ul>
+                <p className="mt-2 text-[10px] text-muted-foreground">Password: role name + 123 (e.g. admin123)</p>
+              </div>
             </div>
           </div>
         </div>

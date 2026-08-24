@@ -81,6 +81,22 @@ public class PublicReportService {
         int totalStudents = allResults.size();
         Integer rank = null;
         String percentileLabel = null;
+        BigDecimal classAverageMarks = null;
+        BigDecimal classAveragePercentage = null;
+        BigDecimal classTopMarks = null;
+        if (!allResults.isEmpty()) {
+            classTopMarks = allResults.get(0).getMarksObtained();
+            BigDecimal totalMarks = allResults.stream()
+                .map(ExamResult::getMarksObtained)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+            classAverageMarks = totalMarks.divide(
+                BigDecimal.valueOf(allResults.size()), 1, RoundingMode.HALF_UP);
+            if (exam.getMaxMarks() != null && exam.getMaxMarks().compareTo(BigDecimal.ZERO) > 0) {
+                classAveragePercentage = classAverageMarks
+                    .multiply(new BigDecimal("100"))
+                    .divide(exam.getMaxMarks(), 1, RoundingMode.HALF_UP);
+            }
+        }
         for (int i = 0; i < allResults.size(); i++) {
             if (allResults.get(i).getStudentId().equals(result.getStudentId())) {
                 rank = i + 1;
@@ -94,6 +110,7 @@ public class PublicReportService {
 
         List<TopicPerformanceResponse> topics = examService.buildTopicPerformanceForStudent(
             tenantId, result.getStudentId());
+        int weakTopicCount = (int) topics.stream().filter(TopicPerformanceResponse::isWeak).count();
 
         return PublicReportResponse.builder()
             .instituteName(tenant.getName())
@@ -107,6 +124,13 @@ public class PublicReportService {
             .marksObtained(result.getMarksObtained())
             .maxMarks(exam.getMaxMarks())
             .percentage(percentage)
+            .grade(result.getGrade())
+            .remarks(result.getRemarks())
+            .durationMinutes(exam.getDurationMinutes())
+            .classAverageMarks(classAverageMarks)
+            .classAveragePercentage(classAveragePercentage)
+            .classTopMarks(classTopMarks)
+            .weakTopicCount(weakTopicCount > 0 ? weakTopicCount : null)
             .rank(rank)
             .totalStudents(totalStudents > 0 ? totalStudents : null)
             .percentileLabel(percentileLabel)

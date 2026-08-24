@@ -1,6 +1,7 @@
 "use client";
 
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
+import { AuthLoadingScreen } from "@/components/ui/AppLoadingShell";
 import { Select } from "@/components/ui/Modal";
 import { Badge, PageHeader, Table, TableCell, TableRow } from "@/components/ui/Table";
 import { useAuth } from "@/hooks/useAuth";
@@ -38,11 +39,12 @@ export default function MyStudentsPage() {
       .finally(() => setLoadingData(false));
   }, [user, batchId]);
 
-  if (loading || !user || user.role !== "TEACHER") return null;
+  if (loading || !user || user.role !== "TEACHER") return <AuthLoadingScreen />;
 
   return (
     <DashboardLayout title="My Students">
       <PageHeader
+        iconKey="students"
         title="My Students"
         description="Students enrolled in your batches"
       />

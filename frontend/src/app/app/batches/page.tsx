@@ -1,6 +1,7 @@
 "use client";
 
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
+import { AuthLoadingScreen } from "@/components/ui/AppLoadingShell";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Modal, ModalFooter, Select } from "@/components/ui/Modal";
@@ -121,13 +122,14 @@ export default function BatchesPage() {
     );
   };
 
-  if (loading || !user) return null;
+  if (loading || !user) return <AuthLoadingScreen />;
 
   const isAdmin = user.role === "INSTITUTE_ADMIN";
 
   return (
     <DashboardLayout title={isAdmin ? "Batches" : "My Batches"}>
       <PageHeader
+        iconKey="batches"
         title={isAdmin ? "Batches" : "My Batches"}
         description={isAdmin ? "Manage class batches" : "Batches assigned to you"}
         action={

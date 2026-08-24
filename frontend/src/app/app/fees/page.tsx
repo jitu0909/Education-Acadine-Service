@@ -1,6 +1,7 @@
 "use client";
 
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
+import { AuthLoadingScreen } from "@/components/ui/AppLoadingShell";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Modal, ModalFooter, Select } from "@/components/ui/Modal";
@@ -106,7 +107,7 @@ export default function FeesPage() {
     }
   };
 
-  if (loading || !user) return null;
+  if (loading || !user) return <AuthLoadingScreen />;
 
   const pendingTotal = fees
     .filter((f) => f.status === "PENDING" || f.status === "PARTIAL")
@@ -115,6 +116,7 @@ export default function FeesPage() {
   return (
     <DashboardLayout title="Fees">
       <PageHeader
+        iconKey="fees"
         title={isAdmin ? "Fees & Payments" : "My Fees"}
         description={
           isAdmin

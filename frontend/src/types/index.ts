@@ -326,6 +326,13 @@ export interface PublicReport {
   marksObtained?: number;
   maxMarks?: number;
   percentage?: number;
+  grade?: string;
+  remarks?: string;
+  durationMinutes?: number;
+  classAverageMarks?: number;
+  classAveragePercentage?: number;
+  classTopMarks?: number;
+  weakTopicCount?: number;
   rank?: number;
   totalStudents?: number;
   percentileLabel?: string;

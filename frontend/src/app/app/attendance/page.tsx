@@ -2,6 +2,7 @@
 
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/Button";
+import { AuthLoadingScreen } from "@/components/ui/AppLoadingShell";
 import { Select } from "@/components/ui/Modal";
 import { Badge, PageHeader, Table, TableCell, TableRow } from "@/components/ui/Table";
 import { useAuth } from "@/hooks/useAuth";
@@ -99,12 +100,13 @@ export default function AttendancePage() {
     }
   };
 
-  if (loading || !user) return null;
+  if (loading || !user) return <AuthLoadingScreen />;
 
   if (isStudent) {
     return (
       <DashboardLayout title="My Attendance">
         <PageHeader
+          iconKey="attendance"
           title="My Attendance"
           description={
             myAttendance?.batchName
@@ -150,6 +152,7 @@ export default function AttendancePage() {
   return (
     <DashboardLayout title="Attendance">
       <PageHeader
+        iconKey="attendance"
         title="Attendance"
         description="Mark daily attendance for a batch"
         action={

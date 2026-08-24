@@ -4,8 +4,9 @@ import Link from "next/link";
 import { Logo } from "@/components/brand/Logo";
 import { Button } from "@/components/ui/Button";
 import { BRAND } from "@/lib/brand";
+import { cn } from "@/lib/utils";
 import { Menu, X } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 const navLinks = [
   { href: "#features", label: "Features" },
@@ -16,26 +17,55 @@ const navLinks = [
 
 export function MarketingHeader() {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 24);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   return (
-    <header className="sticky top-0 z-50 border-b border-border bg-white/90 backdrop-blur-md">
-      <div className="marketing-section flex h-14 items-center justify-between sm:h-16">
-        <Logo showTagline size="md" />
-        <nav className="hidden items-center gap-8 text-sm font-medium text-muted-foreground md:flex">
+    <header
+      className={cn(
+        "sticky top-0 z-50 border-b transition-all duration-300",
+        scrolled
+          ? "border-border/80 bg-white/95 shadow-sm backdrop-blur-md"
+          : "border-transparent bg-white/60 backdrop-blur-sm"
+      )}
+    >
+      <div className="marketing-section flex h-14 min-w-0 items-center justify-between gap-2 sm:h-16 sm:gap-3">
+        <div className="min-w-0 shrink">
+          <div className="sm:hidden">
+            <Logo showTagline size="sm" href="/" />
+          </div>
+          <div className="hidden sm:block">
+            <Logo showTagline size="md" href="/" />
+          </div>
+        </div>
+        <nav className="hidden items-center gap-8 text-sm font-semibold text-muted-foreground md:flex">
           {navLinks.map((link) => (
-            <a key={link.href} href={link.href} className="transition-colors hover:text-primary">
+            <a
+              key={link.href}
+              href={link.href}
+              className="transition-colors hover:text-primary"
+            >
               {link.label}
             </a>
           ))}
         </nav>
-        <div className="flex items-center gap-1 sm:gap-2">
+        <div className="flex shrink-0 items-center gap-1 sm:gap-2">
           <Link href="/login" className="hidden sm:block">
             <Button variant="ghost" size="sm">
               Sign in
             </Button>
           </Link>
           <Link href="/login">
-            <Button size="sm">Get started</Button>
+            <Button size="sm" className="px-3 shadow-soft sm:px-4">
+              <span className="sm:hidden">Start</span>
+              <span className="hidden sm:inline">Get started</span>
+            </Button>
           </Link>
           <button
             type="button"
@@ -79,12 +109,20 @@ export function MarketingHeader() {
 
 export function MarketingFooter() {
   return (
-    <footer className="border-t border-border bg-white">
-      <div className="marketing-section flex flex-col gap-3 py-8 md:flex-row md:items-center md:justify-between">
-        <Logo size="sm" />
-        <p className="text-xs text-muted-foreground">
-          © {new Date().getFullYear()} {BRAND.name} · {BRAND.tagline}
-        </p>
+    <footer className="bg-[linear-gradient(135deg,#0c4a6e_0%,#0369a1_100%)] text-white">
+      <div className="marketing-section flex flex-col gap-4 py-12 md:flex-row md:items-center md:justify-between">
+        <div>
+          <Logo size="sm" variant="light" />
+          <p className="mt-3 max-w-sm text-sm text-sky-100">
+            {BRAND.description}
+          </p>
+        </div>
+        <div className="text-left md:text-right">
+          <p className="text-sm font-semibold text-white">{BRAND.tagline}</p>
+          <p className="mt-1 text-xs text-sky-200">
+            © {new Date().getFullYear()} {BRAND.name}
+          </p>
+        </div>
       </div>
     </footer>
   );

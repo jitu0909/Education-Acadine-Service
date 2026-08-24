@@ -1,6 +1,7 @@
 "use client";
 
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
+import { AuthLoadingScreen } from "@/components/ui/AppLoadingShell";
 import { StatCard } from "@/components/ui/StatCard";
 import { useRequireAuth } from "@/hooks/useRequireAuth";
 import { api } from "@/services/api";
@@ -18,7 +19,7 @@ export default function SuperAdminDashboard() {
     }
   }, [user]);
 
-  if (loading || !user) return null;
+  if (loading || !user) return <AuthLoadingScreen />;
 
   return (
     <DashboardLayout title="Platform Overview" subtitle="EDVANTA Super Admin">

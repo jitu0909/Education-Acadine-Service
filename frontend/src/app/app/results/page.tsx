@@ -2,12 +2,14 @@
 
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { TopicProgressList } from "@/components/student/TopicProgress";
+import { AuthLoadingScreen } from "@/components/ui/AppLoadingShell";
 import { Badge, PageHeader, Table, TableCell, TableRow } from "@/components/ui/Table";
 import { StatCard } from "@/components/ui/StatCard";
 import { useAuth } from "@/hooks/useAuth";
 import { api } from "@/services/api";
 import type { ExamResult, TopicPerformance } from "@/types";
-import { AlertTriangle, ExternalLink, TrendingUp } from "lucide-react";
+import { AlertTriangle, BarChart3, ExternalLink, TrendingUp } from "lucide-react";
+import { publicReportHref } from "@/lib/report-url";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -29,7 +31,7 @@ export default function ResultsPage() {
     }
   }, [user]);
 
-  if (loading || !user) return null;
+  if (loading || !user) return <AuthLoadingScreen />;
 
   const avg =
     results.length > 0
@@ -40,6 +42,7 @@ export default function ResultsPage() {
   return (
     <DashboardLayout title="My Results">
       <PageHeader
+        iconKey="results"
         title="My Results & Growth"
         description="Track scores, grades, and topic-wise progress from your institute"
       />
@@ -57,11 +60,11 @@ export default function ResultsPage() {
           headers={["Test", "Topic", "Score", "Grade", "Report"]}
           isEmpty={results.length === 0}
           emptyMessage="No published results yet — your institute will share scores here"
+          emptyIcon={BarChart3}
+          emptyTone="emerald"
         >
           {results.map((r) => {
-            const reportHref =
-              r.publicReportUrl ||
-              (r.publicReportToken ? `/public-report/${r.publicReportToken}` : null);
+            const reportHref = publicReportHref(r.publicReportToken);
             return (
               <TableRow key={r.id}>
                 <TableCell className="font-medium">{r.testTitle}</TableCell>

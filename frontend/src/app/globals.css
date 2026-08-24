@@ -45,16 +45,20 @@
   }
 
   body {
-    @apply bg-[hsl(var(--canvas))] text-foreground antialiased;
+    @apply overflow-x-hidden bg-[hsl(var(--canvas))] text-foreground antialiased;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
     background-image: var(--gradient-mesh);
     background-attachment: fixed;
+  }
+
+  html {
+    @apply overflow-x-hidden;
   }
 }
 
 @layer components {
   .page-shell {
-    @apply mx-auto w-full max-w-[1440px];
+    @apply mx-auto w-full max-w-[1440px] px-0;
   }
 
   .glass {
@@ -62,11 +66,15 @@
   }
 
   .surface-float {
-    @apply overflow-hidden rounded-lg border border-border bg-white shadow-sm;
+    @apply overflow-hidden rounded-2xl border border-border bg-white shadow-sm;
   }
 
   .panel {
     @apply surface-float;
+  }
+
+  .panel-card {
+    @apply rounded-2xl border border-border bg-white p-4 shadow-sm sm:p-6;
   }
 
   .panel-header {
@@ -99,27 +107,79 @@
   }
 
   .filter-bar {
-    @apply mb-4 flex flex-col gap-3 rounded-lg border border-border bg-white px-3 py-3 shadow-sm sm:flex-row sm:flex-wrap sm:items-end sm:px-4;
+    @apply mb-4 flex flex-col gap-3 rounded-2xl border border-border bg-white px-3 py-3 shadow-sm sm:flex-row sm:flex-wrap sm:items-end sm:px-4;
   }
 
   .stat-card {
-    @apply relative overflow-hidden rounded-lg border border-border border-l-[3px] border-l-primary bg-white p-4 shadow-sm transition-shadow hover:shadow-md sm:p-5;
+    @apply relative overflow-hidden rounded-2xl border border-border border-l-[3px] bg-white p-4 shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md sm:p-5;
+  }
+
+  .stat-card-enter {
+    animation: stat-enter 0.5s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  }
+
+  .skeleton-shimmer {
+    background: linear-gradient(90deg, hsl(210 40% 94%) 0%, hsl(210 40% 98%) 50%, hsl(210 40% 94%) 100%);
+    background-size: 200% 100%;
+    animation: shimmer 1.6s ease-in-out infinite;
+  }
+
+  .toast-enter {
+    animation: toast-in 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  .activity-item {
+    animation: activity-in 0.45s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .stat-card-enter,
+    .activity-item,
+    .toast-enter,
+    .animate-marquee,
+    .animate-icon-bounce,
+    .animate-icon-pulse,
+    .animate-icon-wiggle,
+    .animate-icon-ring,
+    .animate-spin-slow {
+      animation: none !important;
+      opacity: 1 !important;
+      transform: none !important;
+    }
   }
 
   .quick-action {
-    @apply flex min-h-[44px] items-center gap-3 rounded-lg border border-border bg-white px-3 py-3 text-[13px] font-medium text-foreground transition-all hover:border-primary/25 hover:bg-sky-50/60 sm:px-4;
+    @apply flex min-h-[44px] items-center gap-3 rounded-xl border border-border bg-white px-3 py-3 text-[13px] font-medium text-foreground transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/25 hover:bg-sky-50/60 hover:shadow-sm active:scale-[0.99] sm:px-4;
   }
 
   .bento-card {
-    @apply rounded-lg border border-border bg-white p-4 shadow-sm transition-shadow hover:shadow-md sm:p-6;
+    @apply panel-card;
+  }
+
+  .nav-icon-wrap {
+    @apply flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-all duration-200;
+  }
+
+  .nav-icon-wrap-active {
+    @apply bg-sky-100 text-primary shadow-sm;
+  }
+
+  .nav-icon-wrap-idle {
+    @apply bg-slate-100/80 text-muted-foreground group-hover:bg-sky-50 group-hover:text-primary;
   }
 
   .table-scroll-wrap {
     @apply overflow-x-auto [-webkit-overflow-scrolling:touch];
   }
 
+  @media (max-width: 639px) {
+    .table-scroll-wrap table {
+      min-width: 320px;
+    }
+  }
+
   .table-scroll-hint {
-    @apply border-t border-border bg-slate-50 px-3 py-2 text-center text-[11px] text-muted-foreground lg:hidden;
+    @apply border-t border-border bg-slate-50 px-3 py-2 text-center text-[11px] text-muted-foreground md:hidden;
   }
 
   .section-title {
@@ -127,7 +187,7 @@
   }
 
   .notice-card {
-    @apply rounded-lg border border-border bg-white p-5 shadow-sm;
+    @apply rounded-2xl border border-border bg-white p-5 shadow-sm;
   }
 
   .nav-item-active {
@@ -135,10 +195,30 @@
   }
 
   .feature-icon {
-    @apply flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-primary text-white;
+    @apply flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-sky-600 to-cyan-500 text-white shadow-lg shadow-sky-200/50;
+  }
+
+  .photo-card {
+    @apply overflow-hidden rounded-2xl border border-border bg-white shadow-soft transition-all duration-300 hover:-translate-y-1 hover:shadow-float;
+  }
+
+  .hero-icon-orbit {
+    @apply pointer-events-none absolute rounded-full border border-sky-200/60 bg-white/70 p-3 shadow-soft backdrop-blur-sm;
   }
 
   .edvanta-kicker {
     @apply inline-flex items-center rounded-md border border-sky-200 bg-sky-50 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-sky-800;
+  }
+
+  .marketing-display-title {
+    @apply font-display text-3xl font-extrabold leading-[1.1] tracking-tight md:text-4xl lg:text-[2.75rem];
+  }
+
+  .text-on-band-light {
+    @apply text-white;
+  }
+
+  .text-on-band-muted {
+    @apply text-white/80;
   }
 }

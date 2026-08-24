@@ -1,6 +1,7 @@
 "use client";
 
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
+import { AuthLoadingScreen } from "@/components/ui/AppLoadingShell";
 import { StatCard } from "@/components/ui/StatCard";
 import { useAuth } from "@/hooks/useAuth";
 import { api } from "@/services/api";
@@ -27,7 +28,7 @@ export default function MyBatchPage() {
     }
   }, [user]);
 
-  if (loading || !user || user.role !== "STUDENT") return null;
+  if (loading || !user || user.role !== "STUDENT") return <AuthLoadingScreen />;
 
   return (
     <DashboardLayout title="My Batch">

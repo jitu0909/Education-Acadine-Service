@@ -1,10 +1,13 @@
 "use client";
 
 import { Logo } from "@/components/brand/Logo";
+import { AnimatedIcon } from "@/components/ui/AnimatedIcon";
+import { NAV_ICON_TONE } from "@/lib/ui-theme";
 import { cn } from "@/lib/utils";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { NavItem, UserRole } from "@/types";
+import type { LucideIcon } from "lucide-react";
 import {
   LayoutDashboard,
   Users,
@@ -25,7 +28,7 @@ import {
   X,
 } from "lucide-react";
 
-const iconMap: Record<string, React.ComponentType<{ className?: string }>> = {
+const iconMap: Record<string, LucideIcon> = {
   dashboard: LayoutDashboard,
   institutes: Building2,
   plans: CreditCard,
@@ -66,7 +69,7 @@ export function Sidebar({
   return (
     <aside
       className={cn(
-        "fixed left-0 top-0 z-50 flex h-[100dvh] w-[min(85vw,280px)] flex-col border-r border-border bg-[hsl(var(--sidebar-bg))] lg:w-[var(--sidebar-width)]",
+        "fixed left-0 top-0 z-50 flex h-[100dvh] w-[min(85vw,280px)] flex-col border-r border-border bg-[hsl(var(--sidebar-bg))] md:w-[var(--sidebar-width)]",
         className
       )}
     >
@@ -74,19 +77,19 @@ export function Sidebar({
         <div className="min-w-0 flex-1">
           {tenantName ? (
             <div>
-              <Logo size="sm" />
+              <Logo size="sm" href="/app" showIcon />
               <p className="mt-2 truncate text-sm font-semibold text-foreground">{tenantName}</p>
               <p className="text-[11px] text-muted-foreground">Powered by EDVANTA</p>
             </div>
           ) : (
-            <Logo showTagline size="md" />
+            <Logo showTagline size="md" href="/" />
           )}
         </div>
         {showClose && (
           <button
             type="button"
             onClick={onClose}
-            className="ml-2 rounded-lg p-2 text-muted-foreground hover:bg-slate-50 lg:hidden"
+            className="ml-2 rounded-lg p-2 text-muted-foreground hover:bg-slate-50 md:hidden"
             aria-label="Close menu"
           >
             <X className="h-5 w-5" />
@@ -112,13 +115,20 @@ export function Sidebar({
               href={item.href}
               onClick={onLinkClick}
               className={cn(
-                "flex min-h-[44px] items-center gap-3 rounded-lg px-3 py-2.5 text-[13px] font-medium transition-colors",
+                "group flex min-h-[44px] items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] font-medium transition-colors",
                 isActive
                   ? "nav-item-active"
                   : "border-l-[3px] border-transparent text-muted-foreground hover:bg-slate-50 hover:text-foreground"
               )}
             >
-              <Icon className="h-5 w-5 shrink-0" />
+              <AnimatedIcon
+                icon={Icon}
+                tone={NAV_ICON_TONE[item.icon] ?? "sky"}
+                motion={isActive ? "pulse" : "none"}
+                size="sm"
+                variant="soft"
+                className={cn(!isActive && "opacity-90 group-hover:scale-105")}
+              />
               {item.label}
             </Link>
           );
