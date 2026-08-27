@@ -1,5 +1,8 @@
-# Production / staging — PostgreSQL
-# Run: mvn spring-boot:run -Dspring-boot.run.profiles=prod
+# Production — PostgreSQL (Neon / Render / Railway)
+# Set SPRING_PROFILES_ACTIVE=prod and DB_* env vars on the host.
+
+server:
+  port: ${PORT:8080}
 
 spring:
   datasource:
@@ -20,3 +23,17 @@ spring:
     enabled: true
     locations: classpath:db/migration
     baseline-on-migrate: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+
+logging:
+  level:
+    com.acadine.education: INFO
+    org.springframework.security: WARN
