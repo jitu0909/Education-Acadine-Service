@@ -15,6 +15,8 @@ import com.acadine.education.parent.repository.ParentStudentLinkRepository;
 import com.acadine.education.student.entity.Student;
 import com.acadine.education.tenant.entity.Tenant;
 import com.acadine.education.tenant.repository.TenantRepository;
+import com.acadine.education.user.entity.User;
+import com.acadine.education.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -26,6 +28,8 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
 
 @Slf4j
 @Service
@@ -37,6 +41,8 @@ public class NotificationService {
     private final ParentStudentLinkRepository parentStudentLinkRepository;
     private final TenantRepository tenantRepository;
     private final SmsProvider smsProvider;
+    private final EmailProvider emailProvider;
+    private final UserRepository userRepository;
 
     @Value("${app.public-base-url:http://localhost:3000}")
     private String publicBaseUrl;
@@ -115,12 +121,11 @@ public class NotificationService {
             }
         }
 
-        if (settings.isEmailEnabled() && student.getParentMobile() != null) {
-            log.info("[EMAIL -> {}] {}", student.getParentMobile(), message.replace("\n", " | "));
-        }
         if (settings.isWhatsappEnabled() && student.getParentMobile() != null) {
             log.info("[WHATSAPP -> {}] {}", student.getParentMobile(), message);
         }
+
+        sendParentEmails(settings, links, "Attendance alert: " + student.getName(), message);
     }
 
     @Transactional
@@ -170,10 +175,38 @@ public class NotificationService {
                     log.info("[WHATSAPP attachment -> {}] {}", mobile, result.getAnswerSheetUrl());
                 }
             }
-            if (settings.isEmailEnabled()) {
-                log.info("[EMAIL -> {}] {}", mobile, message.replace("\n", " | "));
+            sendParentEmails(settings, links, "Test result: " + exam.getTitle(), message);
+        }
+    }
+
+    private void sendParentEmails(
+            TenantNotificationSettings settings,
+            List<ParentStudentLink> links,
+            String subject,
+            String message) {
+        if (!settings.isEmailEnabled()) {
+            return;
+        }
+        for (String email : resolveParentEmails(links)) {
+            try {
+                emailProvider.sendEmail(email, subject, message);
+            } catch (Exception e) {
+                log.warn("Failed to send email to {}: {}", email, e.getMessage());
             }
         }
+    }
+
+    private List<String> resolveParentEmails(List<ParentStudentLink> links) {
+        return links.stream()
+            .map(ParentStudentLink::getParentUserId)
+            .map(userRepository::findById)
+            .filter(Optional::isPresent)
+            .map(opt -> opt.get().getEmail())
+            .filter(Objects::nonNull)
+            .map(String::trim)
+            .filter(email -> !email.isBlank())
+            .distinct()
+            .toList();
     }
 
     private String formatBatchTime(Batch batch) {

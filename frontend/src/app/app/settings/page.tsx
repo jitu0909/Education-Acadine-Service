@@ -154,7 +154,8 @@ export default function SettingsPage() {
         <CardHeader>
           <h3 className="text-sm font-bold text-foreground">Notifications</h3>
           <p className="text-xs text-muted-foreground">
-            Parents receive SMS/WhatsApp/email with public report links when results are uploaded.
+            Parents receive SMS/email with public report links when results are uploaded.
+            Email uses Resend when configured on the server (parent login email required).
           </p>
         </CardHeader>
         <CardContent className="space-y-3">
@@ -162,7 +163,7 @@ export default function SettingsPage() {
           {[
             { key: "smsEnabled", label: "Enable SMS notifications" },
             { key: "absentSmsEnabled", label: "Send SMS when student is marked absent" },
-            { key: "emailEnabled", label: "Enable email notifications (stub)" },
+            { key: "emailEnabled", label: "Enable email notifications (Resend)" },
             { key: "whatsappEnabled", label: "Enable WhatsApp notifications (stub)" },
             { key: "resultNotificationsEnabled", label: "Notify parents when test results are uploaded" },
           ].map((item) => (
