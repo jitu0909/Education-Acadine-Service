@@ -71,6 +71,7 @@ public class TeacherService {
         teacher.setEmail(request.getEmail());
         teacher.setMobile(request.getMobile());
         teacher.setQualification(request.getQualification());
+        teacher.setStatus("ACTIVE");
 
         if (teacher.getUserId() != null && request.getEmail() != null && !request.getEmail().isBlank()) {
             userRepository.findById(teacher.getUserId()).ifPresent(user -> {

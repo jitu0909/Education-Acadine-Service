@@ -23,6 +23,10 @@ public class ResendEmailProvider implements EmailProvider {
     @Value("${app.email.from:}")
     private String from;
 
+    /** When using Resend onboarding@resend.dev, deliver all mail here until domain is verified. */
+    @Value("${app.email.sandbox-redirect-to:}")
+    private String sandboxRedirectTo;
+
     public ResendEmailProvider() {
         this.restClient = RestClient.builder()
             .baseUrl("https://api.resend.com")
@@ -40,6 +44,8 @@ public class ResendEmailProvider implements EmailProvider {
             return;
         }
 
+        ResolvedDelivery delivery = resolveSandboxDelivery(to, subject, textBody);
+
         try {
             restClient.post()
                 .uri("/emails")
@@ -47,15 +53,39 @@ public class ResendEmailProvider implements EmailProvider {
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(Map.of(
                     "from", from,
-                    "to", List.of(to),
-                    "subject", subject,
-                    "text", textBody
+                    "to", List.of(delivery.to()),
+                    "subject", delivery.subject(),
+                    "text", delivery.body()
                 ))
                 .retrieve()
                 .toBodilessEntity();
-            log.info("Email sent via Resend to {}", to);
+            log.info("Email sent via Resend to {}{}",
+                delivery.to(),
+                delivery.redirected() ? " (sandbox redirect from " + to + ")" : "");
         } catch (Exception e) {
-            log.warn("Failed to send email via Resend to {}: {}", to, e.getMessage());
+            log.warn("Failed to send email via Resend to {}: {}", delivery.to(), e.getMessage());
         }
     }
+
+    private ResolvedDelivery resolveSandboxDelivery(String to, String subject, String textBody) {
+        if (!usesResendSandboxSender() || sandboxRedirectTo == null || sandboxRedirectTo.isBlank()) {
+            return new ResolvedDelivery(to, subject, textBody, false);
+        }
+        if (to.equalsIgnoreCase(sandboxRedirectTo.trim())) {
+            return new ResolvedDelivery(to, subject, textBody, false);
+        }
+
+        log.info("Resend sandbox: redirecting parent email from {} to {}", to, sandboxRedirectTo);
+        String sandboxSubject = subject + " [intended for: " + to + "]";
+        String sandboxBody = textBody + "\n\n---\nSandbox mode: this message was sent to "
+            + sandboxRedirectTo + " instead of " + to
+            + ". Verify a domain on Resend to email parents directly.";
+        return new ResolvedDelivery(sandboxRedirectTo.trim(), sandboxSubject, sandboxBody, true);
+    }
+
+    private boolean usesResendSandboxSender() {
+        return from != null && from.contains("onboarding@resend.dev");
+    }
+
+    private record ResolvedDelivery(String to, String subject, String body, boolean redirected) {}
 }
