@@ -23,10 +23,10 @@ export function Modal({
   return (
     <DialogPrimitive.Root open={open} onOpenChange={(v) => !v && onClose()}>
       <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-[hsl(var(--sidebar-bg))]/50 backdrop-blur-md" />
+        <DialogPrimitive.Overlay className="fixed inset-0 z-[100] bg-[hsl(var(--sidebar-bg))]/50 backdrop-blur-md" />
         <DialogPrimitive.Content
           className={cn(
-            "fixed z-50 flex w-full flex-col border border-border bg-white shadow-lg",
+            "fixed z-[101] flex w-full flex-col border border-border bg-white shadow-lg",
             "inset-x-0 bottom-0 max-h-[92dvh] rounded-t-2xl",
             "sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:max-h-[85vh] sm:max-w-lg sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-xl"
           )}
@@ -112,13 +112,23 @@ export function Select({
           </SelectPrimitive.Icon>
         </SelectPrimitive.Trigger>
         <SelectPrimitive.Portal>
-          <SelectPrimitive.Content className="z-50 max-h-[min(50vh,320px)] overflow-hidden rounded-lg border border-border bg-popover shadow-lg">
+          <SelectPrimitive.Content
+            position="popper"
+            sideOffset={6}
+            collisionPadding={12}
+            className={cn(
+              "z-[250] max-h-[min(var(--radix-select-content-available-height),320px)] min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-lg border border-border bg-white text-foreground shadow-xl",
+              "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
+              "data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95",
+              "data-[side=bottom]:slide-in-from-top-2 data-[side=top]:slide-in-from-bottom-2"
+            )}
+          >
             <SelectPrimitive.Viewport className="p-1">
               {options.map((o) => (
                 <SelectPrimitive.Item
                   key={o.value}
                   value={o.value}
-                  className="relative flex min-h-[44px] cursor-pointer select-none items-center rounded-md py-2 pl-8 pr-3 text-sm outline-none focus:bg-accent"
+                  className="relative flex min-h-[44px] cursor-pointer select-none items-center rounded-md py-2 pl-8 pr-3 text-sm outline-none focus:bg-accent data-[highlighted]:bg-accent"
                 >
                   <span className="absolute left-2 flex h-3.5 w-3.5 items-center justify-center">
                     <SelectPrimitive.ItemIndicator>
