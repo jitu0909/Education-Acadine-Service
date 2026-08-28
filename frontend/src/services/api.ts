@@ -80,6 +80,20 @@ class ApiClient {
     return this.request<AuthResponse["user"]>("/api/v1/auth/me");
   }
 
+  forgotPassword(email: string) {
+    return this.request<{ message: string }>("/api/v1/auth/forgot-password", {
+      method: "POST",
+      body: JSON.stringify({ email }),
+    });
+  }
+
+  resetPassword(token: string, password: string) {
+    return this.request<{ message: string }>("/api/v1/auth/reset-password", {
+      method: "POST",
+      body: JSON.stringify({ token, password }),
+    });
+  }
+
   // Super Admin
   getTenants() {
     return this.request<Tenant[]>("/api/v1/admin/tenants");

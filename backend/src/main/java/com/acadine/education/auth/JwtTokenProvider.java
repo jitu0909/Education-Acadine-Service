@@ -15,17 +15,22 @@ import java.util.Map;
 @Component
 public class JwtTokenProvider {
 
+    public static final String PASSWORD_RESET_PURPOSE = "password_reset";
+
     private final SecretKey key;
     private final long accessTokenExpirationMs;
     private final long refreshTokenExpirationMs;
+    private final long passwordResetTokenExpirationMs;
 
     public JwtTokenProvider(
             @Value("${app.jwt.secret}") String secret,
             @Value("${app.jwt.access-token-expiration-ms}") long accessTokenExpirationMs,
-            @Value("${app.jwt.refresh-token-expiration-ms}") long refreshTokenExpirationMs) {
+            @Value("${app.jwt.refresh-token-expiration-ms}") long refreshTokenExpirationMs,
+            @Value("${app.jwt.password-reset-token-expiration-ms:3600000}") long passwordResetTokenExpirationMs) {
         this.key = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
         this.accessTokenExpirationMs = accessTokenExpirationMs;
         this.refreshTokenExpirationMs = refreshTokenExpirationMs;
+        this.passwordResetTokenExpirationMs = passwordResetTokenExpirationMs;
     }
 
     public String generateAccessToken(Long userId, String email, String role, Long tenantId) {
@@ -39,6 +44,21 @@ public class JwtTokenProvider {
 
     public String generateRefreshToken(Long userId, String email) {
         return buildToken(new HashMap<>(), userId.toString(), email, refreshTokenExpirationMs);
+    }
+
+    public String generatePasswordResetToken(Long userId, String email) {
+        Map<String, Object> claims = new HashMap<>();
+        claims.put("purpose", PASSWORD_RESET_PURPOSE);
+        return buildToken(claims, userId.toString(), email, passwordResetTokenExpirationMs);
+    }
+
+    public boolean isPasswordResetToken(String token) {
+        try {
+            Claims claims = parseToken(token);
+            return PASSWORD_RESET_PURPOSE.equals(claims.get("purpose", String.class));
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     private String buildToken(Map<String, Object> claims, String subject, String email, long expiration) {

@@ -1,9 +1,12 @@
 package com.acadine.education.auth;
 
 import com.acadine.education.auth.dto.AuthResponse;
+import com.acadine.education.auth.dto.ForgotPasswordRequest;
 import com.acadine.education.auth.dto.LoginRequest;
-import com.acadine.education.common.dto.ApiResponse;
+import com.acadine.education.auth.dto.MessageResponse;
+import com.acadine.education.auth.dto.ResetPasswordRequest;
 import com.acadine.education.common.security.UserPrincipal;
+import com.acadine.education.notification.EmailProvider;
 import com.acadine.education.tenant.entity.Tenant;
 import com.acadine.education.tenant.repository.TenantRepository;
 import com.acadine.education.user.entity.RefreshToken;
@@ -11,6 +14,8 @@ import com.acadine.education.user.entity.User;
 import com.acadine.education.user.repository.RefreshTokenRepository;
 import com.acadine.education.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
@@ -23,9 +28,13 @@ import java.security.MessageDigest;
 import java.time.Instant;
 import java.util.HexFormat;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class AuthService {
+
+    private static final String FORGOT_PASSWORD_MESSAGE =
+        "If an account exists for this email, you will receive password reset instructions shortly.";
 
     private final AuthenticationManager authenticationManager;
     private final JwtTokenProvider jwtTokenProvider;
@@ -33,6 +42,10 @@ public class AuthService {
     private final TenantRepository tenantRepository;
     private final RefreshTokenRepository refreshTokenRepository;
     private final PasswordEncoder passwordEncoder;
+    private final EmailProvider emailProvider;
+
+    @Value("${app.public-base-url:http://localhost:3000}")
+    private String publicBaseUrl;
 
     @Transactional
     public AuthResponse login(LoginRequest request) {
@@ -66,6 +79,39 @@ public class AuthService {
             .build();
     }
 
+    @Transactional
+    public MessageResponse forgotPassword(ForgotPasswordRequest request) {
+        userRepository.findByEmail(request.getEmail().trim())
+            .filter(user -> "ACTIVE".equalsIgnoreCase(user.getStatus()))
+            .ifPresent(this::sendPasswordResetEmail);
+
+        return MessageResponse.builder().message(FORGOT_PASSWORD_MESSAGE).build();
+    }
+
+    @Transactional
+    public MessageResponse resetPassword(ResetPasswordRequest request) {
+        String token = request.getToken().trim();
+        if (!jwtTokenProvider.validateToken(token) || !jwtTokenProvider.isPasswordResetToken(token)) {
+            throw new IllegalArgumentException("This reset link is invalid or has expired.");
+        }
+
+        Long userId = jwtTokenProvider.getUserId(token);
+        User user = userRepository.findById(userId)
+            .orElseThrow(() -> new IllegalArgumentException("This reset link is invalid or has expired."));
+
+        if (!"ACTIVE".equalsIgnoreCase(user.getStatus())) {
+            throw new IllegalArgumentException("This account is not active.");
+        }
+
+        user.setPasswordHash(passwordEncoder.encode(request.getPassword()));
+        userRepository.save(user);
+        refreshTokenRepository.deleteByUserId(userId);
+
+        return MessageResponse.builder()
+            .message("Your password has been updated. You can sign in with your new password.")
+            .build();
+    }
+
     public AuthResponse.UserInfo getCurrentUser(UserPrincipal principal) {
         String tenantName = null;
         if (principal.getTenantId() != null) {
@@ -91,6 +137,30 @@ public class AuthService {
             .batchId(principal.getBatchId())
             .linkedStudentIds(principal.getLinkedStudentIds())
             .build();
+    }
+
+    private void sendPasswordResetEmail(User user) {
+        String resetToken = jwtTokenProvider.generatePasswordResetToken(user.getId(), user.getEmail());
+        String resetLink = publicBaseUrl.replaceAll("/$", "") + "/reset-password?token=" + resetToken;
+        String subject = "Reset your EDVANTA password";
+        String body = """
+            Hello,
+
+            We received a request to reset the password for your EDVANTA account (%s).
+
+            Open this link to choose a new password (valid for 1 hour):
+            %s
+
+            If you did not request this, you can ignore this email.
+
+            — EDVANTA
+            """.formatted(user.getEmail(), resetLink);
+
+        try {
+            emailProvider.sendEmail(user.getEmail(), subject, body);
+        } catch (Exception e) {
+            log.warn("Failed to send password reset email to {}: {}", user.getEmail(), e.getMessage());
+        }
     }
 
     private void saveRefreshToken(Long userId, String token) {

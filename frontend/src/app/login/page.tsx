@@ -6,9 +6,11 @@ import { AuthLoadingScreen } from "@/components/ui/AppLoadingShell";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { FormAlert } from "@/components/ui/FormAlert";
+import { Modal } from "@/components/ui/Modal";
 import { useAuth } from "@/hooks/useAuth";
 import { BRAND, LOGIN_POINTS } from "@/lib/brand";
 import { getDashboardPath } from "@/lib/utils";
+import { api } from "@/services/api";
 import {
   FieldErrors,
   getApiErrorMessage,
@@ -35,6 +37,11 @@ export default function LoginPage() {
   const [error, setError] = useState("");
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [submitting, setSubmitting] = useState(false);
+  const [forgotOpen, setForgotOpen] = useState(false);
+  const [forgotEmail, setForgotEmail] = useState("");
+  const [forgotError, setForgotError] = useState("");
+  const [forgotSuccess, setForgotSuccess] = useState("");
+  const [forgotSubmitting, setForgotSubmitting] = useState(false);
 
   if (loading) return <AuthLoadingScreen />;
 
@@ -62,6 +69,34 @@ export default function LoginPage() {
       setError(getApiErrorMessage(err, "Login failed"));
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const openForgotPassword = () => {
+    setForgotEmail(email.trim());
+    setForgotError("");
+    setForgotSuccess("");
+    setForgotOpen(true);
+  };
+
+  const handleForgotSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setForgotError("");
+    setForgotSuccess("");
+    const emailError = validateEmail(forgotEmail);
+    if (emailError) {
+      setForgotError(emailError);
+      return;
+    }
+
+    setForgotSubmitting(true);
+    try {
+      const response = await api.forgotPassword(forgotEmail.trim());
+      setForgotSuccess(response.message);
+    } catch (err) {
+      setForgotError(getApiErrorMessage(err, "Could not send reset email"));
+    } finally {
+      setForgotSubmitting(false);
     }
   };
 
@@ -197,6 +232,15 @@ export default function LoginPage() {
                   error={fieldErrors.password}
                   required
                 />
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={openForgotPassword}
+                    className="text-sm font-semibold text-primary hover:underline"
+                  >
+                    Forgot password?
+                  </button>
+                </div>
                 <Button
                   type="submit"
                   className="w-full shadow-soft transition-transform hover:scale-[1.01]"
@@ -229,6 +273,44 @@ export default function LoginPage() {
           </div>
         </div>
       </div>
+
+      <Modal
+        open={forgotOpen}
+        onClose={() => setForgotOpen(false)}
+        title="Reset password"
+        footer={
+          <>
+            <Button type="button" variant="secondary" onClick={() => setForgotOpen(false)}>
+              Close
+            </Button>
+            <Button type="submit" form="forgot-password-form" disabled={forgotSubmitting}>
+              {forgotSubmitting ? "Sending..." : "Send reset link"}
+            </Button>
+          </>
+        }
+      >
+        <form id="forgot-password-form" onSubmit={handleForgotSubmit} className="space-y-4">
+          <p className="text-sm text-muted-foreground">
+            Enter your account email. We will send a link to reset your password.
+          </p>
+          <FormAlert message={forgotError} />
+          {forgotSuccess ? (
+            <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+              {forgotSuccess}
+            </div>
+          ) : (
+            <Input
+              id="forgot-email"
+              label="Email"
+              type="email"
+              placeholder="admin@edvanta.com"
+              value={forgotEmail}
+              onChange={(e) => setForgotEmail(e.target.value)}
+              required
+            />
+          )}
+        </form>
+      </Modal>
     </div>
   );
 }

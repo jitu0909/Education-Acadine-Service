@@ -21,6 +21,7 @@ backend/target/
 .env
 .env.local
 .env.*.local
+.env.deploy
 frontend/.env.local
 
 # OS

@@ -1,7 +1,10 @@
 package com.acadine.education.auth;
 
 import com.acadine.education.auth.dto.AuthResponse;
+import com.acadine.education.auth.dto.ForgotPasswordRequest;
 import com.acadine.education.auth.dto.LoginRequest;
+import com.acadine.education.auth.dto.MessageResponse;
+import com.acadine.education.auth.dto.ResetPasswordRequest;
 import com.acadine.education.common.dto.ApiResponse;
 import com.acadine.education.common.security.UserPrincipal;
 import jakarta.validation.Valid;
@@ -30,5 +33,17 @@ public class AuthController {
     public ResponseEntity<ApiResponse<AuthResponse.UserInfo>> me(
             @AuthenticationPrincipal UserPrincipal principal) {
         return ResponseEntity.ok(ApiResponse.ok(authService.getCurrentUser(principal)));
+    }
+
+    @PostMapping("/forgot-password")
+    public ResponseEntity<ApiResponse<MessageResponse>> forgotPassword(
+            @Valid @RequestBody ForgotPasswordRequest request) {
+        return ResponseEntity.ok(ApiResponse.ok(authService.forgotPassword(request)));
+    }
+
+    @PostMapping("/reset-password")
+    public ResponseEntity<ApiResponse<MessageResponse>> resetPassword(
+            @Valid @RequestBody ResetPasswordRequest request) {
+        return ResponseEntity.ok(ApiResponse.ok(authService.resetPassword(request)));
     }
 }
