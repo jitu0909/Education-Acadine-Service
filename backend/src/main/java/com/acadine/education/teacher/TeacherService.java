@@ -65,11 +65,25 @@ public class TeacherService {
 
     @Transactional
     public TeacherResponse update(Long id, CreateTeacherRequest request) {
+        Long tenantId = teacherRepository.requireTenantId();
         Teacher teacher = teacherRepository.getByIdForCurrentTenant(id);
         teacher.setName(request.getName());
         teacher.setEmail(request.getEmail());
         teacher.setMobile(request.getMobile());
         teacher.setQualification(request.getQualification());
+
+        if (teacher.getUserId() != null && request.getEmail() != null && !request.getEmail().isBlank()) {
+            userRepository.findById(teacher.getUserId()).ifPresent(user -> {
+                if (!request.getEmail().equalsIgnoreCase(user.getEmail())) {
+                    if (userRepository.existsByEmailAndTenantId(request.getEmail(), tenantId)) {
+                        throw new ConflictException("Email already exists: " + request.getEmail());
+                    }
+                    user.setEmail(request.getEmail());
+                    userRepository.save(user);
+                }
+            });
+        }
+
         return toResponse(teacherRepository.save(teacher));
     }
 
