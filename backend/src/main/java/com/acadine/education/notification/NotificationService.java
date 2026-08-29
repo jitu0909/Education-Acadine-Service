@@ -25,16 +25,20 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class NotificationService {
+
+    private static final DateTimeFormatter DATE_FMT = DateTimeFormatter.ofPattern("dd MMM yyyy");
 
     private final NotificationRepository notificationRepository;
     private final TenantNotificationSettingsRepository settingsRepository;
@@ -100,32 +104,34 @@ public class NotificationService {
         Tenant tenant = tenantRepository.findById(tenantId).orElse(null);
         String instituteName = tenant != null ? tenant.getName() : "Institute";
         String batchTime = formatBatchTime(batch);
-        String message = String.format(
-            "%s was absent today at %s for the batch that starts at %s.%n%nThank you,%n%s",
-            student.getName(), instituteName, batchTime, instituteName);
+        String dateLabel = date.format(DATE_FMT);
+        String smsMessage = String.format(
+            "%s was absent on %s at %s (batch %s). - %s",
+            student.getName(), dateLabel, instituteName, batchTime, instituteName);
 
         List<ParentStudentLink> links = parentStudentLinkRepository
             .findAllByTenantIdAndStudentId(tenantId, student.getId());
+
+        String inAppMessage = String.format(
+            "%s was absent today at %s for the batch that starts at %s.%n%nThank you,%n%s",
+            student.getName(), instituteName, batchTime, instituteName);
         for (ParentStudentLink link : links) {
             createInApp(link.getParentUserId(), tenantId,
-                "Attendance alert", message, "ATTENDANCE_ABSENT", "ATTENDANCE", student.getId());
+                "Attendance alert", inAppMessage, "ATTENDANCE_ABSENT", "ATTENDANCE", student.getId());
         }
 
-        if (settings.isAbsentSmsEnabled() && settings.isSmsEnabled()
-            && student.getParentMobile() != null && !student.getParentMobile().isBlank()) {
-            try {
-                smsProvider.sendSms(student.getParentMobile(), message);
-                log.info("Absent SMS sent for student {} to {}", student.getId(), student.getParentMobile());
-            } catch (Exception e) {
-                log.warn("Failed to send absent SMS for student {}: {}", student.getId(), e.getMessage());
-            }
-        }
+        sendAbsentSms(settings, student, smsMessage);
+        sendParentEmails(
+            settings,
+            student,
+            links,
+            "Attendance alert: " + student.getName(),
+            NotificationEmailTemplates.absentHtml(student.getName(), instituteName, batchTime, dateLabel),
+            NotificationEmailTemplates.absentText(student.getName(), instituteName, batchTime, dateLabel));
 
         if (settings.isWhatsappEnabled() && student.getParentMobile() != null) {
-            log.info("[WHATSAPP -> {}] {}", student.getParentMobile(), message);
+            log.info("[WHATSAPP -> {}] {}", student.getParentMobile(), smsMessage);
         }
-
-        sendParentEmails(settings, links, "Attendance alert: " + student.getName(), message);
     }
 
     @Transactional
@@ -147,57 +153,94 @@ public class NotificationService {
             ? exam.getTitle() + " (" + exam.getTopic() + ")"
             : exam.getTitle();
 
-        String message = String.format(
-            "Hi %s,%n%nYour result for %s is out!%nScore: %s%n%n"
-                + "Tap the link below for the detailed report:%n%s%n%nThank you,%n%s",
+        String smsMessage = String.format(
+            "Hi %s, result for %s: %s. Report: %s - %s",
             firstName, testLabel, scoreLine, reportUrl, instituteName);
 
         List<ParentStudentLink> links = parentStudentLinkRepository
             .findAllByTenantIdAndStudentId(tenantId, student.getId());
+
+        String inAppMessage = String.format(
+            "Hi %s,%n%nYour result for %s is out!%nScore: %s%n%n"
+                + "Tap the link below for the detailed report:%n%s%n%nThank you,%n%s",
+            firstName, testLabel, scoreLine, reportUrl, instituteName);
         for (ParentStudentLink link : links) {
             createInApp(link.getParentUserId(), tenantId,
-                "Test result published", message, "EXAM_RESULT", "EXAM_RESULT", result.getId());
+                "Test result published", inAppMessage, "EXAM_RESULT", "EXAM_RESULT", result.getId());
         }
 
+        sendResultSms(settings, student, smsMessage);
+        sendParentEmails(
+            settings,
+            student,
+            links,
+            "Test result: " + exam.getTitle(),
+            NotificationEmailTemplates.examResultHtml(firstName, testLabel, scoreLine, reportUrl, instituteName),
+            NotificationEmailTemplates.examResultText(firstName, testLabel, scoreLine, reportUrl, instituteName));
+
+        if (settings.isWhatsappEnabled() && student.getParentMobile() != null) {
+            log.info("[WHATSAPP -> {}] {}", student.getParentMobile(), smsMessage);
+            if (result.getAnswerSheetUrl() != null && !result.getAnswerSheetUrl().isBlank()) {
+                log.info("[WHATSAPP attachment -> {}] {}", student.getParentMobile(), result.getAnswerSheetUrl());
+            }
+        }
+    }
+
+    private void sendAbsentSms(
+            TenantNotificationSettings settings, Student student, String message) {
+        if (!settings.isAbsentSmsEnabled() || !settings.isSmsEnabled()) {
+            return;
+        }
+        sendSmsToParentMobile(student, message, "absent");
+    }
+
+    private void sendResultSms(
+            TenantNotificationSettings settings, Student student, String message) {
+        if (!settings.isSmsEnabled()) {
+            return;
+        }
+        sendSmsToParentMobile(student, message, "result");
+    }
+
+    private void sendSmsToParentMobile(Student student, String message, String kind) {
         String mobile = student.getParentMobile();
-        if (mobile != null && !mobile.isBlank()) {
-            if (settings.isSmsEnabled()) {
-                try {
-                    smsProvider.sendSms(mobile, message);
-                    log.info("Result SMS sent for student {} to {}", student.getId(), mobile);
-                } catch (Exception e) {
-                    log.warn("Failed to send result SMS for student {}: {}", student.getId(), e.getMessage());
-                }
-            }
-            if (settings.isWhatsappEnabled()) {
-                log.info("[WHATSAPP -> {}] {}", mobile, message);
-                if (result.getAnswerSheetUrl() != null && !result.getAnswerSheetUrl().isBlank()) {
-                    log.info("[WHATSAPP attachment -> {}] {}", mobile, result.getAnswerSheetUrl());
-                }
-            }
-            sendParentEmails(settings, links, "Test result: " + exam.getTitle(), message);
+        if (mobile == null || mobile.isBlank()) {
+            log.info("Skipping {} SMS for student {} — parent mobile not set", kind, student.getId());
+            return;
+        }
+        try {
+            smsProvider.sendSms(mobile, message);
+            log.info("{} SMS sent for student {} to {}", kind, student.getId(), mobile);
+        } catch (Exception e) {
+            log.warn("Failed to send {} SMS for student {}: {}", kind, student.getId(), e.getMessage());
         }
     }
 
     private void sendParentEmails(
             TenantNotificationSettings settings,
+            Student student,
             List<ParentStudentLink> links,
             String subject,
-            String message) {
+            String htmlBody,
+            String textBody) {
         if (!settings.isEmailEnabled()) {
             return;
         }
-        for (String email : resolveParentEmails(links)) {
+        for (String email : resolveParentEmails(student, links)) {
             try {
-                emailProvider.sendEmail(email, subject, message);
+                emailProvider.sendHtmlEmail(email, subject, htmlBody, textBody);
             } catch (Exception e) {
                 log.warn("Failed to send email to {}: {}", email, e.getMessage());
             }
         }
     }
 
-    private List<String> resolveParentEmails(List<ParentStudentLink> links) {
-        return links.stream()
+    private List<String> resolveParentEmails(Student student, List<ParentStudentLink> links) {
+        Set<String> emails = new LinkedHashSet<>();
+        if (student.getParentEmail() != null && !student.getParentEmail().isBlank()) {
+            emails.add(student.getParentEmail().trim().toLowerCase());
+        }
+        links.stream()
             .map(ParentStudentLink::getParentUserId)
             .map(userRepository::findById)
             .filter(Optional::isPresent)
@@ -205,8 +248,9 @@ public class NotificationService {
             .filter(Objects::nonNull)
             .map(String::trim)
             .filter(email -> !email.isBlank())
-            .distinct()
-            .toList();
+            .map(String::toLowerCase)
+            .forEach(emails::add);
+        return new ArrayList<>(emails);
     }
 
     private String formatBatchTime(Batch batch) {

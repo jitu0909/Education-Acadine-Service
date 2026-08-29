@@ -79,7 +79,7 @@ export function Sidebar({
             <div>
               <Logo size="sm" href="/app" showIcon />
               <p className="mt-2 truncate text-sm font-semibold text-foreground">{tenantName}</p>
-              <p className="text-[11px] text-muted-foreground">Powered by EDVANTA</p>
+              <p className="text-[11px] text-muted-foreground">Powered by EDVEXA</p>
             </div>
           ) : (
             <Logo showTagline size="md" href="/" />

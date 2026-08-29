@@ -1,4 +1,4 @@
-/** EDVANTA logo geometry + palette tokens */
+/** EDVEXA logo geometry + palette tokens */
 export const LOGO_COLORS = {
   deep: "#0C4A6E",
   primary: "#0369A1",

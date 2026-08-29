@@ -19,18 +19,18 @@ public class DataInitializer implements CommandLineRunner {
 
     @Override
     public void run(String... args) {
-        userRepository.findByEmail("superadmin@edvanta.com").ifPresentOrElse(
+        userRepository.findByEmail("superadmin@edvexa.com").ifPresentOrElse(
             user -> log.info("Super admin already exists"),
             () -> {
                 User admin = new User();
-                admin.setEmail("superadmin@edvanta.com");
+                admin.setEmail("superadmin@edvexa.com");
                 admin.setPasswordHash(passwordEncoder.encode("admin123"));
                 admin.setFirstName("Super");
                 admin.setLastName("Admin");
                 admin.setRole(UserRole.SUPER_ADMIN);
                 admin.setStatus("ACTIVE");
                 userRepository.save(admin);
-                log.info("Created super admin: superadmin@edvanta.com / admin123");
+                log.info("Created super admin: superadmin@edvexa.com / admin123");
             }
         );
         // Legacy seed email from earlier builds

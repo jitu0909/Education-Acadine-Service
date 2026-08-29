@@ -29,6 +29,7 @@ function validateStudentForm(
     name: string;
     mobile: string;
     parentMobile: string;
+    parentEmail: string;
     email: string;
     createLogin: boolean;
     password: string;
@@ -44,6 +45,11 @@ function validateStudentForm(
 
   const parentMobileError = validateMobile(form.parentMobile, "Parent mobile");
   if (parentMobileError) errors.parentMobile = parentMobileError;
+
+  if (form.parentEmail.trim()) {
+    const parentEmailError = validateEmail(form.parentEmail);
+    if (parentEmailError) errors.parentEmail = parentEmailError;
+  }
 
   if (!editing && form.createLogin) {
     const emailError = validateEmail(form.email);
@@ -95,6 +101,7 @@ export default function StudentsPage() {
     name: "",
     mobile: "",
     parentMobile: "",
+    parentEmail: "",
     batchId: "",
     admissionDate: "",
     email: "",
@@ -124,7 +131,7 @@ export default function StudentsPage() {
     setFormErrors({});
     setFormMessage("");
     setForm({
-      name: "", mobile: "", parentMobile: "", batchId: "", admissionDate: "",
+      name: "", mobile: "", parentMobile: "", parentEmail: "", batchId: "", admissionDate: "",
       email: "", createLogin: false, password: "",
     });
     setModalOpen(true);
@@ -138,6 +145,7 @@ export default function StudentsPage() {
       name: s.name,
       mobile: s.mobile || "",
       parentMobile: s.parentMobile || "",
+      parentEmail: s.parentEmail || "",
       batchId: s.batchId ? String(s.batchId) : "",
       admissionDate: s.admissionDate || "",
       email: s.loginEmail || "",
@@ -159,6 +167,7 @@ export default function StudentsPage() {
         name: form.name.trim(),
         mobile: form.mobile.trim() || null,
         parentMobile: form.parentMobile.trim() || null,
+        parentEmail: form.parentEmail.trim() || null,
         batchId: form.batchId ? Number(form.batchId) : null,
         admissionDate: form.admissionDate || null,
         email: form.email.trim() || null,
@@ -309,6 +318,14 @@ export default function StudentsPage() {
             onChange={(e) => setForm({ ...form, parentMobile: e.target.value })}
             placeholder="Required for absent SMS alerts"
             error={formErrors.parentMobile}
+          />
+          <Input
+            label="Parent Email"
+            type="email"
+            value={form.parentEmail}
+            onChange={(e) => setForm({ ...form, parentEmail: e.target.value })}
+            placeholder="Required for result & absent email alerts"
+            error={formErrors.parentEmail}
           />
           <Select
             label="Batch"

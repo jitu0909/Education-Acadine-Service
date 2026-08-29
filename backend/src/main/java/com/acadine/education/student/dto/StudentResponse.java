@@ -14,6 +14,7 @@ public class StudentResponse {
     private String name;
     private String mobile;
     private String parentMobile;
+    private String parentEmail;
     private Long batchId;
     private String batchName;
     private LocalDate admissionDate;

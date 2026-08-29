@@ -12,7 +12,7 @@ const navLinks = [
   { href: "#features", label: "Features" },
   { href: "#how-it-works", label: "How it works" },
   { href: "#roles", label: "Portals" },
-  { href: "#trust", label: "Why EDVANTA" },
+  { href: "#trust", label: "Why EDVEXA" },
 ];
 
 export function MarketingHeader() {

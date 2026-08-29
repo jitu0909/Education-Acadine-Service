@@ -29,8 +29,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Slf4j
 public class DevDemoParentPatchInitializer implements CommandLineRunner {
 
-    private static final String DEMO_CODE = "EDVANTA-DEMO";
-    private static final String PARENT_EMAIL = "parent@edvanta.com";
+    private static final String DEMO_CODE = "EDVEXA-DEMO";
+    private static final String PARENT_EMAIL = "parent@edvexa.com";
 
     private final TenantRepository tenantRepository;
     private final UserRepository userRepository;

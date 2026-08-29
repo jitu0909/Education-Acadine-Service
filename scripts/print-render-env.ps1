@@ -14,7 +14,7 @@ Get-Content $envFile | ForEach-Object {
 }
 
 Write-Host ""
-Write-Host "=== Paste into Render (edvanta-api Environment) ===" -ForegroundColor Cyan
+Write-Host "=== Paste into Render (edvexa-api Environment) ===" -ForegroundColor Cyan
 Write-Host "SPRING_PROFILES_ACTIVE=prod"
 Write-Host "DB_URL=$($env:DB_URL)"
 Write-Host "DB_USER=$($env:DB_USER)"

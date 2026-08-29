@@ -7,7 +7,7 @@ interface SparkleClusterProps {
   variant?: "light" | "dark";
 }
 
-/** Three-star sparkle cluster — innovation accent in EDVANTA sky/cyan palette */
+/** Three-star sparkle cluster — innovation accent in EDVEXA sky/cyan palette */
 export function SparkleCluster({ className, variant = "dark" }: SparkleClusterProps) {
   const fill = variant === "light" ? "#E0F2FE" : "#22D3EE";
   const fillMid = variant === "light" ? "#7DD3FC" : "#0EA5E9";
@@ -52,8 +52,8 @@ const sizes = {
 };
 
 /**
- * EDVANTA wordmark — clean sans + hero gradient V + sparkle cluster.
- * Single-letter accent pattern (Acadine-style) with EDVANTA sky/cyan identity.
+ * EDVEXA wordmark — clean sans + hero gradient V + sparkle cluster.
+ * Single-letter accent pattern (Acadine-style) with EDVEXA sky/cyan identity.
  */
 export function LogoWordmark({
   size = "md",
@@ -92,7 +92,7 @@ export function LogoWordmark({
             V
           </span>
         </span>
-        <span>ANTA</span>
+        <span>EXA</span>
       </div>
 
       {showTagline && (

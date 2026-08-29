@@ -18,10 +18,10 @@ import {
 } from "lucide-react";
 
 export const BRAND = {
-  name: "EDVANTA",
+  name: "EDVEXA",
   tagline: "Your institute operating system",
   description:
-    "EDVANTA unifies daily operations for coaching institutes and academies — batches, attendance, fees, materials, parent updates, and results on one secure platform.",
+    "EDVEXA unifies daily operations for coaching institutes and academies — batches, attendance, fees, materials, parent updates, and results on one secure platform.",
   colors: {
     primary: "#0369A1",
     primaryLight: "#0EA5E9",

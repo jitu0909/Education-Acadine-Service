@@ -216,7 +216,7 @@ export default function LoginPage() {
                   id="email"
                   label="Email"
                   type="email"
-                  placeholder="admin@edvanta.com"
+                  placeholder="admin@edvexa.com"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   error={fieldErrors.email}
@@ -259,13 +259,13 @@ export default function LoginPage() {
 
               <div className="mt-6 rounded-2xl border border-sky-100 bg-gradient-to-br from-sky-50 via-white to-violet-50/40 p-4 text-[11px] text-muted-foreground sm:text-xs">
                 <p className="font-semibold text-foreground">
-                  Demo logins (tenant: EDVANTA-DEMO)
+                  Demo logins (tenant: EDVEXA-DEMO)
                 </p>
                 <ul className="mt-2 grid gap-1.5 md:grid-cols-2">
-                  <li className="rounded-lg bg-white/80 px-2 py-1.5">Admin: admin@edvanta.com</li>
-                  <li className="rounded-lg bg-white/80 px-2 py-1.5">Teacher: teacher@edvanta.com</li>
-                  <li className="rounded-lg bg-white/80 px-2 py-1.5">Student: student@edvanta.com</li>
-                  <li className="rounded-lg bg-white/80 px-2 py-1.5">Parent: parent@edvanta.com</li>
+                  <li className="rounded-lg bg-white/80 px-2 py-1.5">Admin: admin@edvexa.com</li>
+                  <li className="rounded-lg bg-white/80 px-2 py-1.5">Teacher: teacher@edvexa.com</li>
+                  <li className="rounded-lg bg-white/80 px-2 py-1.5">Student: student@edvexa.com</li>
+                  <li className="rounded-lg bg-white/80 px-2 py-1.5">Parent: parent@edvexa.com</li>
                 </ul>
                 <p className="mt-2 text-[10px] text-muted-foreground">Password: role name + 123 (e.g. admin123)</p>
               </div>
@@ -303,7 +303,7 @@ export default function LoginPage() {
               id="forgot-email"
               label="Email"
               type="email"
-              placeholder="admin@edvanta.com"
+              placeholder="admin@edvexa.com"
               value={forgotEmail}
               onChange={(e) => setForgotEmail(e.target.value)}
               required

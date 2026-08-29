@@ -1,11 +1,11 @@
-# Deploy EDVANTA for free
+# Deploy EDVEXA for free
 
 Stack: **Vercel** (frontend) + **Render** (backend) + **Neon** (PostgreSQL).
 
 | Layer | Free service | URL example |
 |-------|--------------|-------------|
-| Frontend | [Vercel](https://vercel.com) | `https://edvanta.vercel.app` |
-| Backend | [Render](https://render.com) | `https://edvanta-api.onrender.com` |
+| Frontend | [Vercel](https://vercel.com) | `https://edvexa.vercel.app` |
+| Backend | [Render](https://render.com) | `https://edvexa-api.onrender.com` |
 | Database | [Neon](https://neon.tech) | PostgreSQL (no public URL needed) |
 
 > **Do not use the `h2` profile in production.** Set `SPRING_PROFILES_ACTIVE=prod` on Render.
@@ -15,7 +15,7 @@ Stack: **Vercel** (frontend) + **Render** (backend) + **Neon** (PostgreSQL).
 ## Step 1 — PostgreSQL on Neon (free)
 
 1. Sign up at [neon.tech](https://neon.tech)
-2. **New project** → name e.g. `edvanta`
+2. **New project** → name e.g. `edvexa`
 3. Open **Connection details** → copy:
    - Host, database, user, password
 4. Build JDBC URL:
@@ -43,7 +43,7 @@ Flyway runs automatically when the backend starts — tables are created on firs
 
 | Field | Value |
 |-------|--------|
-| Name | `edvanta-api` |
+| Name | `edvexa-api` |
 | Region | Singapore or closest to you |
 | Branch | `main` |
 | Root Directory | *(leave empty — uses repo root)* |
@@ -64,7 +64,7 @@ Flyway runs automatically when the backend starts — tables are created on firs
 | `PUBLIC_BASE_URL` | `https://YOUR-APP.vercel.app` |
 
 6. **Create Web Service** → wait for deploy (~5–10 min first time)
-7. Copy your API URL, e.g. `https://edvanta-api.onrender.com`
+7. Copy your API URL, e.g. `https://edvexa-api.onrender.com`
 
 **Note:** Render free tier sleeps after ~15 min idle. First request after sleep may take 30–60 seconds.
 
@@ -89,7 +89,7 @@ Flyway runs automatically when the backend starts — tables are created on firs
 
 | Key | Value |
 |-----|--------|
-| `NEXT_PUBLIC_API_URL` | `https://edvanta-api.onrender.com` *(your Render URL)* |
+| `NEXT_PUBLIC_API_URL` | `https://edvexa-api.onrender.com` *(your Render URL)* |
 
 5. **Deploy**
 6. Copy your site URL, e.g. `https://education-acadine-service.vercel.app`
@@ -98,7 +98,7 @@ Flyway runs automatically when the backend starts — tables are created on firs
 
 ## Step 4 — Link frontend ↔ backend
 
-Go back to **Render → edvanta-api → Environment** and update:
+Go back to **Render → edvexa-api → Environment** and update:
 
 ```text
 CORS_ALLOWED_ORIGINS=https://your-vercel-url.vercel.app
@@ -111,13 +111,13 @@ Save → Render redeploys automatically.
 
 ## Step 5 — First login (production)
 
-Demo data (`EDVANTA-DEMO`) exists **only with the local `h2` profile**.
+Demo data (`EDVEXA-DEMO`) exists **only with the local `h2` profile**.
 
 On production you get one seeded account:
 
 | Email | Password | Role |
 |-------|----------|------|
-| `superadmin@edvanta.com` | `admin123` | Super Admin |
+| `superadmin@edvexa.com` | `admin123` | Super Admin |
 
 Then:
 

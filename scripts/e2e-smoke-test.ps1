@@ -1,4 +1,4 @@
-# EDVANTA end-to-end smoke test (API + frontend routes)
+# EDVEXA end-to-end smoke test (API + frontend routes)
 $Base = "http://localhost:8080"
 $Web = "http://localhost:3000"
 $failures = @()
@@ -36,10 +36,10 @@ function AuthPost {
 }
 
 Write-Host "`n=== LOGINS ===" -ForegroundColor Cyan
-$admin = Login "admin@edvanta.com" "admin123"
-$teacher = Login "teacher@edvanta.com" "teacher123"
-$student = Login "student@edvanta.com" "student123"
-$parent = Login "parent@edvanta.com" "parent123"
+$admin = Login "admin@edvexa.com" "admin123"
+$teacher = Login "teacher@edvexa.com" "teacher123"
+$student = Login "student@edvexa.com" "student123"
+$parent = Login "parent@edvexa.com" "parent123"
 
 Write-Host "`n=== ADMIN APIs ===" -ForegroundColor Cyan
 Test-Call "Admin dashboard" { AuthGet "/api/v1/dashboard/admin" $admin.Token | Out-Null }
@@ -62,7 +62,7 @@ $newStudent = $null
 Test-Call "Create teacher" {
   $newTeacher = AuthPost "/api/v1/teachers" $admin.Token @{
     name = "E2E Teacher $ts"
-    email = "e2e.teacher.$ts@edvanta.com"
+    email = "e2e.teacher.$ts@edvexa.com"
     mobile = "9876500001"
     qualification = "M.Sc"
     createLogin = $true
@@ -75,7 +75,7 @@ Test-Call "Create student" {
   $batchId = $batches.data[0].id
   $newStudent = AuthPost "/api/v1/students" $admin.Token @{
     name = "E2E Student $ts"
-    email = "e2e.student.$ts@edvanta.com"
+    email = "e2e.student.$ts@edvexa.com"
     mobile = "9876500002"
     parentMobile = "9876500003"
     batchId = $batchId

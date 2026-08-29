@@ -100,7 +100,7 @@ function HeroDashboard() {
             <div className="flex items-center gap-3">
               <AnimatedIcon icon={Sparkles} tone="sky" motion="pulse" size="sm" variant="solid" />
               <div>
-                <p className="text-xs font-semibold text-foreground">EDVANTA Admin</p>
+                <p className="text-xs font-semibold text-foreground">EDVEXA Admin</p>
                 <p className="text-[10px] text-muted-foreground">Daily operations snapshot</p>
               </div>
             </div>
@@ -217,7 +217,7 @@ export function HomePageContent() {
 
         <MarketingColorBand id="features" theme="mint" waveBottom="lavender">
           <Reveal>
-            <MarketingKicker theme="mint">Why EDVANTA</MarketingKicker>
+            <MarketingKicker theme="mint">Why EDVEXA</MarketingKicker>
             <h2 className="marketing-display-title mt-4 text-emerald-950">
               Operations first. Learning connected.
             </h2>
@@ -347,7 +347,7 @@ export function HomePageContent() {
             <Reveal duration={900}>
               <div className="overflow-hidden rounded-3xl border border-white/15 bg-white/10 p-8 backdrop-blur-md md:flex md:items-center md:justify-between md:p-12">
                 <div className="max-w-xl">
-                  <MarketingKicker theme="brand-deep">Why EDVANTA</MarketingKicker>
+                  <MarketingKicker theme="brand-deep">Why EDVEXA</MarketingKicker>
                   <h2 className="mt-4 font-display text-2xl font-bold text-white md:text-4xl">
                     Give your institute a system it can grow with
                   </h2>
@@ -380,7 +380,7 @@ export function HomePageContent() {
                     size="lg"
                     className="bg-white text-primary shadow-float transition-transform hover:scale-[1.02] hover:bg-white/95"
                   >
-                    Sign in to EDVANTA
+                    Sign in to EDVEXA
                   </Button>
                 </Link>
               </div>

@@ -11,7 +11,7 @@ interface LogoMarkProps {
 }
 
 /**
- * EDVANTA icon — italic V monogram + sparkles (matches wordmark hero letter).
+ * EDVEXA icon — italic V monogram + sparkles (matches wordmark hero letter).
  */
 export function LogoMark({ className, variant = "color", glow = false }: LogoMarkProps) {
   const uid = useId().replace(/:/g, "");

@@ -167,6 +167,7 @@ public class StudentService {
         student.setName(request.getName());
         student.setMobile(request.getMobile());
         student.setParentMobile(request.getParentMobile());
+        student.setParentEmail(normalizeEmail(request.getParentEmail()));
         student.setAdmissionDate(request.getAdmissionDate());
         student.setStatus("ACTIVE");
 
@@ -209,6 +210,7 @@ public class StudentService {
         student.setName(request.getName());
         student.setMobile(request.getMobile());
         student.setParentMobile(request.getParentMobile());
+        student.setParentEmail(normalizeEmail(request.getParentEmail()));
         student.setAdmissionDate(request.getAdmissionDate());
         studentRepository.save(student);
 
@@ -264,6 +266,7 @@ public class StudentService {
             .name(student.getName())
             .mobile(student.getMobile())
             .parentMobile(student.getParentMobile())
+            .parentEmail(student.getParentEmail())
             .batchId(student.getBatchId())
             .batchName(batchName)
             .admissionDate(student.getAdmissionDate())
@@ -272,5 +275,12 @@ public class StudentService {
             .hasLogin(student.getUserId() != null)
             .createdAt(student.getCreatedAt())
             .build();
+    }
+
+    private String normalizeEmail(String email) {
+        if (email == null || email.isBlank()) {
+            return null;
+        }
+        return email.trim().toLowerCase();
     }
 }

@@ -23,7 +23,7 @@ public class DevDemoBatchTimePatchInitializer implements ApplicationRunner {
 
     @Override
     public void run(ApplicationArguments args) {
-        tenantRepository.findByCode("EDVANTA-DEMO").ifPresent(tenant -> {
+        tenantRepository.findByCode("EDVEXA-DEMO").ifPresent(tenant -> {
             batchRepository.findAllByTenantId(tenant.getId()).stream()
                 .filter(batch -> "ACTIVE".equals(batch.getStatus()))
                 .filter(batch -> batch.getClassStartTime() == null || batch.getClassStartTime().isBlank())

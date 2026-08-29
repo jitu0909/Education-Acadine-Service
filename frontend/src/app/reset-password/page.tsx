@@ -75,7 +75,7 @@ function ResetPasswordForm() {
             <h1 className="font-display text-2xl font-bold text-foreground">Choose a new password</h1>
           </div>
           <p className="text-sm text-muted-foreground">
-            Enter a new password for your EDVANTA account.
+            Enter a new password for your EDVEXA account.
           </p>
         </div>
 

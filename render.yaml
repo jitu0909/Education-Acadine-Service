@@ -4,7 +4,7 @@
 
 services:
   - type: web
-    name: edvanta-api
+    name: edvexa-api
     runtime: docker
     dockerfilePath: ./backend/Dockerfile
     dockerContext: ./backend

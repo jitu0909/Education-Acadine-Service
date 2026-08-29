@@ -1,4 +1,4 @@
-# Development Roadmap — EDVANTA Platform
+# Development Roadmap — EDVEXA Platform
 
 ## Build Order (Frozen)
 

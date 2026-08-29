@@ -1,9 +1,9 @@
-# Education Acadine — Start (PostgreSQL + Java + Next.js)
+# EDVEXA — Start (PostgreSQL + Java + Next.js)
 # NO Docker required — install PostgreSQL locally first
 
 $Root = $PSScriptRoot
 Write-Host "========================================" -ForegroundColor Cyan
-Write-Host " Education Acadine Platform" -ForegroundColor Cyan
+Write-Host " EDVEXA Platform" -ForegroundColor Cyan
 Write-Host " Stack: PostgreSQL + Spring Boot + Next.js" -ForegroundColor Cyan
 Write-Host "========================================" -ForegroundColor Cyan
 
@@ -27,10 +27,10 @@ Start-Process powershell -ArgumentList "-NoExit", "-Command", "cd '$Root\fronten
 
 Write-Host "`n========================================" -ForegroundColor Green
 Write-Host " Open: http://localhost:3000" -ForegroundColor White
-Write-Host " Login credentials (EDVANTA):" -ForegroundColor Green
-Write-Host "   Super Admin  : superadmin@edvanta.com / admin123" -ForegroundColor White
-Write-Host "   Institute    : admin@edvanta.com / admin123" -ForegroundColor White
-Write-Host "   Teacher      : teacher@edvanta.com / teacher123" -ForegroundColor White
-Write-Host "   Student      : student@edvanta.com / student123" -ForegroundColor White
+Write-Host " Login credentials (EDVEXA):" -ForegroundColor Green
+Write-Host "   Super Admin  : superadmin@edvexa.com / admin123" -ForegroundColor White
+Write-Host "   Institute    : admin@edvexa.com / admin123" -ForegroundColor White
+Write-Host "   Teacher      : teacher@edvexa.com / teacher123" -ForegroundColor White
+Write-Host "   Student      : student@edvexa.com / student123" -ForegroundColor White
 Write-Host "========================================" -ForegroundColor Green
 pause

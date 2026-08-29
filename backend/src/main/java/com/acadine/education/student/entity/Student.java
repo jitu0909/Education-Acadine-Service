@@ -26,6 +26,9 @@ public class Student extends BaseTenantEntity {
     @Column(name = "parent_mobile")
     private String parentMobile;
 
+    @Column(name = "parent_email")
+    private String parentEmail;
+
     @Column(name = "batch_id")
     private Long batchId;
 

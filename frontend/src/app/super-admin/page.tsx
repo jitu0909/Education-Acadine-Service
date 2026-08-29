@@ -22,7 +22,7 @@ export default function SuperAdminDashboard() {
   if (loading || !user) return <AuthLoadingScreen />;
 
   return (
-    <DashboardLayout title="Platform Overview" subtitle="EDVANTA Super Admin">
+    <DashboardLayout title="Platform Overview" subtitle="EDVEXA Super Admin">
       <div className="grid gap-3 sm:grid-cols-3">
         <StatCard label="Total institutes" value={stats?.tenantCount ?? "—"} icon={Building2} theme="blue" />
         <StatCard label="Active institutes" value={stats?.activeTenantCount ?? "—"} icon={Users} theme="emerald" />

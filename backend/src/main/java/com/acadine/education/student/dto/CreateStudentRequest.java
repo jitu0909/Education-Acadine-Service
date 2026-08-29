@@ -13,6 +13,7 @@ public class CreateStudentRequest {
 
     private String mobile;
     private String parentMobile;
+    private String parentEmail;
     private Long batchId;
     private LocalDate admissionDate;
 

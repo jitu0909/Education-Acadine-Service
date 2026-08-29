@@ -142,18 +142,18 @@ public class AuthService {
     private void sendPasswordResetEmail(User user) {
         String resetToken = jwtTokenProvider.generatePasswordResetToken(user.getId(), user.getEmail());
         String resetLink = publicBaseUrl.replaceAll("/$", "") + "/reset-password?token=" + resetToken;
-        String subject = "Reset your EDVANTA password";
+        String subject = "Reset your EDVEXA password";
         String body = """
             Hello,
 
-            We received a request to reset the password for your EDVANTA account (%s).
+            We received a request to reset the password for your EDVEXA account (%s).
 
             Open this link to choose a new password (valid for 1 hour):
             %s
 
             If you did not request this, you can ignore this email.
 
-            — EDVANTA
+            — EDVEXA
             """.formatted(user.getEmail(), resetLink);
 
         try {

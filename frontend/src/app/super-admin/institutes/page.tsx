@@ -77,7 +77,7 @@ export default function InstitutesPage() {
       <PageHeader
         iconKey="institutes"
         title="Institutes"
-        description="Manage coaching institutes on EDVANTA"
+        description="Manage coaching institutes on EDVEXA"
         action={<Button onClick={() => setModalOpen(true)}><Plus className="mr-2 h-4 w-4" />Create Institute</Button>}
       />
 

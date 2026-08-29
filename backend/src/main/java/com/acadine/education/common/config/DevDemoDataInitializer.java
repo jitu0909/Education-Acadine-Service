@@ -40,7 +40,7 @@ import java.time.LocalDate;
 @Slf4j
 public class DevDemoDataInitializer implements CommandLineRunner {
 
-    private static final String DEMO_CODE = "EDVANTA-DEMO";
+    private static final String DEMO_CODE = "EDVEXA-DEMO";
 
     private final TenantRepository tenantRepository;
     private final UserRepository userRepository;
@@ -64,7 +64,7 @@ public class DevDemoDataInitializer implements CommandLineRunner {
         Tenant tenant = new Tenant();
         tenant.setName("ABC Physics Classes");
         tenant.setCode(DEMO_CODE);
-        tenant.setEmail("contact@edvanta.com");
+        tenant.setEmail("contact@edvexa.com");
         tenant.setPhone("+91 98765 43210");
         tenant.setAddress("Valsad, Gujarat");
         tenant.setPrimaryColor("#2563EB");
@@ -76,7 +76,7 @@ public class DevDemoDataInitializer implements CommandLineRunner {
         Long tenantId = tenant.getId();
         TenantContext.setTenantId(tenantId);
         try {
-            User admin = saveUser(tenantId, "admin@edvanta.com", "admin123", "Institute", "Admin",
+            User admin = saveUser(tenantId, "admin@edvexa.com", "admin123", "Institute", "Admin",
                 UserRole.INSTITUTE_ADMIN);
 
             Course course = new Course();
@@ -85,11 +85,11 @@ public class DevDemoDataInitializer implements CommandLineRunner {
             course.setStatus("ACTIVE");
             course = courseRepository.save(course);
 
-            User teacherUser = saveUser(tenantId, "teacher@edvanta.com", "teacher123", "Rahul", "Sir",
+            User teacherUser = saveUser(tenantId, "teacher@edvexa.com", "teacher123", "Rahul", "Sir",
                 UserRole.TEACHER);
             Teacher teacher = new Teacher();
             teacher.setName("Rahul Sir — Physics");
-            teacher.setEmail("teacher@edvanta.com");
+            teacher.setEmail("teacher@edvexa.com");
             teacher.setMobile("+91 90000 11111");
             teacher.setQualification("M.Sc Physics");
             teacher.setUserId(teacherUser.getId());
@@ -107,12 +107,13 @@ public class DevDemoDataInitializer implements CommandLineRunner {
             batch.setStatus("ACTIVE");
             batch = batchRepository.save(batch);
 
-            User studentUser = saveUser(tenantId, "student@edvanta.com", "student123", "Demo", "Student",
+            User studentUser = saveUser(tenantId, "student@edvexa.com", "student123", "Demo", "Student",
                 UserRole.STUDENT);
             Student student = new Student();
             student.setName("Aarav Patel");
             student.setMobile("+91 90000 22222");
             student.setParentMobile("+91 90000 33333");
+            student.setParentEmail("parent@edvexa.com");
             student.setAdmissionDate(LocalDate.now().minusWeeks(2));
             student.setUserId(studentUser.getId());
             student.setStatus("ACTIVE");
@@ -120,7 +121,7 @@ public class DevDemoDataInitializer implements CommandLineRunner {
 
             batchEnrollmentService.syncStudentBatch(tenantId, student.getId(), batch.getId());
 
-            User parentUser = saveUser(tenantId, "parent@edvanta.com", "parent123", "Priya", "Patel",
+            User parentUser = saveUser(tenantId, "parent@edvexa.com", "parent123", "Priya", "Patel",
                 UserRole.PARENT);
             ParentStudentLink link = new ParentStudentLink();
             link.setParentUserId(parentUser.getId());
@@ -134,13 +135,13 @@ public class DevDemoDataInitializer implements CommandLineRunner {
             notificationSettingsRepository.save(settings);
 
             log.info("========================================");
-            log.info(" EDVANTA demo institute seeded (H2)");
+            log.info(" EDVEXA demo institute seeded (H2)");
             log.info(" Institute: ABC Physics Classes ({})", DEMO_CODE);
-            log.info(" Super Admin : superadmin@edvanta.com / admin123");
-            log.info(" Institute   : admin@edvanta.com / admin123");
-            log.info(" Teacher     : teacher@edvanta.com / teacher123");
-            log.info(" Student     : student@edvanta.com / student123");
-            log.info(" Parent      : parent@edvanta.com / parent123");
+            log.info(" Super Admin : superadmin@edvexa.com / admin123");
+            log.info(" Institute   : admin@edvexa.com / admin123");
+            log.info(" Teacher     : teacher@edvexa.com / teacher123");
+            log.info(" Student     : student@edvexa.com / student123");
+            log.info(" Parent      : parent@edvexa.com / parent123");
             log.info(" Legacy SA   : superadmin@acadine.com / admin123");
             log.info("========================================");
         } finally {

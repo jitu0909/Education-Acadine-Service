@@ -54,7 +54,7 @@ export default function PlansPage() {
       <PageHeader
         iconKey="plans"
         title="Subscription Plans"
-        description="Pricing plans for EDVANTA institutes"
+        description="Pricing plans for EDVEXA institutes"
         action={<Button onClick={() => setModalOpen(true)}><Plus className="mr-2 h-4 w-4" />Add Plan</Button>}
       />
 

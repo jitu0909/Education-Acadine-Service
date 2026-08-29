@@ -1,4 +1,4 @@
-# Product Requirements — EDVANTA Platform
+# Product Requirements — EDVEXA Platform
 
 ## Vision
 

@@ -1,4 +1,4 @@
-# EDVANTA backend — Java 21 Spring Boot (Render / Railway / Fly.io)
+# EDVEXA backend — Java 21 Spring Boot (Render / Railway / Fly.io)
 FROM maven:3.9-eclipse-temurin-21-alpine AS build
 WORKDIR /app
 COPY pom.xml .

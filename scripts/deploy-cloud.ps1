@@ -1,4 +1,4 @@
-# EDVANTA cloud deploy helper — requires .env.deploy with tokens
+# EDVEXA cloud deploy helper — requires .env.deploy with tokens
 param(
   [switch]$TestDbOnly
 )
@@ -36,7 +36,7 @@ Start-Sleep -Seconds 90
 try {
   $health = Invoke-RestMethod -Uri "http://localhost:8099/actuator/health" -TimeoutSec 15
   Write-Host "Backend + Neon OK: $($health.status)" -ForegroundColor Green
-  $login = Invoke-RestMethod -Uri "http://localhost:8099/api/v1/auth/login" -Method POST -ContentType "application/json" -Body '{"email":"superadmin@edvanta.com","password":"admin123"}' -TimeoutSec 15
+  $login = Invoke-RestMethod -Uri "http://localhost:8099/api/v1/auth/login" -Method POST -ContentType "application/json" -Body '{"email":"superadmin@edvexa.com","password":"admin123"}' -TimeoutSec 15
   Write-Host "Super admin login OK: $($login.data.user.role)" -ForegroundColor Green
 } catch {
   Write-Host "Backend test failed: $($_.Exception.Message)" -ForegroundColor Red

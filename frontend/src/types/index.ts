@@ -74,6 +74,7 @@ export interface Student {
   name: string;
   mobile?: string;
   parentMobile?: string;
+  parentEmail?: string;
   batchId?: number;
   batchName?: string;
   admissionDate?: string;

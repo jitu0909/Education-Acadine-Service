@@ -23,7 +23,7 @@ export function ShowcaseGallery({ theme = "lavender" }: ShowcaseGalleryProps) {
   return (
     <>
       <Reveal>
-        <MarketingKicker theme={theme}>See EDVANTA in action</MarketingKicker>
+        <MarketingKicker theme={theme}>See EDVEXA in action</MarketingKicker>
         <h2 className={cn("marketing-display-title mt-4", t.text)}>
           Built for real institute life
         </h2>
@@ -91,7 +91,7 @@ export function ShowcaseGallery({ theme = "lavender" }: ShowcaseGalleryProps) {
               </h3>
               <MarketingMuted theme={theme} className="mt-3 text-base leading-relaxed">
                 Rich visuals, clear typography, and role-based dashboards — so admins, teachers,
-                students, and parents enjoy using EDVANTA every day.
+                students, and parents enjoy using EDVEXA every day.
               </MarketingMuted>
             </div>
           </div>

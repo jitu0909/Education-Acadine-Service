@@ -1,4 +1,4 @@
-# EDVANTA — Education Platform
+# EDVEXA — Education Platform
 
 Multi-tenant Education SaaS for coaching institutes. One codebase, one PostgreSQL database, tenant isolation via `tenant_id`.
 
@@ -72,10 +72,10 @@ mvn spring-boot:run -Dspring-boot.run.profiles=h2
 
 | Role | Email | Password |
 |------|-------|----------|
-| Super Admin | superadmin@edvanta.com | admin123 |
-| Institute Admin (demo) | admin@edvanta.com | admin123 |
-| Teacher (demo) | teacher@edvanta.com | teacher123 |
-| Student (demo) | student@edvanta.com | student123 |
+| Super Admin | superadmin@edvexa.com | admin123 |
+| Institute Admin (demo) | admin@edvexa.com | admin123 |
+| Teacher (demo) | teacher@edvexa.com | teacher123 |
+| Student (demo) | student@edvexa.com | student123 |
 
 Legacy super admin (older DBs): `superadmin@acadine.com` / `admin123`
 
