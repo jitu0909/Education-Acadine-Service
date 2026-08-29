@@ -12,4 +12,5 @@ USER app
 COPY --from=build /app/target/education-service-*.jar app.jar
 EXPOSE 8080
 ENV SPRING_PROFILES_ACTIVE=prod
+ENV JAVA_TOOL_OPTIONS="-XX:TieredStopAtLevel=1 -Xmx512m"
 CMD ["java", "-Djava.security.egd=file:/dev/./urandom", "-jar", "app.jar"]

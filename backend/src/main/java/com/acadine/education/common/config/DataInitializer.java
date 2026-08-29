@@ -33,6 +33,14 @@ public class DataInitializer implements CommandLineRunner {
                 log.info("Created super admin: superadmin@edvexa.com / admin123");
             }
         );
+        userRepository.findByEmail("superadmin@edvanta.com").ifPresent(legacy -> {
+            if (legacy.getRole() == UserRole.SUPER_ADMIN
+                && userRepository.findByEmail("superadmin@edvexa.com").isEmpty()) {
+                legacy.setEmail("superadmin@edvexa.com");
+                userRepository.save(legacy);
+                log.info("Migrated super admin email to superadmin@edvexa.com / admin123");
+            }
+        });
         // Legacy seed email from earlier builds
         userRepository.findByEmail("superadmin@acadine.com").ifPresent(user -> {
             if (user.getRole() == UserRole.SUPER_ADMIN) {
