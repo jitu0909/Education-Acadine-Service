@@ -8,7 +8,7 @@ import { Modal, ModalFooter, Select } from "@/components/ui/Modal";
 import { Badge, PageHeader } from "@/components/ui/Table";
 import { useAuth } from "@/hooks/useAuth";
 import { api } from "@/services/api";
-import type { Batch, Notice } from "@/types";
+import type { Batch, Course, Notice } from "@/types";
 import { Megaphone, Pencil, Plus, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -18,12 +18,15 @@ export default function NoticesPage() {
   const router = useRouter();
   const [notices, setNotices] = useState<Notice[]>([]);
   const [batches, setBatches] = useState<Batch[]>([]);
+  const [courses, setCourses] = useState<Course[]>([]);
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Notice | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [form, setForm] = useState({
     title: "",
     content: "",
+    audience: "all" as "all" | "batch",
+    courseId: "",
     batchId: "",
     publishNow: false,
   });
@@ -42,34 +45,72 @@ export default function NoticesPage() {
       load();
       if (isAdminOrTeacher) {
         api.getBatches().then(setBatches).catch(console.error);
+        if (user.role === "INSTITUTE_ADMIN") {
+          api.getCourses().then(setCourses).catch(console.error);
+        }
       }
     }
   }, [user, isAdminOrTeacher]);
 
   const openCreate = () => {
     setEditing(null);
-    setForm({ title: "", content: "", batchId: "", publishNow: false });
+    setForm({
+      title: "",
+      content: "",
+      audience: "all",
+      courseId: "",
+      batchId: "",
+      publishNow: false,
+    });
     setModalOpen(true);
   };
 
+  const courseOptions =
+    courses.length > 0
+      ? courses
+      : Array.from(
+          new Map(
+            batches
+              .filter((b) => b.courseId)
+              .map((b) => [b.courseId, { id: b.courseId, name: b.courseName || `Course ${b.courseId}` }])
+          ).values()
+        );
+
   const openEdit = (n: Notice) => {
     setEditing(n);
+    const batch = batches.find((b) => b.id === n.batchId);
     setForm({
       title: n.title,
       content: n.content,
+      audience: n.batchId ? "batch" : "all",
+      courseId: batch?.courseId ? String(batch.courseId) : "",
       batchId: n.batchId ? String(n.batchId) : "",
       publishNow: false,
     });
     setModalOpen(true);
   };
 
+  const batchesForCourse = form.courseId
+    ? batches.filter((b) => String(b.courseId) === form.courseId)
+    : [];
+
+  const audienceOptions = batchesForCourse.map((b) => ({
+    value: String(b.id),
+    label: b.name,
+  }));
+
   const handleSubmit = async () => {
+    if (form.audience === "batch" && (!form.courseId || !form.batchId)) {
+      alert("Select a course and batch, or choose All students.");
+      return;
+    }
     setSubmitting(true);
     try {
       const payload = {
         title: form.title,
         content: form.content,
-        batchId: form.batchId ? Number(form.batchId) : null,
+        batchId:
+          form.audience === "batch" && form.batchId ? Number(form.batchId) : null,
         status: form.publishNow ? "PUBLISHED" : "DRAFT",
       };
       if (editing) {
@@ -200,12 +241,47 @@ export default function NoticesPage() {
               />
             </div>
             <Select
-              label="Target Audience"
-              value={form.batchId}
-              onChange={(v) => setForm({ ...form, batchId: v })}
-              options={batches.map((b) => ({ value: String(b.id), label: b.name }))}
-              placeholder="All students"
+              label="Send to"
+              value={form.audience}
+              onChange={(v) =>
+                setForm({
+                  ...form,
+                  audience: v as "all" | "batch",
+                  courseId: v === "all" ? "" : form.courseId,
+                  batchId: v === "all" ? "" : form.batchId,
+                })
+              }
+              options={[
+                { value: "all", label: "All students (entire institute)" },
+                { value: "batch", label: "Specific course batch" },
+              ]}
             />
+            {form.audience === "batch" && (
+              <>
+                <Select
+                  label="Course"
+                  value={form.courseId}
+                  onChange={(v) => setForm({ ...form, courseId: v, batchId: "" })}
+                  options={courseOptions.map((c) => ({
+                    value: String(c.id),
+                    label: c.name,
+                  }))}
+                  placeholder="Select course"
+                />
+                <Select
+                  label="Batch"
+                  value={form.batchId}
+                  onChange={(v) => setForm({ ...form, batchId: v })}
+                  options={audienceOptions}
+                  placeholder={form.courseId ? "Select batch" : "Select course first"}
+                  error={
+                    form.courseId && audienceOptions.length === 0
+                      ? "No batches found for this course"
+                      : undefined
+                  }
+                />
+              </>
+            )}
             <label className="flex items-center gap-2 text-sm">
               <input
                 type="checkbox"

@@ -38,3 +38,6 @@ backend/data/
 
 # Java
 hs_err_pid*
+
+# Vercel local link
+.vercel

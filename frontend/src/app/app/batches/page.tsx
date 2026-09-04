@@ -8,6 +8,7 @@ import { Modal, ModalFooter, Select } from "@/components/ui/Modal";
 import { PageHeader, Table, TableCell, TableRow, tableActionClass } from "@/components/ui/Table";
 import { useAuth } from "@/hooks/useAuth";
 import { api } from "@/services/api";
+import { fromTimeInputValue, toTimeInputValue } from "@/lib/time-format";
 import type { Batch, Course, Student, Teacher } from "@/types";
 import { Pencil, Plus, Trash2, UserPlus } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -67,8 +68,8 @@ export default function BatchesPage() {
       teacherId: b.teacherId ? String(b.teacherId) : "",
       startDate: b.startDate || "",
       endDate: b.endDate || "",
-      classStartTime: b.classStartTime || "",
-      classEndTime: b.classEndTime || "",
+      classStartTime: toTimeInputValue(b.classStartTime),
+      classEndTime: toTimeInputValue(b.classEndTime),
     });
     setModalOpen(true);
   };
@@ -82,8 +83,8 @@ export default function BatchesPage() {
         teacherId: form.teacherId ? Number(form.teacherId) : null,
         startDate: form.startDate || null,
         endDate: form.endDate || null,
-        classStartTime: form.classStartTime || null,
-        classEndTime: form.classEndTime || null,
+        classStartTime: fromTimeInputValue(form.classStartTime) || null,
+        classEndTime: fromTimeInputValue(form.classEndTime) || null,
       };
       if (editing) await api.updateBatch(editing.id, payload);
       else await api.createBatch(payload);
@@ -98,7 +99,7 @@ export default function BatchesPage() {
 
   const openAssign = (batch: Batch) => {
     setSelectedBatch(batch);
-    setSelectedStudentIds([]);
+    setSelectedStudentIds(students.filter((s) => s.batchId === batch.id).map((s) => s.id));
     setAssignModal(true);
   };
 
@@ -234,15 +235,15 @@ export default function BatchesPage() {
               />
               <Input
                 label="Class Start Time"
+                type="time"
                 value={form.classStartTime}
                 onChange={(e) => setForm({ ...form, classStartTime: e.target.value })}
-                placeholder="08:00 AM"
               />
               <Input
                 label="Class End Time"
+                type="time"
                 value={form.classEndTime}
                 onChange={(e) => setForm({ ...form, classEndTime: e.target.value })}
-                placeholder="09:00 AM"
               />
             </div>
           </Modal>
@@ -260,6 +261,11 @@ export default function BatchesPage() {
               />
             }
           >
+            <p className="mb-3 text-sm text-muted-foreground">
+              Select one or more students for this batch. Each student can belong to{" "}
+              <strong>only one batch</strong> at a time — assigning here moves them from their
+              current batch.
+            </p>
             <div className="max-h-64 space-y-2 overflow-y-auto">
               {students.map((s) => (
                 <label
@@ -272,8 +278,13 @@ export default function BatchesPage() {
                     onChange={() => toggleStudent(s.id)}
                   />
                   <span className="text-sm">{s.name}</span>
-                  {s.batchName && (
-                    <span className="text-xs text-muted-foreground">({s.batchName})</span>
+                  {s.batchName && s.batchId !== selectedBatch?.id && (
+                    <span className="text-xs text-amber-700">
+                      (in {s.batchName} — will move)
+                    </span>
+                  )}
+                  {s.batchId === selectedBatch?.id && (
+                    <span className="text-xs text-emerald-700">(already in this batch)</span>
                   )}
                 </label>
               ))}
