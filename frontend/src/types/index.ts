@@ -157,6 +157,7 @@ export interface TeacherDashboard {
     id: number;
     name: string;
     courseName?: string;
+    courseDescription?: string;
     studentCount: number;
     todayPresentCount: number;
   }[];
@@ -166,12 +167,14 @@ export interface StudentDashboard {
   batchId?: number;
   batchName?: string;
   courseName?: string;
+  courseDescription?: string;
   teacherName?: string;
   presentCount: number;
   absentCount: number;
   noticeCount: number;
   pendingFeeCount?: number;
   pendingFeeBalance?: number;
+  subjects?: { id: number; name: string; description?: string }[];
   recentNotices: {
     id: number;
     title: string;
@@ -372,6 +375,9 @@ export interface ParentChildDashboard {
   studentId: number;
   studentName: string;
   batchName?: string;
+  courseName?: string;
+  courseDescription?: string;
+  subjects?: { id: number; name: string; description?: string }[];
   attendance: StudentAttendanceHistory;
   pendingFeeCount: number;
   pendingFeeBalance: number;

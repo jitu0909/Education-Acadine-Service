@@ -51,6 +51,10 @@ export default function MyBatchPage() {
             <dd className="font-medium">{profile?.batchName ?? dashboard?.batchName ?? "Not assigned"}</dd>
           </div>
           <div>
+            <dt className="text-muted-foreground">Course</dt>
+            <dd className="font-medium">{dashboard?.courseName ?? "—"}</dd>
+          </div>
+          <div>
             <dt className="text-muted-foreground">Mobile</dt>
             <dd className="font-medium">{profile?.mobile ?? "—"}</dd>
           </div>
@@ -59,7 +63,26 @@ export default function MyBatchPage() {
             <dd className="font-medium">{profile?.admissionDate ?? "—"}</dd>
           </div>
         </dl>
+        {dashboard?.courseDescription && (
+          <p className="mt-4 text-sm text-muted-foreground">{dashboard.courseDescription}</p>
+        )}
       </div>
+
+      {(dashboard?.subjects?.length ?? 0) > 0 && (
+        <div className="bento-card mt-6">
+          <h3 className="font-display text-base font-bold">Subjects in your course</h3>
+          <ul className="mt-4 space-y-3">
+            {dashboard?.subjects?.map((subject) => (
+              <li key={subject.id} className="rounded-xl border border-border px-4 py-3">
+                <p className="font-medium">{subject.name}</p>
+                {subject.description && (
+                  <p className="mt-1 text-sm text-muted-foreground">{subject.description}</p>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </DashboardLayout>
   );
 }

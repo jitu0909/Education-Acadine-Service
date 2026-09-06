@@ -184,8 +184,11 @@ export default function InstituteDashboard() {
                     >
                       <p className="font-medium text-foreground">{batch.name}</p>
                       <p className="text-xs text-muted-foreground">
-                        {batch.studentCount} students · {batch.todayPresentCount} present today
+                        {batch.courseName ?? "Course"} · {batch.studentCount} students · {batch.todayPresentCount} present today
                       </p>
+                      {batch.courseDescription && (
+                        <p className="mt-1 text-xs text-muted-foreground line-clamp-2">{batch.courseDescription}</p>
+                      )}
                     </Link>
                   ))}
                   {(teacherStats?.batches ?? []).length === 0 && (
@@ -297,8 +300,21 @@ export default function InstituteDashboard() {
                     {studentStats?.courseName && (
                       <p className="text-muted-foreground">Course: {studentStats.courseName}</p>
                     )}
+                    {studentStats?.courseDescription && (
+                      <p className="text-muted-foreground">{studentStats.courseDescription}</p>
+                    )}
                     {studentStats?.teacherName && (
                       <p className="text-muted-foreground">Teacher: {studentStats.teacherName}</p>
+                    )}
+                    {(studentStats?.subjects?.length ?? 0) > 0 && (
+                      <ul className="mt-2 space-y-1">
+                        {studentStats?.subjects?.slice(0, 4).map((subject) => (
+                          <li key={subject.id} className="text-muted-foreground">
+                            <span className="font-medium text-foreground">{subject.name}</span>
+                            {subject.description ? ` — ${subject.description}` : ""}
+                          </li>
+                        ))}
+                      </ul>
                     )}
                   </div>
 

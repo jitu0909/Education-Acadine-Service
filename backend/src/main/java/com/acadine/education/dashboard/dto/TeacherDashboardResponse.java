@@ -19,6 +19,7 @@ public class TeacherDashboardResponse {
         private Long id;
         private String name;
         private String courseName;
+        private String courseDescription;
         private int studentCount;
         private long todayPresentCount;
     }

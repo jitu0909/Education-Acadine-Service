@@ -7,6 +7,9 @@ import com.acadine.education.batch.repository.BatchRepository;
 import com.acadine.education.common.exception.ConflictException;
 import com.acadine.education.common.security.ParentAccessService;
 import com.acadine.education.common.security.UserPrincipal;
+import com.acadine.education.course.entity.Course;
+import com.acadine.education.course.repository.CourseRepository;
+import com.acadine.education.dashboard.dto.StudentDashboardResponse;
 import com.acadine.education.fee.FeeService;
 import com.acadine.education.parent.dto.CreateParentLoginRequest;
 import com.acadine.education.parent.dto.ParentChildDashboardResponse;
@@ -18,6 +21,7 @@ import com.acadine.education.student.StudentService;
 import com.acadine.education.student.dto.StudentAttendanceHistoryResponse;
 import com.acadine.education.student.entity.Student;
 import com.acadine.education.student.repository.StudentRepository;
+import com.acadine.education.subject.repository.SubjectRepository;
 import com.acadine.education.user.entity.User;
 import com.acadine.education.user.entity.UserRole;
 import com.acadine.education.user.repository.RefreshTokenRepository;
@@ -42,6 +46,8 @@ public class ParentService {
     private final RefreshTokenRepository refreshTokenRepository;
     private final PasswordEncoder passwordEncoder;
     private final BatchRepository batchRepository;
+    private final CourseRepository courseRepository;
+    private final SubjectRepository subjectRepository;
     private final ParentAccessService parentAccessService;
     private final StudentService studentService;
     private final FeeService feeService;
@@ -90,15 +96,39 @@ public class ParentService {
         }
 
         long weakCount = topics.stream().filter(TopicPerformanceResponse::isWeak).count();
-        String batchName = student.getBatchId() != null
-            ? batchRepository.findByIdAndTenantId(student.getBatchId(), tenantId)
-                .map(b -> b.getName()).orElse(null)
-            : null;
+        String batchName = null;
+        String courseName = null;
+        String courseDescription = null;
+        List<StudentDashboardResponse.SubjectSummary> subjects = List.of();
+        if (student.getBatchId() != null) {
+            batchName = batchRepository.findByIdAndTenantId(student.getBatchId(), tenantId)
+                .map(b -> b.getName()).orElse(null);
+            Long courseId = batchRepository.findByIdAndTenantId(student.getBatchId(), tenantId)
+                .map(b -> b.getCourseId()).orElse(null);
+            if (courseId != null) {
+                Course course = courseRepository.findByIdAndTenantId(courseId, tenantId).orElse(null);
+                if (course != null) {
+                    courseName = course.getName();
+                    courseDescription = course.getDescription();
+                    subjects = subjectRepository.findAllByTenantIdAndCourseId(tenantId, courseId).stream()
+                        .filter(s -> "ACTIVE".equals(s.getStatus()))
+                        .map(s -> StudentDashboardResponse.SubjectSummary.builder()
+                            .id(s.getId())
+                            .name(s.getName())
+                            .description(s.getDescription())
+                            .build())
+                        .toList();
+                }
+            }
+        }
 
         return ParentChildDashboardResponse.builder()
             .studentId(student.getId())
             .studentName(student.getName())
             .batchName(batchName)
+            .courseName(courseName)
+            .courseDescription(courseDescription)
+            .subjects(subjects)
             .attendance(attendance)
             .pendingFeeCount(feeService.countPendingFeesForStudent(studentId))
             .pendingFeeBalance(feeService.pendingBalanceForStudent(studentId))

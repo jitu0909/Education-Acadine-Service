@@ -16,6 +16,9 @@ public class ParentChildDashboardResponse {
     private Long studentId;
     private String studentName;
     private String batchName;
+    private String courseName;
+    private String courseDescription;
+    private List<StudentDashboardResponse.SubjectSummary> subjects;
     private StudentAttendanceHistoryResponse attendance;
     private long pendingFeeCount;
     private BigDecimal pendingFeeBalance;

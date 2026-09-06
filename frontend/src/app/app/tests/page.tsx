@@ -19,7 +19,7 @@ import {
 } from "@/lib/validation";
 import { publicReportShareUrl } from "@/lib/report-url";
 import { api } from "@/services/api";
-import type { Batch, Exam, Student, Subject } from "@/types";
+import type { Batch, Course, Exam, Student, Subject } from "@/types";
 import { Pencil, Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -77,6 +77,7 @@ export default function TestsPage() {
   const router = useRouter();
   const isAdminOrTeacher = user?.role === "INSTITUTE_ADMIN" || user?.role === "TEACHER";
   const [exams, setExams] = useState<Exam[]>([]);
+  const [courses, setCourses] = useState<Course[]>([]);
   const [batches, setBatches] = useState<Batch[]>([]);
   const [subjects, setSubjects] = useState<Subject[]>([]);
   const [students, setStudents] = useState<Student[]>([]);
@@ -94,6 +95,7 @@ export default function TestsPage() {
   const [resultsErrors, setResultsErrors] = useState<FieldErrors>({});
   const [resultsFormError, setResultsFormError] = useState("");
   const [form, setForm] = useState({
+    courseId: "",
     batchId: "",
     subjectId: "",
     title: "",
@@ -102,6 +104,7 @@ export default function TestsPage() {
     publishNow: false,
   });
   const [editForm, setEditForm] = useState({
+    courseId: "",
     batchId: "",
     subjectId: "",
     title: "",
@@ -119,9 +122,13 @@ export default function TestsPage() {
   useEffect(() => {
     if (user && isAdminOrTeacher) {
       load();
+      api.getCourses().then(setCourses).catch(console.error);
       api.getBatches().then(setBatches).catch(console.error);
     }
   }, [user, isAdminOrTeacher]);
+
+  const batchesForCourse = (courseId: string) =>
+    courseId ? batches.filter((b) => String(b.courseId) === courseId) : batches;
 
   const loadSubjectsForBatch = async (batchId: string) => {
     if (!batchId) {
@@ -136,14 +143,15 @@ export default function TestsPage() {
 
   useEffect(() => {
     if (createOpen || editOpen) {
-      loadSubjectsForBatch(form.batchId || editForm.batchId).catch(console.error);
+      const batchId = createOpen ? form.batchId : editForm.batchId;
+      loadSubjectsForBatch(batchId).catch(console.error);
     }
   }, [form.batchId, editForm.batchId, createOpen, editOpen, batches]);
 
   const openCreateModal = () => {
     setCreateErrors({});
     setCreateFormError("");
-    setForm({ batchId: "", subjectId: "", title: "", topic: "", maxMarks: "", publishNow: false });
+    setForm({ courseId: "", batchId: "", subjectId: "", title: "", topic: "", maxMarks: "", publishNow: false });
     setCreateOpen(true);
   };
 
@@ -151,14 +159,15 @@ export default function TestsPage() {
     setSelectedExam(exam);
     setEditErrors({});
     setEditFormError("");
+    const batch = batches.find((b) => b.id === exam.batchId);
     setEditForm({
+      courseId: batch ? String(batch.courseId) : "",
       batchId: String(exam.batchId),
       subjectId: exam.subjectId ? String(exam.subjectId) : "",
       title: exam.title,
       topic: exam.topic || "",
       maxMarks: exam.maxMarks != null ? String(exam.maxMarks) : "",
     });
-    const batch = batches.find((b) => b.id === exam.batchId);
     if (batch) {
       try {
         const rows = await api.getSubjects(batch.courseId);
@@ -190,7 +199,7 @@ export default function TestsPage() {
         await api.publishExam(created.id);
       }
       setCreateOpen(false);
-      setForm({ batchId: "", subjectId: "", title: "", topic: "", maxMarks: "", publishNow: false });
+      setForm({ courseId: "", batchId: "", subjectId: "", title: "", topic: "", maxMarks: "", publishNow: false });
       load();
     } catch (err) {
       setCreateErrors(mergeFieldErrors({}, getApiFieldErrors(err)));
@@ -301,13 +310,20 @@ export default function TestsPage() {
       />
 
       <Table
-        headers={["Title", "Subject", "Topic", "Batch", "Max Marks", "Results", "Status", "Actions"]}
+        headers={["Title", "Course", "Subject", "Topic", "Batch", "Max Marks", "Results", "Status", "Actions"]}
         isEmpty={exams.length === 0}
         emptyMessage="No tests created yet"
       >
-        {exams.map((exam) => (
+        {exams.map((exam) => {
+          const batch = batches.find((b) => b.id === exam.batchId);
+          const courseName =
+            batch?.courseName ??
+            courses.find((c) => c.id === batch?.courseId)?.name ??
+            "—";
+          return (
           <TableRow key={exam.id}>
             <TableCell className="font-medium">{exam.title}</TableCell>
+            <TableCell>{courseName}</TableCell>
             <TableCell>{exam.subjectName || "—"}</TableCell>
             <TableCell>{exam.topic || "—"}</TableCell>
             <TableCell>{exam.batchName || "—"}</TableCell>
@@ -335,7 +351,8 @@ export default function TestsPage() {
               </div>
             </TableCell>
           </TableRow>
-        ))}
+          );
+        })}
       </Table>
 
       <Modal
@@ -354,11 +371,19 @@ export default function TestsPage() {
         <div className="space-y-4">
           <FormAlert message={createFormError} />
           <Select
+            label="Course *"
+            value={form.courseId}
+            onChange={(v) => setForm({ ...form, courseId: v, batchId: "", subjectId: "" })}
+            options={courses.map((c) => ({ value: String(c.id), label: c.name }))}
+            placeholder="Select course"
+            error={createErrors.courseId}
+          />
+          <Select
             label="Batch *"
             value={form.batchId}
             onChange={(v) => setForm({ ...form, batchId: v, subjectId: "" })}
-            options={batches.map((b) => ({ value: String(b.id), label: b.name }))}
-            placeholder="Select batch"
+            options={batchesForCourse(form.courseId).map((b) => ({ value: String(b.id), label: b.name }))}
+            placeholder={form.courseId ? "Select batch" : "Select course first"}
             error={createErrors.batchId}
           />
           <Select
@@ -415,10 +440,18 @@ export default function TestsPage() {
         <div className="space-y-4">
           <FormAlert message={editFormError} />
           <Select
+            label="Course *"
+            value={editForm.courseId}
+            onChange={(v) => setEditForm({ ...editForm, courseId: v, batchId: "", subjectId: "" })}
+            options={courses.map((c) => ({ value: String(c.id), label: c.name }))}
+            placeholder="Select course"
+          />
+          <Select
             label="Batch *"
             value={editForm.batchId}
             onChange={(v) => setEditForm({ ...editForm, batchId: v, subjectId: "" })}
-            options={batches.map((b) => ({ value: String(b.id), label: b.name }))}
+            options={batchesForCourse(editForm.courseId).map((b) => ({ value: String(b.id), label: b.name }))}
+            placeholder={editForm.courseId ? "Select batch" : "Select course first"}
             error={editErrors.batchId}
           />
           <Select

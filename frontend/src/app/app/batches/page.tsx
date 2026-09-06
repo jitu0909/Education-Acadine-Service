@@ -174,7 +174,7 @@ export default function BatchesPage() {
                     onClick={async () => {
                       if (
                         confirm(
-                          `Permanently deactivate batch "${b.name}"? Students will remain enrolled but the batch will be hidden from active lists.`
+                          `Deactivate batch "${b.name}"? It will be hidden from active lists. Student enrollments are kept.`
                         )
                       ) {
                         await api.deleteBatch(b.id);

@@ -201,7 +201,12 @@ export default function StudentsPage() {
   };
 
   const handleDeactivate = async (id: number) => {
-    if (!confirm("Deactivate this student? They will lose portal access but records are kept.")) return;
+    if (
+      !confirm(
+        "Deactivate this student? Student and linked parent portal access will be blocked. Records are kept."
+      )
+    )
+      return;
     await api.deactivateStudent(id);
     load();
   };

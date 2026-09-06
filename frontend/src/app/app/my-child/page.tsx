@@ -135,6 +135,30 @@ export default function MyChildPage() {
             />
           </div>
 
+          {(dashboard.courseName || dashboard.courseDescription || (dashboard.subjects?.length ?? 0) > 0) && (
+            <PanelCard className="mt-6" hover={false}>
+              <h3 className="font-display text-base font-bold">Course &amp; subjects</h3>
+              {dashboard.courseName && (
+                <p className="mt-2 font-medium">{dashboard.courseName}</p>
+              )}
+              {dashboard.courseDescription && (
+                <p className="mt-2 text-sm text-muted-foreground">{dashboard.courseDescription}</p>
+              )}
+              {(dashboard.subjects?.length ?? 0) > 0 && (
+                <ul className="mt-4 space-y-2">
+                  {dashboard.subjects?.map((subject) => (
+                    <li key={subject.id} className="rounded-xl border border-border px-3 py-2 text-sm">
+                      <p className="font-medium">{subject.name}</p>
+                      {subject.description && (
+                        <p className="mt-1 text-muted-foreground">{subject.description}</p>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </PanelCard>
+          )}
+
           <div className="mt-6 grid gap-4 lg:grid-cols-3">
             {dashboard.topicPerformance.length > 0 && (
               <PanelCard className="lg:col-span-2" hover={false}>

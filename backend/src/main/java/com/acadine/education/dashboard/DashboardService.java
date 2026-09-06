@@ -18,6 +18,8 @@ import com.acadine.education.notice.repository.NoticeRepository;
 import com.acadine.education.student.repository.StudentRepository;
 import com.acadine.education.teacher.entity.Teacher;
 import com.acadine.education.teacher.repository.TeacherRepository;
+import com.acadine.education.subject.entity.Subject;
+import com.acadine.education.subject.repository.SubjectRepository;
 import com.acadine.education.tenant.repository.PlanRepository;
 import com.acadine.education.tenant.repository.TenantRepository;
 import lombok.RequiredArgsConstructor;
@@ -33,6 +35,7 @@ public class DashboardService {
     private final StudentRepository studentRepository;
     private final TeacherRepository teacherRepository;
     private final CourseRepository courseRepository;
+    private final SubjectRepository subjectRepository;
     private final BatchRepository batchRepository;
     private final BatchStudentRepository batchStudentRepository;
     private final AttendanceRepository attendanceRepository;
@@ -87,11 +90,15 @@ public class DashboardService {
                 String courseName = courseRepository.findByIdAndTenantId(batch.getCourseId(), tenantId)
                     .map(Course::getName)
                     .orElse(null);
+                String courseDescription = courseRepository.findByIdAndTenantId(batch.getCourseId(), tenantId)
+                    .map(Course::getDescription)
+                    .orElse(null);
 
                 return TeacherDashboardResponse.TeacherBatchSummary.builder()
                     .id(batch.getId())
                     .name(batch.getName())
                     .courseName(courseName)
+                    .courseDescription(courseDescription)
                     .studentCount(batchStudentCount)
                     .todayPresentCount(batchPresent)
                     .build();
@@ -128,12 +135,20 @@ public class DashboardService {
         Batch batch = batchRepository.findByIdAndTenantId(batchId, tenantId).orElse(null);
         String batchName = batch != null ? batch.getName() : null;
         String courseName = null;
+        String courseDescription = null;
+        List<StudentDashboardResponse.SubjectSummary> subjects = List.of();
         String teacherName = null;
 
         if (batch != null) {
-            courseName = courseRepository.findByIdAndTenantId(batch.getCourseId(), tenantId)
-                .map(Course::getName)
-                .orElse(null);
+            Course course = courseRepository.findByIdAndTenantId(batch.getCourseId(), tenantId).orElse(null);
+            if (course != null) {
+                courseName = course.getName();
+                courseDescription = course.getDescription();
+                subjects = subjectRepository.findAllByTenantIdAndCourseId(tenantId, course.getId()).stream()
+                    .filter(s -> "ACTIVE".equals(s.getStatus()))
+                    .map(this::toSubjectSummary)
+                    .toList();
+            }
             if (batch.getTeacherId() != null) {
                 teacherName = teacherRepository.findByIdAndTenantId(batch.getTeacherId(), tenantId)
                     .map(Teacher::getName)
@@ -174,7 +189,9 @@ public class DashboardService {
             .batchId(batchId)
             .batchName(batchName)
             .courseName(courseName)
+            .courseDescription(courseDescription)
             .teacherName(teacherName)
+            .subjects(subjects)
             .presentCount(presentCount)
             .absentCount(absentCount)
             .noticeCount(notices.size())
@@ -193,6 +210,14 @@ public class DashboardService {
             .tenantCount(total)
             .activeTenantCount(active)
             .planCount(planRepository.count())
+            .build();
+    }
+
+    private StudentDashboardResponse.SubjectSummary toSubjectSummary(Subject subject) {
+        return StudentDashboardResponse.SubjectSummary.builder()
+            .id(subject.getId())
+            .name(subject.getName())
+            .description(subject.getDescription())
             .build();
     }
 }

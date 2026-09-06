@@ -151,6 +151,7 @@ public class FeeService {
         long dueSoonCount = 0;
         BigDecimal dueSoonAmount = BigDecimal.ZERO;
         List<String> overdueNames = new ArrayList<>();
+        List<String> dueSoonNames = new ArrayList<>();
 
         for (Fee fee : feeRepository.findAllByTenantIdOrderByCreatedAtDesc(tenantId)) {
             if ("PAID".equals(fee.getStatus())) {
@@ -171,16 +172,27 @@ public class FeeService {
                 && !fee.getDueDate().isAfter(soon)) {
                 dueSoonCount++;
                 dueSoonAmount = dueSoonAmount.add(balance);
+                studentRepository.findByIdAndTenantId(fee.getStudentId(), tenantId)
+                    .ifPresent(s -> dueSoonNames.add(s.getName()));
             }
         }
+
+        List<String> distinctOverdueNames = overdueNames.stream().distinct().limit(10).toList();
+        List<String> distinctDueSoonNames = dueSoonNames.stream().distinct().limit(10).toList();
 
         String alertMessage = null;
         if (overdueCount > 0) {
             alertMessage = overdueCount + " overdue fee(s) totaling Rs "
                 + overdueAmount.stripTrailingZeros().toPlainString();
+            if (!distinctOverdueNames.isEmpty()) {
+                alertMessage += " — Students: " + String.join(", ", distinctOverdueNames);
+            }
         } else if (dueSoonCount > 0) {
             alertMessage = dueSoonCount + " fee(s) due within 5 days totaling Rs "
                 + dueSoonAmount.stripTrailingZeros().toPlainString();
+            if (!distinctDueSoonNames.isEmpty()) {
+                alertMessage += " — Students: " + String.join(", ", distinctDueSoonNames);
+            }
         }
 
         return FeeSummaryResponse.builder()
@@ -188,7 +200,8 @@ public class FeeService {
             .overdueAmount(overdueAmount)
             .dueSoonCount(dueSoonCount)
             .dueSoonAmount(dueSoonAmount)
-            .overdueStudentNames(overdueNames.stream().distinct().limit(10).toList())
+            .overdueStudentNames(distinctOverdueNames)
+            .dueSoonStudentNames(distinctDueSoonNames)
             .alertMessage(alertMessage)
             .build();
     }

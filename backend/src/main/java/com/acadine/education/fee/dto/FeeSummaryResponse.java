@@ -15,5 +15,6 @@ public class FeeSummaryResponse {
     private long dueSoonCount;
     private BigDecimal dueSoonAmount;
     private List<String> overdueStudentNames;
+    private List<String> dueSoonStudentNames;
     private String alertMessage;
 }

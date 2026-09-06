@@ -233,10 +233,12 @@ public class StudentService {
 
     @Transactional
     public void deactivate(Long id) {
+        Long tenantId = studentRepository.requireTenantId();
         Student student = studentRepository.getByIdForCurrentTenant(id);
         student.setStatus("INACTIVE");
         studentRepository.save(student);
         deactivateLinkedUser(student.getUserId());
+        syncParentAccessForStudent(tenantId, id);
     }
 
     @Transactional
@@ -269,6 +271,33 @@ public class StudentService {
             userRepository.save(user);
             refreshTokenRepository.deleteByUserId(user.getId());
         });
+    }
+
+    private void syncParentAccessForStudent(Long tenantId, Long studentId) {
+        parentStudentLinkRepository.findAllByTenantIdAndStudentId(tenantId, studentId)
+            .forEach(link -> syncParentUserAccess(tenantId, link.getParentUserId()));
+    }
+
+    private void syncParentUserAccess(Long tenantId, Long parentUserId) {
+        if (parentUserId == null) {
+            return;
+        }
+        List<ParentStudentLink> parentLinks =
+            parentStudentLinkRepository.findAllByTenantIdAndParentUserId(tenantId, parentUserId);
+        boolean anyActiveChild = parentLinks.stream().anyMatch(link ->
+            studentRepository.findByIdAndTenantId(link.getStudentId(), tenantId)
+                .map(s -> "ACTIVE".equals(s.getStatus()))
+                .orElse(false));
+        if (anyActiveChild) {
+            userRepository.findById(parentUserId).ifPresent(user -> {
+                if (!"ACTIVE".equals(user.getStatus())) {
+                    user.setStatus("ACTIVE");
+                    userRepository.save(user);
+                }
+            });
+        } else {
+            deactivateLinkedUser(parentUserId);
+        }
     }
 
     private void syncStudentLogin(Student student, CreateStudentRequest request, Long tenantId) {
