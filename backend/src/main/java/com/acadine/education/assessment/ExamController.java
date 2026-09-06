@@ -16,6 +16,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -45,6 +46,16 @@ public class ExamController {
             @AuthenticationPrincipal UserPrincipal principal) {
         return ResponseEntity.status(HttpStatus.CREATED)
             .body(ApiResponse.ok(examService.createExam(request, principal), "Test created"));
+    }
+
+    @PutMapping("/{id}")
+    @PreAuthorize("hasAnyRole('INSTITUTE_ADMIN', 'TEACHER')")
+    public ResponseEntity<ApiResponse<ExamResponse>> update(
+            @PathVariable Long id,
+            @Valid @RequestBody CreateExamRequest request,
+            @AuthenticationPrincipal UserPrincipal principal) {
+        return ResponseEntity.ok(ApiResponse.ok(
+            examService.updateExam(id, request, principal), "Test updated"));
     }
 
     @PostMapping("/{id}/publish")

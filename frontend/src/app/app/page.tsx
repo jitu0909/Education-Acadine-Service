@@ -382,12 +382,9 @@ export default function InstituteDashboard() {
         <DashboardSkeleton statCount={5} />
       ) : (
         <>
-          {(adminStats?.pendingFeeCount ?? 0) > 0 && (
+          {(adminStats?.feeAlertMessage) && (
             <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-              <span className="font-semibold">{adminStats?.pendingFeeCount} pending fee records</span>
-              {adminStats?.pendingFeeAmount
-                ? ` · Rs ${adminStats.pendingFeeAmount} outstanding`
-                : ""}
+              {adminStats.feeAlertMessage}
               {" — "}
               <Link href="/app/fees" className="font-semibold underline underline-offset-2">
                 Review fees

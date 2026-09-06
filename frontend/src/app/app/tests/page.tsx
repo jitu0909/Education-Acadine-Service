@@ -19,8 +19,8 @@ import {
 } from "@/lib/validation";
 import { publicReportShareUrl } from "@/lib/report-url";
 import { api } from "@/services/api";
-import type { Batch, Exam, Student } from "@/types";
-import { Plus } from "lucide-react";
+import type { Batch, Exam, Student, Subject } from "@/types";
+import { Pencil, Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
@@ -78,8 +78,10 @@ export default function TestsPage() {
   const isAdminOrTeacher = user?.role === "INSTITUTE_ADMIN" || user?.role === "TEACHER";
   const [exams, setExams] = useState<Exam[]>([]);
   const [batches, setBatches] = useState<Batch[]>([]);
+  const [subjects, setSubjects] = useState<Subject[]>([]);
   const [students, setStudents] = useState<Student[]>([]);
   const [createOpen, setCreateOpen] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
   const [resultsOpen, setResultsOpen] = useState(false);
   const [selectedExam, setSelectedExam] = useState<Exam | null>(null);
   const [resultRows, setResultRows] = useState<Record<number, string>>({});
@@ -87,14 +89,24 @@ export default function TestsPage() {
   const [submitting, setSubmitting] = useState(false);
   const [createErrors, setCreateErrors] = useState<FieldErrors>({});
   const [createFormError, setCreateFormError] = useState("");
+  const [editErrors, setEditErrors] = useState<FieldErrors>({});
+  const [editFormError, setEditFormError] = useState("");
   const [resultsErrors, setResultsErrors] = useState<FieldErrors>({});
   const [resultsFormError, setResultsFormError] = useState("");
   const [form, setForm] = useState({
     batchId: "",
+    subjectId: "",
     title: "",
     topic: "",
     maxMarks: "",
     publishNow: false,
+  });
+  const [editForm, setEditForm] = useState({
+    batchId: "",
+    subjectId: "",
+    title: "",
+    topic: "",
+    maxMarks: "",
   });
 
   useEffect(() => {
@@ -111,10 +123,51 @@ export default function TestsPage() {
     }
   }, [user, isAdminOrTeacher]);
 
+  const loadSubjectsForBatch = async (batchId: string) => {
+    if (!batchId) {
+      setSubjects([]);
+      return;
+    }
+    const batch = batches.find((b) => String(b.id) === batchId);
+    if (!batch) return;
+    const rows = await api.getSubjects(batch.courseId);
+    setSubjects(rows);
+  };
+
+  useEffect(() => {
+    if (createOpen || editOpen) {
+      loadSubjectsForBatch(form.batchId || editForm.batchId).catch(console.error);
+    }
+  }, [form.batchId, editForm.batchId, createOpen, editOpen, batches]);
+
   const openCreateModal = () => {
     setCreateErrors({});
     setCreateFormError("");
+    setForm({ batchId: "", subjectId: "", title: "", topic: "", maxMarks: "", publishNow: false });
     setCreateOpen(true);
+  };
+
+  const openEditModal = async (exam: Exam) => {
+    setSelectedExam(exam);
+    setEditErrors({});
+    setEditFormError("");
+    setEditForm({
+      batchId: String(exam.batchId),
+      subjectId: exam.subjectId ? String(exam.subjectId) : "",
+      title: exam.title,
+      topic: exam.topic || "",
+      maxMarks: exam.maxMarks != null ? String(exam.maxMarks) : "",
+    });
+    const batch = batches.find((b) => b.id === exam.batchId);
+    if (batch) {
+      try {
+        const rows = await api.getSubjects(batch.courseId);
+        setSubjects(rows);
+      } catch {
+        setSubjects([]);
+      }
+    }
+    setEditOpen(true);
   };
 
   const handleCreate = async () => {
@@ -127,6 +180,7 @@ export default function TestsPage() {
     try {
       const created = await api.createExam({
         batchId: Number(form.batchId),
+        subjectId: form.subjectId ? Number(form.subjectId) : null,
         title: form.title.trim(),
         topic: form.topic.trim() || null,
         maxMarks: Number(form.maxMarks),
@@ -136,11 +190,38 @@ export default function TestsPage() {
         await api.publishExam(created.id);
       }
       setCreateOpen(false);
-      setForm({ batchId: "", title: "", topic: "", maxMarks: "", publishNow: false });
+      setForm({ batchId: "", subjectId: "", title: "", topic: "", maxMarks: "", publishNow: false });
       load();
     } catch (err) {
       setCreateErrors(mergeFieldErrors({}, getApiFieldErrors(err)));
       setCreateFormError(getApiErrorMessage(err, "Failed to create test"));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleEdit = async () => {
+    if (!selectedExam) return;
+    const clientErrors = validateCreateExam(editForm);
+    setEditErrors(clientErrors);
+    setEditFormError("");
+    if (hasFieldErrors(clientErrors)) return;
+
+    setSubmitting(true);
+    try {
+      await api.updateExam(selectedExam.id, {
+        batchId: Number(editForm.batchId),
+        subjectId: editForm.subjectId ? Number(editForm.subjectId) : null,
+        title: editForm.title.trim(),
+        topic: editForm.topic.trim() || null,
+        maxMarks: Number(editForm.maxMarks),
+        status: selectedExam.status,
+      });
+      setEditOpen(false);
+      load();
+    } catch (err) {
+      setEditErrors(mergeFieldErrors({}, getApiFieldErrors(err)));
+      setEditFormError(getApiErrorMessage(err, "Failed to update test"));
     } finally {
       setSubmitting(false);
     }
@@ -220,13 +301,14 @@ export default function TestsPage() {
       />
 
       <Table
-        headers={["Title", "Topic", "Batch", "Max Marks", "Results", "Status", "Actions"]}
+        headers={["Title", "Subject", "Topic", "Batch", "Max Marks", "Results", "Status", "Actions"]}
         isEmpty={exams.length === 0}
         emptyMessage="No tests created yet"
       >
         {exams.map((exam) => (
           <TableRow key={exam.id}>
             <TableCell className="font-medium">{exam.title}</TableCell>
+            <TableCell>{exam.subjectName || "—"}</TableCell>
             <TableCell>{exam.topic || "—"}</TableCell>
             <TableCell>{exam.batchName || "—"}</TableCell>
             <TableCell>{exam.maxMarks ?? "—"}</TableCell>
@@ -237,7 +319,11 @@ export default function TestsPage() {
               </Badge>
             </TableCell>
             <TableCell>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
+                <Button size="sm" variant="secondary" onClick={() => openEditModal(exam)}>
+                  <Pencil className="mr-1 h-3 w-3" />
+                  Edit
+                </Button>
                 {exam.status === "DRAFT" && (
                   <Button size="sm" variant="secondary" onClick={() => api.publishExam(exam.id).then(load)}>
                     Publish
@@ -270,10 +356,17 @@ export default function TestsPage() {
           <Select
             label="Batch *"
             value={form.batchId}
-            onChange={(v) => setForm({ ...form, batchId: v })}
+            onChange={(v) => setForm({ ...form, batchId: v, subjectId: "" })}
             options={batches.map((b) => ({ value: String(b.id), label: b.name }))}
             placeholder="Select batch"
             error={createErrors.batchId}
+          />
+          <Select
+            label="Subject"
+            value={form.subjectId}
+            onChange={(v) => setForm({ ...form, subjectId: v })}
+            options={subjects.map((s) => ({ value: String(s.id), label: s.name }))}
+            placeholder={form.batchId ? "Select subject" : "Select batch first"}
           />
           <Input
             label="Test Title *"
@@ -303,6 +396,57 @@ export default function TestsPage() {
             />
             Publish immediately
           </label>
+        </div>
+      </Modal>
+
+      <Modal
+        open={editOpen}
+        onClose={() => setEditOpen(false)}
+        title={`Edit Test — ${selectedExam?.title ?? ""}`}
+        footer={
+          <ModalFooter
+            onCancel={() => setEditOpen(false)}
+            onSubmit={handleEdit}
+            loading={submitting}
+            submitLabel="Save Changes"
+          />
+        }
+      >
+        <div className="space-y-4">
+          <FormAlert message={editFormError} />
+          <Select
+            label="Batch *"
+            value={editForm.batchId}
+            onChange={(v) => setEditForm({ ...editForm, batchId: v, subjectId: "" })}
+            options={batches.map((b) => ({ value: String(b.id), label: b.name }))}
+            error={editErrors.batchId}
+          />
+          <Select
+            label="Subject"
+            value={editForm.subjectId}
+            onChange={(v) => setEditForm({ ...editForm, subjectId: v })}
+            options={subjects.map((s) => ({ value: String(s.id), label: s.name }))}
+            placeholder={editForm.batchId ? "Select subject" : "Select batch first"}
+          />
+          <Input
+            label="Test Title *"
+            value={editForm.title}
+            onChange={(e) => setEditForm({ ...editForm, title: e.target.value })}
+            error={editErrors.title}
+          />
+          <Input
+            label="Topic (for analytics)"
+            value={editForm.topic}
+            onChange={(e) => setEditForm({ ...editForm, topic: e.target.value })}
+          />
+          <Input
+            label="Max Marks *"
+            type="number"
+            min="1"
+            value={editForm.maxMarks}
+            onChange={(e) => setEditForm({ ...editForm, maxMarks: e.target.value })}
+            error={editErrors.maxMarks}
+          />
         </div>
       </Modal>
 

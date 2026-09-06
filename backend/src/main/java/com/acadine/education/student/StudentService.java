@@ -16,8 +16,11 @@ import com.acadine.education.student.dto.StudentAttendanceHistoryResponse;
 import com.acadine.education.student.dto.StudentResponse;
 import com.acadine.education.student.entity.Student;
 import com.acadine.education.student.repository.StudentRepository;
+import com.acadine.education.parent.entity.ParentStudentLink;
+import com.acadine.education.parent.repository.ParentStudentLinkRepository;
 import com.acadine.education.user.entity.User;
 import com.acadine.education.user.entity.UserRole;
+import com.acadine.education.user.repository.RefreshTokenRepository;
 import com.acadine.education.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -43,6 +46,8 @@ public class StudentService {
     private final BatchAccessService batchAccessService;
     private final ParentAccessService parentAccessService;
     private final AttendanceRepository attendanceRepository;
+    private final ParentStudentLinkRepository parentStudentLinkRepository;
+    private final RefreshTokenRepository refreshTokenRepository;
 
     public PageResponse<StudentResponse> list(
             UserPrincipal principal, int page, int size, Long batchId, String search) {
@@ -162,6 +167,7 @@ public class StudentService {
     @Transactional
     public StudentResponse create(CreateStudentRequest request) {
         Long tenantId = studentRepository.requireTenantId();
+        assertParentContact(request);
 
         Student student = new Student();
         student.setName(request.getName());
@@ -206,6 +212,7 @@ public class StudentService {
     @Transactional
     public StudentResponse update(Long id, CreateStudentRequest request) {
         Long tenantId = studentRepository.requireTenantId();
+        assertParentContact(request);
         Student student = studentRepository.getByIdForCurrentTenant(id);
         student.setName(request.getName());
         student.setMobile(request.getMobile());
@@ -219,14 +226,100 @@ public class StudentService {
             student = studentRepository.getByIdForCurrentTenant(id);
         }
 
+        syncStudentLogin(student, request, tenantId);
+
         return toResponse(student);
     }
 
     @Transactional
-    public void delete(Long id) {
+    public void deactivate(Long id) {
         Student student = studentRepository.getByIdForCurrentTenant(id);
         student.setStatus("INACTIVE");
         studentRepository.save(student);
+        deactivateLinkedUser(student.getUserId());
+    }
+
+    @Transactional
+    public void permanentDelete(Long id) {
+        Long tenantId = studentRepository.requireTenantId();
+        Student student = studentRepository.getByIdForCurrentTenant(id);
+        if (student.getBatchId() != null) {
+            batchEnrollmentService.syncStudentBatch(tenantId, id, null);
+        }
+        parentStudentLinkRepository.findAllByTenantIdAndStudentId(tenantId, id)
+            .forEach(link -> deactivateLinkedUser(link.getParentUserId()));
+        parentStudentLinkRepository.deleteAll(
+            parentStudentLinkRepository.findAllByTenantIdAndStudentId(tenantId, id));
+        deactivateLinkedUser(student.getUserId());
+        studentRepository.delete(student);
+    }
+
+    /** @deprecated use {@link #deactivate(Long)} */
+    @Transactional
+    public void delete(Long id) {
+        deactivate(id);
+    }
+
+    private void deactivateLinkedUser(Long userId) {
+        if (userId == null) {
+            return;
+        }
+        userRepository.findById(userId).ifPresent(user -> {
+            user.setStatus("INACTIVE");
+            userRepository.save(user);
+            refreshTokenRepository.deleteByUserId(user.getId());
+        });
+    }
+
+    private void syncStudentLogin(Student student, CreateStudentRequest request, Long tenantId) {
+        if (request.isCreateLogin()) {
+            if (request.getEmail() == null || request.getEmail().isBlank()) {
+                throw new ConflictException("Email is required when creating student login");
+            }
+            if (student.getUserId() != null) {
+                User user = userRepository.findById(student.getUserId()).orElseThrow();
+                if (!request.getEmail().equalsIgnoreCase(user.getEmail())
+                    && userRepository.existsByEmailAndTenantId(request.getEmail(), tenantId)) {
+                    throw new ConflictException("Email already exists: " + request.getEmail());
+                }
+                user.setEmail(request.getEmail());
+                if (request.getPassword() != null && !request.getPassword().isBlank()) {
+                    if (request.getPassword().length() < 6) {
+                        throw new ConflictException("Password must be at least 6 characters");
+                    }
+                    user.setPasswordHash(passwordEncoder.encode(request.getPassword()));
+                }
+                user.setStatus("ACTIVE");
+                userRepository.save(user);
+            } else {
+                if (userRepository.existsByEmailAndTenantId(request.getEmail(), tenantId)) {
+                    throw new ConflictException("Email already exists: " + request.getEmail());
+                }
+                String password = request.getPassword() != null && !request.getPassword().isBlank()
+                    ? request.getPassword() : "student123";
+                if (password.length() < 6) {
+                    throw new ConflictException("Password must be at least 6 characters");
+                }
+                User user = new User();
+                user.setTenantId(tenantId);
+                user.setEmail(request.getEmail());
+                user.setPasswordHash(passwordEncoder.encode(password));
+                user.setFirstName(student.getName());
+                user.setRole(UserRole.STUDENT);
+                user.setStatus("ACTIVE");
+                user = userRepository.save(user);
+                student.setUserId(user.getId());
+                studentRepository.save(student);
+            }
+        } else if (student.getUserId() != null && request.getPassword() != null
+            && !request.getPassword().isBlank()) {
+            if (request.getPassword().length() < 6) {
+                throw new ConflictException("Password must be at least 6 characters");
+            }
+            User user = userRepository.findById(student.getUserId()).orElseThrow();
+            user.setPasswordHash(passwordEncoder.encode(request.getPassword()));
+            userRepository.save(user);
+        }
     }
 
     private void assertCanAccessStudent(UserPrincipal principal, Student student) {
@@ -261,6 +354,21 @@ public class StudentService {
                 .map(User::getEmail)
                 .orElse(null);
         }
+        Boolean hasParentLogin = false;
+        String parentLoginEmail = null;
+        String parentFirstName = null;
+        String parentLastName = null;
+        List<ParentStudentLink> parentLinks = parentStudentLinkRepository
+            .findAllByTenantIdAndStudentId(student.getTenantId(), student.getId());
+        if (!parentLinks.isEmpty()) {
+            hasParentLogin = true;
+            User parentUser = userRepository.findById(parentLinks.get(0).getParentUserId()).orElse(null);
+            if (parentUser != null) {
+                parentLoginEmail = parentUser.getEmail();
+                parentFirstName = parentUser.getFirstName();
+                parentLastName = parentUser.getLastName();
+            }
+        }
         return StudentResponse.builder()
             .id(student.getId())
             .name(student.getName())
@@ -273,6 +381,10 @@ public class StudentService {
             .status(student.getStatus())
             .loginEmail(loginEmail)
             .hasLogin(student.getUserId() != null)
+            .hasParentLogin(hasParentLogin)
+            .parentLoginEmail(parentLoginEmail)
+            .parentFirstName(parentFirstName)
+            .parentLastName(parentLastName)
             .createdAt(student.getCreatedAt())
             .build();
     }
@@ -282,5 +394,14 @@ public class StudentService {
             return null;
         }
         return email.trim().toLowerCase();
+    }
+
+    private void assertParentContact(CreateStudentRequest request) {
+        if (request.getParentMobile() == null || request.getParentMobile().isBlank()) {
+            throw new ConflictException("Parent mobile is required for SMS alerts");
+        }
+        if (request.getParentEmail() == null || request.getParentEmail().isBlank()) {
+            throw new ConflictException("Parent email is required for email alerts");
+        }
     }
 }

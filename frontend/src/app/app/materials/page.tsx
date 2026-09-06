@@ -5,14 +5,21 @@ import { AuthLoadingScreen } from "@/components/ui/AppLoadingShell";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Modal, ModalFooter, Select } from "@/components/ui/Modal";
-import { PageHeader, Table, TableCell, TableRow } from "@/components/ui/Table";
+import { PageHeader, Table, TableCell, TableRow, tableActionClass } from "@/components/ui/Table";
 import { useAuth } from "@/hooks/useAuth";
 import { api } from "@/services/api";
 import type { Batch, Course, StudyMaterial, Subject } from "@/types";
-import { ExternalLink, Plus, Trash2 } from "lucide-react";
+import { ExternalLink, Pencil, Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+
+const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080";
+
+function resolveFileUrl(url: string) {
+  if (url.startsWith("http://") || url.startsWith("https://")) return url;
+  return `${API_BASE}${url.startsWith("/") ? url : `/${url}`}`;
+}
 
 export default function MaterialsPage() {
   const { user, loading } = useAuth();
@@ -22,7 +29,9 @@ export default function MaterialsPage() {
   const [subjects, setSubjects] = useState<Subject[]>([]);
   const [batches, setBatches] = useState<Batch[]>([]);
   const [modalOpen, setModalOpen] = useState(false);
+  const [editing, setEditing] = useState<StudyMaterial | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const [form, setForm] = useState({
     title: "",
     description: "",
@@ -59,22 +68,60 @@ export default function MaterialsPage() {
     }
   }, [form.courseId]);
 
+  const resetForm = () => {
+    setForm({ title: "", description: "", courseId: "", subjectId: "", batchId: "", fileUrl: "" });
+    setEditing(null);
+  };
+
+  const openCreate = () => {
+    resetForm();
+    setModalOpen(true);
+  };
+
+  const openEdit = (material: StudyMaterial) => {
+    setEditing(material);
+    setForm({
+      title: material.title,
+      description: material.description || "",
+      courseId: material.courseId ? String(material.courseId) : "",
+      subjectId: material.subjectId ? String(material.subjectId) : "",
+      batchId: material.batchId ? String(material.batchId) : "",
+      fileUrl: material.fileUrl,
+    });
+    setModalOpen(true);
+  };
+
+  const handleFileUpload = async (file: File | null) => {
+    if (!file) return;
+    setUploading(true);
+    try {
+      const uploaded = await api.uploadFile(file);
+      setForm((prev) => ({ ...prev, fileUrl: resolveFileUrl(uploaded.url) }));
+    } catch (err) {
+      alert(err instanceof Error ? err.message : "Upload failed");
+    } finally {
+      setUploading(false);
+    }
+  };
+
   const handleSubmit = async () => {
     setSubmitting(true);
     try {
-      await api.createMaterial({
+      const payload = {
         title: form.title,
         description: form.description || null,
         courseId: form.courseId ? Number(form.courseId) : null,
         subjectId: form.subjectId ? Number(form.subjectId) : null,
         batchId: form.batchId ? Number(form.batchId) : null,
         fileUrl: form.fileUrl,
-      });
+      };
+      if (editing) await api.updateMaterial(editing.id, payload);
+      else await api.createMaterial(payload);
       setModalOpen(false);
-      setForm({ title: "", description: "", courseId: "", subjectId: "", batchId: "", fileUrl: "" });
+      resetForm();
       load();
     } catch (err) {
-      alert(err instanceof Error ? err.message : "Failed to upload");
+      alert(err instanceof Error ? err.message : "Failed to save material");
     } finally {
       setSubmitting(false);
     }
@@ -100,7 +147,7 @@ export default function MaterialsPage() {
         }
         action={
           isAdminOrTeacher ? (
-            <Button onClick={() => setModalOpen(true)}>
+            <Button onClick={openCreate}>
               <Plus className="mr-2 h-4 w-4" />
               Add Material
             </Button>
@@ -128,7 +175,7 @@ export default function MaterialsPage() {
             <TableCell>{m.batchName || "All"}</TableCell>
             <TableCell>
               <Link
-                href={m.fileUrl}
+                href={resolveFileUrl(m.fileUrl)}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
@@ -138,12 +185,22 @@ export default function MaterialsPage() {
             </TableCell>
             {isAdminOrTeacher && (
               <TableCell>
-                <button
-                  onClick={() => handleDelete(m.id)}
-                  className="rounded p-1.5 text-muted-foreground hover:bg-red-50 hover:text-destructive"
-                >
-                  <Trash2 className="h-4 w-4" />
-                </button>
+                <div className="flex gap-1">
+                  <button
+                    onClick={() => openEdit(m)}
+                    className={tableActionClass("primary")}
+                    title="Edit material"
+                  >
+                    <Pencil className="h-4 w-4" />
+                  </button>
+                  <button
+                    onClick={() => handleDelete(m.id)}
+                    className={tableActionClass("danger")}
+                    title="Delete material"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
               </TableCell>
             )}
           </TableRow>
@@ -153,14 +210,14 @@ export default function MaterialsPage() {
       {isAdminOrTeacher && (
         <Modal
           open={modalOpen}
-          onClose={() => setModalOpen(false)}
-          title="Add Study Material"
+          onClose={() => { setModalOpen(false); resetForm(); }}
+          title={editing ? "Edit Study Material" : "Add Study Material"}
           footer={
             <ModalFooter
-              onCancel={() => setModalOpen(false)}
+              onCancel={() => { setModalOpen(false); resetForm(); }}
               onSubmit={handleSubmit}
               loading={submitting}
-              submitLabel="Upload"
+              submitLabel={editing ? "Save Changes" : "Upload"}
             />
           }
         >
@@ -196,15 +253,24 @@ export default function MaterialsPage() {
               options={batches.map((b) => ({ value: String(b.id), label: b.name }))}
               placeholder="All batches"
             />
+            <div className="space-y-1.5">
+              <label className="block text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                Upload PDF
+              </label>
+              <input
+                type="file"
+                accept=".pdf,application/pdf"
+                onChange={(e) => handleFileUpload(e.target.files?.[0] ?? null)}
+                className="block w-full text-sm"
+              />
+              {uploading && <p className="text-xs text-muted-foreground">Uploading...</p>}
+            </div>
             <Input
               label="File URL"
               value={form.fileUrl}
               onChange={(e) => setForm({ ...form, fileUrl: e.target.value })}
-              placeholder="https://drive.google.com/... or PDF link"
+              placeholder="Upload a PDF or paste a public link"
             />
-            <p className="text-xs text-muted-foreground">
-              Paste a Google Drive, Dropbox, or any public file link. File upload coming later.
-            </p>
           </div>
         </Modal>
       )}

@@ -71,6 +71,8 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/v1/notices/**").hasAnyRole("INSTITUTE_ADMIN", "TEACHER", "STUDENT", "PARENT")
                 .requestMatchers("/api/v1/notices/**").hasAnyRole("INSTITUTE_ADMIN", "TEACHER")
                 .requestMatchers(HttpMethod.GET, "/api/v1/materials/**").hasAnyRole("INSTITUTE_ADMIN", "TEACHER", "STUDENT")
+                .requestMatchers(HttpMethod.POST, "/api/v1/files/upload").hasAnyRole("INSTITUTE_ADMIN", "TEACHER")
+                .requestMatchers(HttpMethod.GET, "/api/v1/files/**").authenticated()
                 .requestMatchers("/api/v1/materials/**").hasAnyRole("INSTITUTE_ADMIN", "TEACHER")
                 .requestMatchers(HttpMethod.GET, "/api/v1/fees/**").hasAnyRole("INSTITUTE_ADMIN", "STUDENT")
                 .requestMatchers("/api/v1/fees/**").hasRole("INSTITUTE_ADMIN")

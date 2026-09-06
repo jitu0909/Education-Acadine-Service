@@ -39,6 +39,7 @@ public class CustomUserDetailsService implements UserDetailsService {
             .tenantId(user.getTenantId())
             .firstName(user.getFirstName())
             .lastName(user.getLastName())
+            .active("ACTIVE".equals(user.getStatus()))
             .build();
         return portalProfileService.enrich(base);
     }

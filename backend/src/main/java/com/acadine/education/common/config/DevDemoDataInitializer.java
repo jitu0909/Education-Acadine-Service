@@ -132,6 +132,8 @@ public class DevDemoDataInitializer implements CommandLineRunner {
             settings.setTenantId(tenantId);
             settings.setSmsEnabled(true);
             settings.setAbsentSmsEnabled(true);
+            settings.setEmailEnabled(true);
+            settings.setResultNotificationsEnabled(true);
             notificationSettingsRepository.save(settings);
 
             log.info("========================================");

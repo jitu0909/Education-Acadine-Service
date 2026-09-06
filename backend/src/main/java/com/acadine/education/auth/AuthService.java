@@ -5,6 +5,7 @@ import com.acadine.education.auth.dto.ForgotPasswordRequest;
 import com.acadine.education.auth.dto.LoginRequest;
 import com.acadine.education.auth.dto.MessageResponse;
 import com.acadine.education.auth.dto.ResetPasswordRequest;
+import com.acadine.education.auth.dto.UpdateProfileRequest;
 import com.acadine.education.common.security.UserPrincipal;
 import com.acadine.education.notification.EmailProvider;
 import com.acadine.education.tenant.entity.Tenant;
@@ -121,6 +122,30 @@ public class AuthService {
         }
 
         return toUserInfo(principal, tenantName);
+    }
+
+    @Transactional
+    public AuthResponse.UserInfo updateProfile(UserPrincipal principal, UpdateProfileRequest request) {
+        User user = userRepository.findById(principal.getId()).orElseThrow();
+        if (request.getFirstName() != null && !request.getFirstName().isBlank()) {
+            user.setFirstName(request.getFirstName().trim());
+        }
+        if (request.getLastName() != null) {
+            user.setLastName(request.getLastName().trim());
+        }
+        if (request.getNewPassword() != null && !request.getNewPassword().isBlank()) {
+            if (request.getCurrentPassword() == null
+                || !passwordEncoder.matches(request.getCurrentPassword(), user.getPasswordHash())) {
+                throw new IllegalArgumentException("Current password is incorrect");
+            }
+            if (request.getNewPassword().length() < 6) {
+                throw new IllegalArgumentException("New password must be at least 6 characters");
+            }
+            user.setPasswordHash(passwordEncoder.encode(request.getNewPassword()));
+            refreshTokenRepository.deleteByUserId(user.getId());
+        }
+        userRepository.save(user);
+        return getCurrentUser(principal);
     }
 
     private AuthResponse.UserInfo toUserInfo(UserPrincipal principal, String tenantName) {

@@ -77,21 +77,21 @@ export default function CoursesPage() {
       <PageHeader
         iconKey="courses"
         title="Courses & Subjects"
-        description="Manage courses and their subjects"
-        action={
-          <Button onClick={() => { setEditingCourse(null); setCourseForm({ name: "", description: "" }); setCourseModal(true); }}>
-            <Plus className="mr-2 h-4 w-4" />Add Course
-          </Button>
-        }
+        description="Courses group subjects; batches are created from a course and enroll students"
       />
 
       <div className="grid gap-4 lg:grid-cols-2">
         <div>
           <div className="section-title">Courses</div>
-          <Table headers={["Name", "Subjects", "Actions"]} isEmpty={courses.length === 0}>
+          <p className="mb-3 text-xs text-muted-foreground">
+            A course is the top-level program (e.g. 12th Science). Subjects belong to a course, and
+            batches run a course for a specific teacher and schedule.
+          </p>
+          <Table headers={["Name", "Description", "Subjects", "Actions"]} isEmpty={courses.length === 0}>
             {courses.map((c) => (
               <TableRow key={c.id}>
                 <TableCell className="font-medium">{c.name}</TableCell>
+                <TableCell className="max-w-[200px] truncate">{c.description || "—"}</TableCell>
                 <TableCell>{c.subjectCount}</TableCell>
                 <TableCell>
                   <div className="flex gap-1">
@@ -101,7 +101,19 @@ export default function CoursesPage() {
                     <button onClick={() => { setEditingCourse(c); setCourseForm({ name: c.name, description: c.description || "" }); setCourseModal(true); }} className={tableActionClass("primary")}>
                       <Pencil className="h-4 w-4" />
                     </button>
-                    <button onClick={async () => { if (confirm("Deactivate?")) { await api.deleteCourse(c.id); load(); } }} className={tableActionClass("danger")}>
+                    <button
+                      onClick={async () => {
+                        if (
+                          confirm(
+                            `Deactivate course "${c.name}"? All subjects under this course will also be deactivated.`
+                          )
+                        ) {
+                          await api.deleteCourse(c.id);
+                          load();
+                        }
+                      }}
+                      className={tableActionClass("danger")}
+                    >
                       <Trash2 className="h-4 w-4" />
                     </button>
                   </div>
@@ -128,14 +140,14 @@ export default function CoursesPage() {
               <TableRow key={s.id}>
                 <TableCell>{s.name}</TableCell>
                 <TableCell>
-                  <div className="flex gap-1">
+                  <TableActions>
                     <button onClick={() => { setEditingSubject(s); setSubjectForm({ name: s.name, description: s.description || "" }); setSubjectModal(true); }} className={tableActionClass("primary")}>
                       <Pencil className="h-4 w-4" />
                     </button>
                     <button onClick={async () => { if (confirm("Deactivate?")) { await api.deleteSubject(s.id); if (selectedCourse) loadSubjects(selectedCourse.id); load(); } }} className={tableActionClass("danger")}>
                       <Trash2 className="h-4 w-4" />
                     </button>
-                  </div>
+                  </TableActions>
                 </TableCell>
               </TableRow>
             ))}

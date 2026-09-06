@@ -28,6 +28,8 @@ public class UserPrincipal implements UserDetails {
     private final Long batchId;
     @Builder.Default
     private final List<Long> linkedStudentIds = List.of();
+    @Builder.Default
+    private final boolean active = true;
 
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {
@@ -56,7 +58,7 @@ public class UserPrincipal implements UserDetails {
 
     @Override
     public boolean isEnabled() {
-        return true;
+        return active;
     }
 
     public boolean isSuperAdmin() {

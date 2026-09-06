@@ -20,13 +20,13 @@ public class TenantNotificationSettings {
     private Long tenantId;
 
     @Column(name = "absent_sms_enabled", nullable = false)
-    private boolean absentSmsEnabled = false;
+    private boolean absentSmsEnabled = true;
 
     @Column(name = "sms_enabled", nullable = false)
-    private boolean smsEnabled = false;
+    private boolean smsEnabled = true;
 
     @Column(name = "email_enabled", nullable = false)
-    private boolean emailEnabled = false;
+    private boolean emailEnabled = true;
 
     @Column(name = "whatsapp_enabled", nullable = false)
     private boolean whatsappEnabled = false;

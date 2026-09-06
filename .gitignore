@@ -6,6 +6,7 @@ frontend/out/
 
 # Build
 backend/target/
+uploads/
 *.class
 *.jar
 *.war
@@ -41,3 +42,4 @@ hs_err_pid*
 
 # Vercel local link
 .vercel
+.env*

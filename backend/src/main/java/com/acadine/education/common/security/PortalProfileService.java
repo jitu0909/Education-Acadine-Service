@@ -69,6 +69,7 @@ public class PortalProfileService {
             .tenantId(base.getTenantId())
             .firstName(base.getFirstName())
             .lastName(base.getLastName())
+            .active(base.isActive())
             .teacherId(profile.getTeacherId())
             .studentId(profile.getStudentId())
             .batchId(profile.getBatchId())

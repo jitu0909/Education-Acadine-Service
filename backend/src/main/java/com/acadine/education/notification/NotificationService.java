@@ -51,6 +51,15 @@ public class NotificationService {
     @Value("${app.public-base-url:http://localhost:3000}")
     private String publicBaseUrl;
 
+    @Value("${app.email.provider:log}")
+    private String emailProvider;
+
+    @Value("${app.email.from:}")
+    private String emailFrom;
+
+    @Value("${app.sms.provider:log}")
+    private String smsProvider;
+
     public List<NotificationResponse> listForUser(Long tenantId, Long userId) {
         return notificationRepository.findAllByTenantIdAndUserIdOrderByCreatedAtDesc(tenantId, userId)
             .stream()
@@ -304,6 +313,18 @@ public class NotificationService {
             .emailEnabled(s.isEmailEnabled())
             .whatsappEnabled(s.isWhatsappEnabled())
             .resultNotificationsEnabled(s.isResultNotificationsEnabled())
+            .serverEmailConfigured(isServerEmailConfigured())
+            .serverSmsConfigured(isServerSmsConfigured())
             .build();
+    }
+
+    private boolean isServerEmailConfigured() {
+        return !"log".equalsIgnoreCase(emailProvider)
+            && emailFrom != null
+            && !emailFrom.isBlank();
+    }
+
+    private boolean isServerSmsConfigured() {
+        return !"log".equalsIgnoreCase(smsProvider);
     }
 }

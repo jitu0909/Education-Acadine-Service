@@ -74,6 +74,8 @@ public class DevDemoParentPatchInitializer implements CommandLineRunner {
                     settings.setTenantId(tenant.getId());
                     settings.setSmsEnabled(true);
                     settings.setAbsentSmsEnabled(true);
+                    settings.setEmailEnabled(true);
+                    settings.setResultNotificationsEnabled(true);
                     notificationSettingsRepository.save(settings);
                 }
 

@@ -8,6 +8,7 @@ import type {
   ExamResult,
   NotificationSettings,
   ParentChildDashboard,
+  ParentLogin,
   TopicPerformance,
   AuthResponse,
   Batch,
@@ -27,6 +28,7 @@ import type {
   Teacher,
   TeacherDashboard,
   Tenant,
+  User,
 } from "@/types";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080";
@@ -78,6 +80,13 @@ class ApiClient {
 
   getMe() {
     return this.request<AuthResponse["user"]>("/api/v1/auth/me");
+  }
+
+  updateProfile(data: Record<string, unknown>) {
+    return this.request<User>("/api/v1/auth/profile", {
+      method: "PUT",
+      body: JSON.stringify(data),
+    });
   }
 
   forgotPassword(email: string) {
@@ -194,8 +203,27 @@ class ApiClient {
     });
   }
 
-  deleteStudent(id: number) {
+  deactivateStudent(id: number) {
+    return this.request<void>(`/api/v1/students/${id}/deactivate`, { method: "POST" });
+  }
+
+  permanentDeleteStudent(id: number) {
     return this.request<void>(`/api/v1/students/${id}`, { method: "DELETE" });
+  }
+
+  deleteStudent(id: number) {
+    return this.deactivateStudent(id);
+  }
+
+  getParentLogin(studentId: number) {
+    return this.request<ParentLogin>(`/api/v1/students/${studentId}/parent-login`);
+  }
+
+  updateParentLogin(studentId: number, data: Record<string, unknown>) {
+    return this.request<ParentLogin>(`/api/v1/students/${studentId}/parent-login`, {
+      method: "PUT",
+      body: JSON.stringify(data),
+    });
   }
 
   getTeachers() {
@@ -347,6 +375,40 @@ class ApiClient {
     });
   }
 
+  updateMaterial(id: number, data: Record<string, unknown>) {
+    return this.request<StudyMaterial>(`/api/v1/materials/${id}`, {
+      method: "PUT",
+      body: JSON.stringify(data),
+    });
+  }
+
+  async uploadFile(file: File): Promise<{ url: string; fileName: string }> {
+    const token = this.getToken();
+    const formData = new FormData();
+    formData.append("file", file);
+
+    const response = await fetch(`${API_BASE}/api/v1/files/upload`, {
+      method: "POST",
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      body: formData,
+    });
+
+    let data: ApiResponse<{ url: string; fileName: string }>;
+    try {
+      data = await response.json();
+    } catch {
+      throw new Error(
+        response.ok ? "Invalid server response" : `Upload failed (${response.status})`
+      );
+    }
+
+    if (!response.ok || !data.success) {
+      throw new Error(data.error?.message || "Upload failed");
+    }
+
+    return data.data;
+  }
+
   deleteMaterial(id: number) {
     return this.request<void>(`/api/v1/materials/${id}`, { method: "DELETE" });
   }
@@ -363,6 +425,13 @@ class ApiClient {
   createFee(data: Record<string, unknown>) {
     return this.request<StudentFee>("/api/v1/fees", {
       method: "POST",
+      body: JSON.stringify(data),
+    });
+  }
+
+  updateFee(id: number, data: Record<string, unknown>) {
+    return this.request<StudentFee>(`/api/v1/fees/${id}`, {
+      method: "PUT",
       body: JSON.stringify(data),
     });
   }
@@ -425,6 +494,13 @@ class ApiClient {
 
   createExam(data: Record<string, unknown>) {
     return this.request<Exam>("/api/v1/exams", { method: "POST", body: JSON.stringify(data) });
+  }
+
+  updateExam(id: number, data: Record<string, unknown>) {
+    return this.request<Exam>(`/api/v1/exams/${id}`, {
+      method: "PUT",
+      body: JSON.stringify(data),
+    });
   }
 
   publishExam(id: number) {

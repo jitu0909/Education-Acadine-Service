@@ -69,7 +69,14 @@ public class BatchEnrollmentService {
         batchRepository.findByIdAndTenantId(batchId, tenantId)
             .orElseThrow(() -> new ResourceNotFoundException("Batch", batchId));
 
-        for (Long studentId : studentIds) {
+        List<Long> targetIds = studentIds != null ? studentIds : List.of();
+        studentRepository.findAllByTenantIdAndBatchIdAndStatus(tenantId, batchId, "ACTIVE")
+            .stream()
+            .map(Student::getId)
+            .filter(id -> !targetIds.contains(id))
+            .forEach(id -> syncStudentBatch(tenantId, id, null));
+
+        for (Long studentId : targetIds) {
             syncStudentBatch(tenantId, studentId, batchId);
         }
     }

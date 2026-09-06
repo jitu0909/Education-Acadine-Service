@@ -5,6 +5,7 @@ import com.acadine.education.common.security.UserPrincipal;
 import com.acadine.education.parent.dto.CreateParentLoginRequest;
 import com.acadine.education.parent.dto.ParentChildDashboardResponse;
 import com.acadine.education.parent.dto.ParentChildSummaryResponse;
+import com.acadine.education.parent.dto.ParentLoginResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -14,6 +15,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -39,6 +41,21 @@ public class ParentController {
             @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable Long studentId) {
         return ResponseEntity.ok(ApiResponse.ok(parentService.getChildDashboard(principal, studentId)));
+    }
+
+    @GetMapping("/api/v1/students/{studentId}/parent-login")
+    @PreAuthorize("hasRole('INSTITUTE_ADMIN')")
+    public ResponseEntity<ApiResponse<ParentLoginResponse>> getParentLogin(@PathVariable Long studentId) {
+        return ResponseEntity.ok(ApiResponse.ok(parentService.getParentLogin(studentId)));
+    }
+
+    @PutMapping("/api/v1/students/{studentId}/parent-login")
+    @PreAuthorize("hasRole('INSTITUTE_ADMIN')")
+    public ResponseEntity<ApiResponse<ParentLoginResponse>> updateParentLogin(
+            @PathVariable Long studentId,
+            @Valid @RequestBody CreateParentLoginRequest request) {
+        return ResponseEntity.ok(ApiResponse.ok(
+            parentService.upsertParentLogin(studentId, request), "Parent login saved"));
     }
 
     @PostMapping("/api/v1/students/{studentId}/parent-login")

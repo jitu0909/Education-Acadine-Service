@@ -10,9 +10,21 @@ import { api } from "@/services/api";
 import type { Batch, BatchAttendance, StudentAttendanceHistory } from "@/types";
 import { Check, Save, X } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 const today = () => new Date().toISOString().split("T")[0];
+
+function statusLabel(status: string | undefined) {
+  if (!status || status === "UNMARKED") return "Unmarked";
+  return status;
+}
+
+function statusVariant(status: string | undefined) {
+  if (status === "PRESENT") return "success" as const;
+  if (status === "LATE") return "warning" as const;
+  if (status === "ABSENT") return "default" as const;
+  return "default" as const;
+}
 
 export default function AttendancePage() {
   const { user, loading } = useAuth();
@@ -26,6 +38,14 @@ export default function AttendancePage() {
   const [statuses, setStatuses] = useState<Record<number, string>>({});
   const [saving, setSaving] = useState(false);
   const [loadingData, setLoadingData] = useState(false);
+
+  const selectedBatch = useMemo(
+    () => batches.find((b) => String(b.id) === batchId),
+    [batches, batchId]
+  );
+
+  const dateMin = selectedBatch?.startDate || undefined;
+  const dateMax = today();
 
   useEffect(() => {
     if (!loading && !user) router.replace("/login");
@@ -46,6 +66,15 @@ export default function AttendancePage() {
       .finally(() => setLoadingData(false));
   }, [user, isStudent]);
 
+  useEffect(() => {
+    if (!selectedBatch?.startDate || !date) return;
+    if (date < selectedBatch.startDate) {
+      setDate(selectedBatch.startDate);
+    } else if (date > dateMax) {
+      setDate(dateMax);
+    }
+  }, [selectedBatch?.startDate, date, dateMax]);
+
   const loadAttendance = async (bId: string, d: string) => {
     if (!bId || !d) return;
     setLoadingData(true);
@@ -54,7 +83,7 @@ export default function AttendancePage() {
       setAttendance(data);
       const map: Record<number, string> = {};
       data.records.forEach((r) => {
-        map[r.studentId] = r.status === "UNMARKED" ? "PRESENT" : r.status;
+        map[r.studentId] = r.status;
       });
       setStatuses(map);
     } catch (err) {
@@ -85,14 +114,31 @@ export default function AttendancePage() {
 
   const handleSave = async () => {
     if (!batchId || !attendance) return;
+
+    const records = attendance.records
+      .filter((r) => {
+        const status = statuses[r.studentId];
+        return status && status !== "UNMARKED";
+      })
+      .map((r) => ({
+        studentId: r.studentId,
+        status: statuses[r.studentId],
+      }));
+
+    if (records.length === 0) {
+      alert("Mark at least one student before saving.");
+      return;
+    }
+
     setSaving(true);
     try {
-      const records = attendance.records.map((r) => ({
-        studentId: r.studentId,
-        status: statuses[r.studentId] || "ABSENT",
-      }));
       const saved = await api.saveBatchAttendance(Number(batchId), date, records);
       setAttendance(saved);
+      const map: Record<number, string> = {};
+      saved.records.forEach((r) => {
+        map[r.studentId] = r.status;
+      });
+      setStatuses(map);
     } catch (err) {
       alert(err instanceof Error ? err.message : "Failed to save");
     } finally {
@@ -180,6 +226,8 @@ export default function AttendancePage() {
           <input
             type="date"
             value={date}
+            min={dateMin}
+            max={dateMax}
             onChange={(e) => setDate(e.target.value)}
             className="flex h-11 w-full rounded-md border border-input bg-card px-3 text-base focus:outline-none focus:ring-2 focus:ring-ring sm:h-9 sm:text-sm"
           />
@@ -212,16 +260,8 @@ export default function AttendancePage() {
               <TableRow key={r.studentId}>
                 <TableCell className="font-medium">{r.studentName}</TableCell>
                 <TableCell>
-                  <Badge
-                    variant={
-                      statuses[r.studentId] === "PRESENT"
-                        ? "success"
-                        : statuses[r.studentId] === "LATE"
-                        ? "warning"
-                        : "default"
-                    }
-                  >
-                    {statuses[r.studentId] || "ABSENT"}
+                  <Badge variant={statusVariant(statuses[r.studentId])}>
+                    {statusLabel(statuses[r.studentId])}
                   </Badge>
                 </TableCell>
                 <TableCell>

@@ -167,17 +167,22 @@ export default function BatchesPage() {
                   >
                     <UserPlus className="h-4 w-4" />
                   </button>
-                  <button onClick={() => openEdit(b)} className={tableActionClass("primary")}>
+                  <button onClick={() => openEdit(b)} className={tableActionClass("primary")} title="Edit batch">
                     <Pencil className="h-4 w-4" />
                   </button>
                   <button
                     onClick={async () => {
-                      if (confirm("Deactivate?")) {
+                      if (
+                        confirm(
+                          `Permanently deactivate batch "${b.name}"? Students will remain enrolled but the batch will be hidden from active lists.`
+                        )
+                      ) {
                         await api.deleteBatch(b.id);
                         load();
                       }
                     }}
                     className={tableActionClass("danger")}
+                    title="Deactivate batch"
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>

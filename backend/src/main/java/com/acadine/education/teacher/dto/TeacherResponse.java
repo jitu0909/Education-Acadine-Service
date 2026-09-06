@@ -16,4 +16,6 @@ public class TeacherResponse {
     private String qualification;
     private String status;
     private Instant createdAt;
+    private String loginEmail;
+    private Boolean hasLogin;
 }

@@ -12,4 +12,6 @@ public class NotificationSettingsResponse {
     private boolean emailEnabled;
     private boolean whatsappEnabled;
     private boolean resultNotificationsEnabled;
+    private boolean serverEmailConfigured;
+    private boolean serverSmsConfigured;
 }

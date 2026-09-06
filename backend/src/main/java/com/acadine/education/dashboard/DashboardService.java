@@ -43,6 +43,7 @@ public class DashboardService {
 
     public AdminDashboardResponse getAdminDashboard() {
         Long tenantId = studentRepository.requireTenantId();
+        com.acadine.education.fee.dto.FeeSummaryResponse feeSummary = feeService.feeSummary();
         return AdminDashboardResponse.builder()
             .studentCount(studentRepository.countByTenantIdAndStatus(tenantId, "ACTIVE"))
             .teacherCount(teacherRepository.countByTenantIdAndStatus(tenantId, "ACTIVE"))
@@ -50,6 +51,9 @@ public class DashboardService {
             .batchCount(batchRepository.countByTenantIdAndStatus(tenantId, "ACTIVE"))
             .pendingFeeCount(feeService.countPendingFees())
             .pendingFeeAmount(feeService.totalPendingBalance())
+            .feeAlertMessage(feeSummary.getAlertMessage())
+            .overdueFeeCount(feeSummary.getOverdueCount())
+            .dueSoonFeeCount(feeSummary.getDueSoonCount())
             .build();
     }
 

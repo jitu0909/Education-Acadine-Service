@@ -13,4 +13,7 @@ public class AdminDashboardResponse {
     private long batchCount;
     private long pendingFeeCount;
     private java.math.BigDecimal pendingFeeAmount;
+    private String feeAlertMessage;
+    private long overdueFeeCount;
+    private long dueSoonFeeCount;
 }

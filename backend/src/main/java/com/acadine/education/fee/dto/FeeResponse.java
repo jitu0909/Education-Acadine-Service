@@ -20,4 +20,6 @@ public class FeeResponse {
     private LocalDate dueDate;
     private String status;
     private Instant createdAt;
+    private boolean overdue;
+    private boolean dueSoon;
 }

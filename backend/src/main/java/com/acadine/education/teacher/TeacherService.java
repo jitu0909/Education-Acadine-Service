@@ -7,6 +7,7 @@ import com.acadine.education.teacher.entity.Teacher;
 import com.acadine.education.teacher.repository.TeacherRepository;
 import com.acadine.education.user.entity.User;
 import com.acadine.education.user.entity.UserRole;
+import com.acadine.education.user.repository.RefreshTokenRepository;
 import com.acadine.education.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -21,6 +22,7 @@ public class TeacherService {
 
     private final TeacherRepository teacherRepository;
     private final UserRepository userRepository;
+    private final RefreshTokenRepository refreshTokenRepository;
     private final PasswordEncoder passwordEncoder;
 
     public List<TeacherResponse> list() {
@@ -85,6 +87,44 @@ public class TeacherService {
             });
         }
 
+        if (request.isCreateLogin()) {
+            if (request.getEmail() == null || request.getEmail().isBlank()) {
+                throw new ConflictException("Email is required when creating teacher login");
+            }
+            if (teacher.getUserId() != null) {
+                User user = userRepository.findById(teacher.getUserId()).orElseThrow();
+                if (!request.getEmail().equalsIgnoreCase(user.getEmail())
+                    && userRepository.existsByEmailAndTenantId(request.getEmail(), tenantId)) {
+                    throw new ConflictException("Email already exists: " + request.getEmail());
+                }
+                user.setEmail(request.getEmail());
+                if (request.getPassword() != null && !request.getPassword().isBlank()) {
+                    user.setPasswordHash(passwordEncoder.encode(request.getPassword()));
+                }
+                user.setStatus("ACTIVE");
+                userRepository.save(user);
+            } else {
+                if (userRepository.existsByEmailAndTenantId(request.getEmail(), tenantId)) {
+                    throw new ConflictException("Email already exists: " + request.getEmail());
+                }
+                User user = new User();
+                user.setTenantId(tenantId);
+                user.setEmail(request.getEmail());
+                user.setPasswordHash(passwordEncoder.encode(
+                    request.getPassword() != null ? request.getPassword() : "teacher123"));
+                user.setFirstName(request.getName());
+                user.setRole(UserRole.TEACHER);
+                user.setStatus("ACTIVE");
+                user = userRepository.save(user);
+                teacher.setUserId(user.getId());
+            }
+        } else if (teacher.getUserId() != null && request.getPassword() != null
+            && !request.getPassword().isBlank()) {
+            User user = userRepository.findById(teacher.getUserId()).orElseThrow();
+            user.setPasswordHash(passwordEncoder.encode(request.getPassword()));
+            userRepository.save(user);
+        }
+
         return toResponse(teacherRepository.save(teacher));
     }
 
@@ -93,9 +133,20 @@ public class TeacherService {
         Teacher teacher = teacherRepository.getByIdForCurrentTenant(id);
         teacher.setStatus("INACTIVE");
         teacherRepository.save(teacher);
+        if (teacher.getUserId() != null) {
+            userRepository.findById(teacher.getUserId()).ifPresent(user -> {
+                user.setStatus("INACTIVE");
+                userRepository.save(user);
+                refreshTokenRepository.deleteByUserId(user.getId());
+            });
+        }
     }
 
     private TeacherResponse toResponse(Teacher teacher) {
+        String loginEmail = null;
+        if (teacher.getUserId() != null) {
+            loginEmail = userRepository.findById(teacher.getUserId()).map(User::getEmail).orElse(null);
+        }
         return TeacherResponse.builder()
             .id(teacher.getId())
             .name(teacher.getName())
@@ -104,6 +155,8 @@ public class TeacherService {
             .qualification(teacher.getQualification())
             .status(teacher.getStatus())
             .createdAt(teacher.getCreatedAt())
+            .loginEmail(loginEmail)
+            .hasLogin(teacher.getUserId() != null)
             .build();
     }
 }

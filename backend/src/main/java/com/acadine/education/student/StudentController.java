@@ -84,10 +84,18 @@ public class StudentController {
         return ResponseEntity.ok(ApiResponse.ok(studentService.update(id, request)));
     }
 
+    @PostMapping("/{id}/deactivate")
+    @PreAuthorize("hasRole('INSTITUTE_ADMIN')")
+    public ResponseEntity<ApiResponse<Void>> deactivate(@PathVariable Long id) {
+        studentService.deactivate(id);
+        return ResponseEntity.ok(ApiResponse.ok(null,
+            "Student deactivated. Login access is blocked but records are kept."));
+    }
+
     @DeleteMapping("/{id}")
     @PreAuthorize("hasRole('INSTITUTE_ADMIN')")
-    public ResponseEntity<ApiResponse<Void>> delete(@PathVariable Long id) {
-        studentService.delete(id);
-        return ResponseEntity.ok(ApiResponse.ok(null, "Student deactivated"));
+    public ResponseEntity<ApiResponse<Void>> permanentDelete(@PathVariable Long id) {
+        studentService.permanentDelete(id);
+        return ResponseEntity.ok(ApiResponse.ok(null, "Student permanently deleted"));
     }
 }

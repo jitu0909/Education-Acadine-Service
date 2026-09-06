@@ -10,7 +10,7 @@ import { api } from "@/services/api";
 import type { AppNotification } from "@/types";
 import { Bell, LogOut, Menu } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 interface DashboardLayoutProps {
   children: ReactNode;
@@ -31,6 +31,18 @@ export function DashboardLayout({ children, title, subtitle, hideTitle }: Dashbo
   const [unread, setUnread] = useState(0);
   const [open, setOpen] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const notificationRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const handleClickOutside = (event: MouseEvent) => {
+      if (notificationRef.current && !notificationRef.current.contains(event.target as Node)) {
+        setOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, [open]);
 
   useEffect(() => {
     if (!user) return;
@@ -111,7 +123,7 @@ export function DashboardLayout({ children, title, subtitle, hideTitle }: Dashbo
               </div>
             </div>
             <div className="flex shrink-0 items-center gap-1 sm:gap-2">
-              <div className="relative">
+              <div className="relative" ref={notificationRef}>
                 <button
                   type="button"
                   onClick={() => setOpen((v) => !v)}

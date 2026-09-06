@@ -90,6 +90,14 @@ public class AttendanceService {
             .orElseThrow(() -> new ResourceNotFoundException("Batch", batchId));
         batchAccessService.assertCanAccessBatch(principal, batch);
 
+        if (request.getDate().isAfter(LocalDate.now())) {
+            throw new IllegalArgumentException("Attendance cannot be marked for future dates");
+        }
+        if (batch.getStartDate() != null && request.getDate().isBefore(batch.getStartDate())) {
+            throw new IllegalArgumentException(
+                "Attendance cannot be marked before batch start date (" + batch.getStartDate() + ")");
+        }
+
         for (SaveAttendanceRequest.AttendanceEntry entry : request.getRecords()) {
             Student student = studentRepository.findByIdAndTenantId(entry.getStudentId(), tenantId)
                 .orElseThrow(() -> new ResourceNotFoundException("Student", entry.getStudentId()));

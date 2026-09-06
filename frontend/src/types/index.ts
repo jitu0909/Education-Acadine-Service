@@ -81,6 +81,18 @@ export interface Student {
   status: string;
   loginEmail?: string;
   hasLogin?: boolean;
+  hasParentLogin?: boolean;
+  parentLoginEmail?: string;
+  parentFirstName?: string;
+  parentLastName?: string;
+}
+
+export interface ParentLogin {
+  parentUserId?: number;
+  email?: string;
+  firstName?: string;
+  lastName?: string;
+  exists: boolean;
 }
 
 export interface Teacher {
@@ -90,6 +102,8 @@ export interface Teacher {
   mobile?: string;
   qualification?: string;
   status: string;
+  loginEmail?: string;
+  hasLogin?: boolean;
 }
 
 export interface Course {
@@ -130,6 +144,9 @@ export interface AdminDashboard {
   batchCount: number;
   pendingFeeCount?: number;
   pendingFeeAmount?: number;
+  feeAlertMessage?: string;
+  overdueFeeCount?: number;
+  dueSoonFeeCount?: number;
 }
 
 export interface TeacherDashboard {
@@ -236,6 +253,8 @@ export interface StudentFee {
   dueDate?: string;
   status: string;
   createdAt?: string;
+  overdue?: boolean;
+  dueSoon?: boolean;
 }
 
 export interface FeePayment {
@@ -378,4 +397,6 @@ export interface NotificationSettings {
   emailEnabled: boolean;
   whatsappEnabled: boolean;
   resultNotificationsEnabled: boolean;
+  serverEmailConfigured?: boolean;
+  serverSmsConfigured?: boolean;
 }

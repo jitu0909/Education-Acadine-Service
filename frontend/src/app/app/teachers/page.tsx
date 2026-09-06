@@ -27,7 +27,6 @@ export default function TeachersPage() {
     password: "",
   });
 
-
   const load = () => api.getTeachers().then(setTeachers).catch(console.error);
   useEffect(() => { if (user) load(); }, [user]);
 
@@ -39,14 +38,28 @@ export default function TeachersPage() {
 
   const openEdit = (t: Teacher) => {
     setEditing(t);
-    setForm({ name: t.name, email: t.email || "", mobile: t.mobile || "", qualification: t.qualification || "", createLogin: false, password: "" });
+    setForm({
+      name: t.name,
+      email: t.email || "",
+      mobile: t.mobile || "",
+      qualification: t.qualification || "",
+      createLogin: false,
+      password: "",
+    });
     setModalOpen(true);
   };
 
   const handleSubmit = async () => {
     setSubmitting(true);
     try {
-      const payload = { ...form };
+      const payload = {
+        name: form.name,
+        email: form.email,
+        mobile: form.mobile,
+        qualification: form.qualification,
+        createLogin: editing ? !editing.hasLogin && form.createLogin : form.createLogin,
+        password: form.password || null,
+      };
       if (editing) await api.updateTeacher(editing.id, payload);
       else await api.createTeacher(payload);
       setModalOpen(false);
@@ -69,11 +82,12 @@ export default function TeachersPage() {
         action={<Button onClick={openCreate}><Plus className="mr-2 h-4 w-4" />Add Teacher</Button>}
       />
 
-      <Table headers={["Name", "Email", "Mobile", "Qualification", "Actions"]} isEmpty={teachers.length === 0}>
+      <Table headers={["Name", "Email", "Login Email", "Mobile", "Qualification", "Actions"]} isEmpty={teachers.length === 0}>
         {teachers.map((t) => (
           <TableRow key={t.id}>
             <TableCell className="font-medium">{t.name}</TableCell>
             <TableCell>{t.email || "—"}</TableCell>
+            <TableCell>{t.hasLogin ? t.loginEmail || t.email : "—"}</TableCell>
             <TableCell>{t.mobile || "—"}</TableCell>
             <TableCell>{t.qualification || "—"}</TableCell>
             <TableCell>
@@ -93,7 +107,7 @@ export default function TeachersPage() {
           <Input label="Email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
           <Input label="Mobile" value={form.mobile} onChange={(e) => setForm({ ...form, mobile: e.target.value })} />
           <Input label="Qualification" value={form.qualification} onChange={(e) => setForm({ ...form, qualification: e.target.value })} />
-          {!editing && (
+          {(!editing || !editing.hasLogin) && (
             <>
               <label className="flex items-center gap-2 text-sm">
                 <input type="checkbox" checked={form.createLogin} onChange={(e) => setForm({ ...form, createLogin: e.target.checked })} />
@@ -103,6 +117,15 @@ export default function TeachersPage() {
                 <Input label="Password" type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
               )}
             </>
+          )}
+          {editing?.hasLogin && (
+            <Input
+              label="Reset password"
+              type="password"
+              value={form.password}
+              onChange={(e) => setForm({ ...form, password: e.target.value })}
+              placeholder="Leave blank to keep current password"
+            />
           )}
         </div>
       </Modal>

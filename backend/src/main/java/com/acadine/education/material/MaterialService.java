@@ -69,6 +69,22 @@ public class MaterialService {
     }
 
     @Transactional
+    public MaterialResponse update(Long id, CreateMaterialRequest request) {
+        Long tenantId = materialRepository.requireTenantId();
+        StudyMaterial material = materialRepository.getByIdForCurrentTenant(id);
+        validateRefs(request, tenantId);
+        material.setTitle(request.getTitle());
+        material.setDescription(request.getDescription());
+        material.setCourseId(request.getCourseId());
+        material.setSubjectId(request.getSubjectId());
+        material.setBatchId(request.getBatchId());
+        if (request.getFileUrl() != null && !request.getFileUrl().isBlank()) {
+            material.setFileUrl(request.getFileUrl());
+        }
+        return toResponse(materialRepository.save(material), tenantId);
+    }
+
+    @Transactional
     public void delete(Long id) {
         materialRepository.delete(materialRepository.getByIdForCurrentTenant(id));
     }

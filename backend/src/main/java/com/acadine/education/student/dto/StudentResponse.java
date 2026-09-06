@@ -22,4 +22,8 @@ public class StudentResponse {
     private Instant createdAt;
     private String loginEmail;
     private Boolean hasLogin;
+    private Boolean hasParentLogin;
+    private String parentLoginEmail;
+    private String parentFirstName;
+    private String parentLastName;
 }

@@ -8,8 +8,8 @@ import { Modal, ModalFooter, Select } from "@/components/ui/Modal";
 import { Badge, PageHeader, Table, TableCell, TableRow } from "@/components/ui/Table";
 import { useAuth } from "@/hooks/useAuth";
 import { api } from "@/services/api";
-import type { Student, StudentFee } from "@/types";
-import { IndianRupee, Plus } from "lucide-react";
+import type { FeePayment, Student, StudentFee } from "@/types";
+import { IndianRupee, Pencil, Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
@@ -26,11 +26,19 @@ export default function FeesPage() {
   const [fees, setFees] = useState<StudentFee[]>([]);
   const [students, setStudents] = useState<Student[]>([]);
   const [assignOpen, setAssignOpen] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
   const [payOpen, setPayOpen] = useState(false);
+  const [paymentsOpen, setPaymentsOpen] = useState(false);
   const [selectedFee, setSelectedFee] = useState<StudentFee | null>(null);
+  const [payments, setPayments] = useState<FeePayment[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [assignForm, setAssignForm] = useState({
     studentId: "",
+    title: "",
+    amount: "",
+    dueDate: "",
+  });
+  const [editForm, setEditForm] = useState({
     title: "",
     amount: "",
     dueDate: "",
@@ -61,6 +69,16 @@ export default function FeesPage() {
     setAssignOpen(true);
   };
 
+  const openEdit = (fee: StudentFee) => {
+    setSelectedFee(fee);
+    setEditForm({
+      title: fee.title,
+      amount: String(fee.amount),
+      dueDate: fee.dueDate || "",
+    });
+    setEditOpen(true);
+  };
+
   const openPay = (fee: StudentFee) => {
     setSelectedFee(fee);
     setPayForm({
@@ -69,6 +87,18 @@ export default function FeesPage() {
       transactionRef: "",
     });
     setPayOpen(true);
+  };
+
+  const openPayments = async (fee: StudentFee) => {
+    setSelectedFee(fee);
+    setPaymentsOpen(true);
+    try {
+      const rows = await api.getFeePayments(fee.id);
+      setPayments(rows);
+    } catch (err) {
+      alert(err instanceof Error ? err.message : "Failed to load payments");
+      setPayments([]);
+    }
   };
 
   const handleAssign = async () => {
@@ -84,6 +114,25 @@ export default function FeesPage() {
       load();
     } catch (err) {
       alert(err instanceof Error ? err.message : "Failed to assign fee");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleEdit = async () => {
+    if (!selectedFee) return;
+    setSubmitting(true);
+    try {
+      await api.updateFee(selectedFee.id, {
+        studentId: selectedFee.studentId,
+        title: editForm.title,
+        amount: Number(editForm.amount),
+        dueDate: editForm.dueDate || null,
+      });
+      setEditOpen(false);
+      load();
+    } catch (err) {
+      alert(err instanceof Error ? err.message : "Failed to update fee");
     } finally {
       setSubmitting(false);
     }
@@ -136,6 +185,7 @@ export default function FeesPage() {
       <div className="mb-4 flex flex-wrap gap-2">
         <Badge variant="warning">{fees.filter((f) => f.status !== "PAID").length} Open</Badge>
         <Badge variant="success">{fees.filter((f) => f.status === "PAID").length} Paid</Badge>
+        <Badge variant="default">{fees.filter((f) => f.overdue).length} Overdue</Badge>
         <Badge variant="default">
           <IndianRupee className="mr-1 inline h-3 w-3" />
           Pending: Rs {pendingTotal.toFixed(0)}
@@ -160,15 +210,32 @@ export default function FeesPage() {
             <TableCell>Rs {fee.balanceDue}</TableCell>
             <TableCell>{fee.dueDate || "—"}</TableCell>
             <TableCell>
-              <Badge variant={statusVariant(fee.status)}>{fee.status}</Badge>
+              <div className="flex flex-wrap gap-1">
+                <Badge variant={statusVariant(fee.status)}>{fee.status}</Badge>
+                {fee.overdue && <Badge variant="default">Overdue</Badge>}
+                {fee.dueSoon && !fee.overdue && fee.status !== "PAID" && (
+                  <Badge variant="warning">Due soon</Badge>
+                )}
+              </div>
             </TableCell>
             {isAdmin && (
               <TableCell>
-                {fee.status !== "PAID" && (
-                  <Button size="sm" variant="secondary" onClick={() => openPay(fee)}>
-                    Record Payment
+                <div className="flex flex-wrap gap-2">
+                  <Button size="sm" variant="secondary" onClick={() => openEdit(fee)}>
+                    <Pencil className="mr-1 h-3 w-3" />
+                    Edit
                   </Button>
-                )}
+                  {fee.status !== "PAID" && (
+                    <Button size="sm" variant="secondary" onClick={() => openPay(fee)}>
+                      Record Payment
+                    </Button>
+                  )}
+                  {(fee.status === "PAID" || fee.status === "PARTIAL") && (
+                    <Button size="sm" variant="ghost" onClick={() => openPayments(fee)}>
+                      View Payments
+                    </Button>
+                  )}
+                </div>
               </TableCell>
             )}
           </TableRow>
@@ -220,6 +287,40 @@ export default function FeesPage() {
           </Modal>
 
           <Modal
+            open={editOpen}
+            onClose={() => setEditOpen(false)}
+            title={`Edit Fee — ${selectedFee?.title ?? ""}`}
+            footer={
+              <ModalFooter
+                onCancel={() => setEditOpen(false)}
+                onSubmit={handleEdit}
+                loading={submitting}
+                submitLabel="Save Changes"
+              />
+            }
+          >
+            <div className="space-y-4">
+              <Input
+                label="Fee Title"
+                value={editForm.title}
+                onChange={(e) => setEditForm({ ...editForm, title: e.target.value })}
+              />
+              <Input
+                label="Amount (Rs)"
+                type="number"
+                value={editForm.amount}
+                onChange={(e) => setEditForm({ ...editForm, amount: e.target.value })}
+              />
+              <Input
+                label="Due Date"
+                type="date"
+                value={editForm.dueDate}
+                onChange={(e) => setEditForm({ ...editForm, dueDate: e.target.value })}
+              />
+            </div>
+          </Modal>
+
+          <Modal
             open={payOpen}
             onClose={() => setPayOpen(false)}
             title={`Record Payment — ${selectedFee?.title}`}
@@ -259,6 +360,33 @@ export default function FeesPage() {
                 onChange={(e) => setPayForm({ ...payForm, transactionRef: e.target.value })}
               />
             </div>
+          </Modal>
+
+          <Modal
+            open={paymentsOpen}
+            onClose={() => setPaymentsOpen(false)}
+            title={`Payments — ${selectedFee?.title ?? ""}`}
+            footer={
+              <Button type="button" variant="secondary" onClick={() => setPaymentsOpen(false)}>
+                Close
+              </Button>
+            }
+          >
+            {payments.length === 0 ? (
+              <p className="text-sm text-muted-foreground">No payments recorded yet.</p>
+            ) : (
+              <Table headers={["Amount", "Method", "Reference", "Date", "Status"]} isEmpty={false}>
+                {payments.map((p) => (
+                  <TableRow key={p.id}>
+                    <TableCell>Rs {p.amount}</TableCell>
+                    <TableCell>{p.paymentMethod || "—"}</TableCell>
+                    <TableCell>{p.transactionRef || "—"}</TableCell>
+                    <TableCell>{p.paidAt ? new Date(p.paidAt).toLocaleDateString() : "—"}</TableCell>
+                    <TableCell>{p.status}</TableCell>
+                  </TableRow>
+                ))}
+              </Table>
+            )}
           </Modal>
         </>
       )}

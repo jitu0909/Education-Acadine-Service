@@ -5,6 +5,7 @@ import com.acadine.education.common.exception.ResourceNotFoundException;
 import com.acadine.education.common.security.UserPrincipal;
 import com.acadine.education.fee.dto.CreateFeeRequest;
 import com.acadine.education.fee.dto.FeeResponse;
+import com.acadine.education.fee.dto.FeeSummaryResponse;
 import com.acadine.education.fee.dto.PaymentResponse;
 import com.acadine.education.fee.dto.RecordPaymentRequest;
 import com.acadine.education.fee.entity.Fee;
@@ -21,6 +22,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 
 @Service
@@ -123,6 +126,73 @@ public class FeeService {
             .toList();
     }
 
+    @Transactional
+    public FeeResponse update(Long id, CreateFeeRequest request) {
+        Long tenantId = feeRepository.requireTenantId();
+        Fee fee = feeRepository.getByIdForCurrentTenant(id);
+        if ("PAID".equals(fee.getStatus())) {
+            throw new ConflictException("Paid fees cannot be edited");
+        }
+        studentRepository.findByIdAndTenantId(request.getStudentId(), tenantId)
+            .orElseThrow(() -> new ResourceNotFoundException("Student", request.getStudentId()));
+        fee.setStudentId(request.getStudentId());
+        fee.setTitle(request.getTitle());
+        fee.setAmount(request.getAmount());
+        fee.setDueDate(request.getDueDate());
+        return toResponse(feeRepository.save(fee));
+    }
+
+    public FeeSummaryResponse feeSummary() {
+        Long tenantId = feeRepository.requireTenantId();
+        LocalDate today = LocalDate.now();
+        LocalDate soon = today.plusDays(5);
+        long overdueCount = 0;
+        BigDecimal overdueAmount = BigDecimal.ZERO;
+        long dueSoonCount = 0;
+        BigDecimal dueSoonAmount = BigDecimal.ZERO;
+        List<String> overdueNames = new ArrayList<>();
+
+        for (Fee fee : feeRepository.findAllByTenantIdOrderByCreatedAtDesc(tenantId)) {
+            if ("PAID".equals(fee.getStatus())) {
+                continue;
+            }
+            BigDecimal paid = paymentRepository.sumCompletedAmountByTenantIdAndFeeId(tenantId, fee.getId());
+            BigDecimal balance = fee.getAmount().subtract(paid);
+            if (balance.compareTo(BigDecimal.ZERO) <= 0) {
+                continue;
+            }
+            if (fee.getDueDate() != null && fee.getDueDate().isBefore(today)) {
+                overdueCount++;
+                overdueAmount = overdueAmount.add(balance);
+                studentRepository.findByIdAndTenantId(fee.getStudentId(), tenantId)
+                    .ifPresent(s -> overdueNames.add(s.getName()));
+            } else if (fee.getDueDate() != null
+                && !fee.getDueDate().isBefore(today)
+                && !fee.getDueDate().isAfter(soon)) {
+                dueSoonCount++;
+                dueSoonAmount = dueSoonAmount.add(balance);
+            }
+        }
+
+        String alertMessage = null;
+        if (overdueCount > 0) {
+            alertMessage = overdueCount + " overdue fee(s) totaling Rs "
+                + overdueAmount.stripTrailingZeros().toPlainString();
+        } else if (dueSoonCount > 0) {
+            alertMessage = dueSoonCount + " fee(s) due within 5 days totaling Rs "
+                + dueSoonAmount.stripTrailingZeros().toPlainString();
+        }
+
+        return FeeSummaryResponse.builder()
+            .overdueCount(overdueCount)
+            .overdueAmount(overdueAmount)
+            .dueSoonCount(dueSoonCount)
+            .dueSoonAmount(dueSoonAmount)
+            .overdueStudentNames(overdueNames.stream().distinct().limit(10).toList())
+            .alertMessage(alertMessage)
+            .build();
+    }
+
     public long countPendingFees() {
         return feeRepository.countByTenantIdAndStatus(feeRepository.requireTenantId(), "PENDING")
             + feeRepository.countByTenantIdAndStatus(feeRepository.requireTenantId(), "PARTIAL");
@@ -182,6 +252,16 @@ public class FeeService {
         if (balanceDue.compareTo(BigDecimal.ZERO) < 0) {
             balanceDue = BigDecimal.ZERO;
         }
+        LocalDate today = LocalDate.now();
+        boolean overdue = fee.getDueDate() != null
+            && fee.getDueDate().isBefore(today)
+            && !"PAID".equals(fee.getStatus())
+            && balanceDue.compareTo(BigDecimal.ZERO) > 0;
+        boolean dueSoon = fee.getDueDate() != null
+            && !fee.getDueDate().isBefore(today)
+            && !fee.getDueDate().isAfter(today.plusDays(5))
+            && !"PAID".equals(fee.getStatus())
+            && balanceDue.compareTo(BigDecimal.ZERO) > 0;
 
         return FeeResponse.builder()
             .id(fee.getId())
@@ -194,6 +274,8 @@ public class FeeService {
             .dueDate(fee.getDueDate())
             .status(fee.getStatus())
             .createdAt(fee.getCreatedAt())
+            .overdue(overdue)
+            .dueSoon(dueSoon)
             .build();
     }
 

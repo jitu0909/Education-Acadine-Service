@@ -11,6 +11,7 @@ import com.acadine.education.fee.FeeService;
 import com.acadine.education.parent.dto.CreateParentLoginRequest;
 import com.acadine.education.parent.dto.ParentChildDashboardResponse;
 import com.acadine.education.parent.dto.ParentChildSummaryResponse;
+import com.acadine.education.parent.dto.ParentLoginResponse;
 import com.acadine.education.parent.entity.ParentStudentLink;
 import com.acadine.education.parent.repository.ParentStudentLinkRepository;
 import com.acadine.education.student.StudentService;
@@ -19,6 +20,7 @@ import com.acadine.education.student.entity.Student;
 import com.acadine.education.student.repository.StudentRepository;
 import com.acadine.education.user.entity.User;
 import com.acadine.education.user.entity.UserRole;
+import com.acadine.education.user.repository.RefreshTokenRepository;
 import com.acadine.education.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.AccessDeniedException;
@@ -37,6 +39,7 @@ public class ParentService {
     private final ParentStudentLinkRepository parentStudentLinkRepository;
     private final StudentRepository studentRepository;
     private final UserRepository userRepository;
+    private final RefreshTokenRepository refreshTokenRepository;
     private final PasswordEncoder passwordEncoder;
     private final BatchRepository batchRepository;
     private final ParentAccessService parentAccessService;
@@ -106,32 +109,85 @@ public class ParentService {
             .build();
     }
 
+    public ParentLoginResponse getParentLogin(Long studentId) {
+        Long tenantId = parentStudentLinkRepository.requireTenantId();
+        studentRepository.getByIdForCurrentTenant(studentId);
+        List<ParentStudentLink> links = parentStudentLinkRepository
+            .findAllByTenantIdAndStudentId(tenantId, studentId);
+        if (links.isEmpty()) {
+            return ParentLoginResponse.builder().exists(false).build();
+        }
+        User parent = userRepository.findById(links.get(0).getParentUserId()).orElse(null);
+        if (parent == null) {
+            return ParentLoginResponse.builder().exists(false).build();
+        }
+        return ParentLoginResponse.builder()
+            .exists(true)
+            .parentUserId(parent.getId())
+            .email(parent.getEmail())
+            .firstName(parent.getFirstName())
+            .lastName(parent.getLastName())
+            .build();
+    }
+
     @Transactional
-    public ParentChildSummaryResponse createParentLogin(Long studentId, CreateParentLoginRequest request) {
+    public ParentLoginResponse upsertParentLogin(Long studentId, CreateParentLoginRequest request) {
         Long tenantId = parentStudentLinkRepository.requireTenantId();
         Student student = studentRepository.getByIdForCurrentTenant(studentId);
+        ParentLoginResponse existing = getParentLogin(studentId);
 
-        if (userRepository.existsByEmailAndTenantId(request.getEmail(), tenantId)) {
-            throw new ConflictException("Email already exists: " + request.getEmail());
+        User user;
+        if (existing.isExists() && existing.getParentUserId() != null) {
+            user = userRepository.findById(existing.getParentUserId()).orElseThrow();
+            if (!request.getEmail().equalsIgnoreCase(user.getEmail())
+                && userRepository.existsByEmailAndTenantId(request.getEmail(), tenantId)) {
+                throw new ConflictException("Email already exists: " + request.getEmail());
+            }
+            user.setEmail(request.getEmail());
+            user.setFirstName(request.getFirstName() != null ? request.getFirstName() : user.getFirstName());
+            user.setLastName(request.getLastName() != null ? request.getLastName() : user.getLastName());
+            if (request.getPassword() != null && !request.getPassword().isBlank()) {
+                user.setPasswordHash(passwordEncoder.encode(request.getPassword()));
+            }
+            user.setStatus("ACTIVE");
+            user = userRepository.save(user);
+        } else {
+            if (userRepository.existsByEmailAndTenantId(request.getEmail(), tenantId)) {
+                throw new ConflictException("Email already exists: " + request.getEmail());
+            }
+            user = new User();
+            user.setTenantId(tenantId);
+            user.setEmail(request.getEmail());
+            user.setPasswordHash(passwordEncoder.encode(request.getPassword()));
+            user.setFirstName(request.getFirstName() != null ? request.getFirstName() : "Parent");
+            user.setLastName(request.getLastName() != null ? request.getLastName() : student.getName());
+            user.setRole(UserRole.PARENT);
+            user.setStatus("ACTIVE");
+            user = userRepository.save(user);
+
+            if (!parentStudentLinkRepository.existsByTenantIdAndParentUserIdAndStudentId(
+                tenantId, user.getId(), studentId)) {
+                ParentStudentLink link = new ParentStudentLink();
+                link.setParentUserId(user.getId());
+                link.setStudentId(studentId);
+                parentStudentLinkRepository.save(link);
+            }
         }
 
-        User user = new User();
-        user.setTenantId(tenantId);
-        user.setEmail(request.getEmail());
-        user.setPasswordHash(passwordEncoder.encode(request.getPassword()));
-        user.setFirstName(request.getFirstName() != null ? request.getFirstName() : "Parent");
-        user.setLastName(request.getLastName() != null ? request.getLastName() : student.getName());
-        user.setRole(UserRole.PARENT);
-        user.setStatus("ACTIVE");
-        user = userRepository.save(user);
+        return ParentLoginResponse.builder()
+            .exists(true)
+            .parentUserId(user.getId())
+            .email(user.getEmail())
+            .firstName(user.getFirstName())
+            .lastName(user.getLastName())
+            .build();
+    }
 
-        if (!parentStudentLinkRepository.existsByTenantIdAndParentUserIdAndStudentId(
-            tenantId, user.getId(), studentId)) {
-            ParentStudentLink link = new ParentStudentLink();
-            link.setParentUserId(user.getId());
-            link.setStudentId(studentId);
-            parentStudentLinkRepository.save(link);
-        }
+    @Transactional
+    public ParentChildSummaryResponse createParentLogin(Long studentId, CreateParentLoginRequest request) {
+        upsertParentLogin(studentId, request);
+        Long tenantId = parentStudentLinkRepository.requireTenantId();
+        Student student = studentRepository.getByIdForCurrentTenant(studentId);
 
         String batchName = student.getBatchId() != null
             ? batchRepository.findByIdAndTenantId(student.getBatchId(), tenantId)

@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -41,6 +42,13 @@ public class MaterialController {
             @AuthenticationPrincipal UserPrincipal principal) {
         return ResponseEntity.status(HttpStatus.CREATED)
             .body(ApiResponse.ok(materialService.create(request, principal.getId())));
+    }
+
+    @PutMapping("/{id}")
+    public ResponseEntity<ApiResponse<MaterialResponse>> update(
+            @PathVariable Long id,
+            @Valid @RequestBody CreateMaterialRequest request) {
+        return ResponseEntity.ok(ApiResponse.ok(materialService.update(id, request), "Material updated"));
     }
 
     @DeleteMapping("/{id}")

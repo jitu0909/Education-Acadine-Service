@@ -112,6 +112,29 @@ public class ExamService {
     }
 
     @Transactional
+    public ExamResponse updateExam(Long id, CreateExamRequest request, UserPrincipal principal) {
+        Exam exam = examRepository.getByIdForCurrentTenant(id);
+        assertCanManageExam(principal, exam);
+        Long tenantId = examRepository.requireTenantId();
+        batchAccessService.assertCanAccessBatch(principal, request.getBatchId());
+        if (request.getSubjectId() != null) {
+            subjectRepository.findByIdAndTenantId(request.getSubjectId(), tenantId)
+                .orElseThrow(() -> new ResourceNotFoundException("Subject", request.getSubjectId()));
+        }
+        exam.setBatchId(request.getBatchId());
+        exam.setSubjectId(request.getSubjectId());
+        exam.setTitle(request.getTitle());
+        exam.setDescription(request.getDescription());
+        exam.setTopic(request.getTopic());
+        exam.setScheduledAt(request.getScheduledAt());
+        exam.setMaxMarks(request.getMaxMarks());
+        if (request.getStatus() != null) {
+            exam.setStatus(request.getStatus());
+        }
+        return toExamResponse(examRepository.save(exam), tenantId);
+    }
+
+    @Transactional
     public List<ExamResultResponse> saveResults(
             Long examId, BulkExamResultsRequest request, UserPrincipal principal) {
         Exam exam = examRepository.getByIdForCurrentTenant(examId);
@@ -140,6 +163,9 @@ public class ExamService {
             ExamResult result = examResultRepository
                 .findByTenantIdAndTestIdAndStudentId(tenantId, examId, entry.getStudentId())
                 .orElse(new ExamResult());
+            boolean wasPublished = result.getId() != null && "PUBLISHED".equals(result.getStatus());
+            BigDecimal previousMarks = result.getMarksObtained();
+
             result.setTestId(examId);
             result.setStudentId(entry.getStudentId());
             result.setMarksObtained(entry.getMarksObtained());
@@ -157,7 +183,11 @@ public class ExamService {
             Batch batch = exam.getBatchId() != null
                 ? batchRepository.findByIdAndTenantId(exam.getBatchId(), tenantId).orElse(null)
                 : null;
-            notificationService.notifyExamResultPublished(savedResult, exam, student, batch, tenantId);
+            boolean marksChanged = previousMarks == null
+                || previousMarks.compareTo(entry.getMarksObtained()) != 0;
+            if (!wasPublished || marksChanged) {
+                notificationService.notifyExamResultPublished(savedResult, exam, student, batch, tenantId);
+            }
             saved.add(toResultResponse(savedResult, exam, tenantId));
         }
         return saved;
