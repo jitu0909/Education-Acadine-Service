@@ -37,6 +37,7 @@ public class PortalProfileService {
         }
         if (role == UserRole.STUDENT) {
             Student student = studentRepository.findByTenantIdAndUserIdAndStatus(tenantId, userId, "ACTIVE")
+                .or(() -> studentRepository.findByTenantIdAndUserId(tenantId, userId))
                 .orElse(null);
             if (student != null) {
                 studentId = student.getId();

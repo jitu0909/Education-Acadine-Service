@@ -4,16 +4,21 @@ import com.acadine.education.attendance.entity.Attendance;
 import com.acadine.education.attendance.repository.AttendanceRepository;
 import com.acadine.education.batch.BatchEnrollmentService;
 import com.acadine.education.batch.entity.Batch;
+import com.acadine.education.batch.entity.BatchStudent;
 import com.acadine.education.batch.repository.BatchRepository;
+import com.acadine.education.batch.repository.BatchStudentRepository;
 import com.acadine.education.common.dto.PageResponse;
 import com.acadine.education.common.exception.ConflictException;
 import com.acadine.education.common.exception.ResourceNotFoundException;
 import com.acadine.education.common.security.BatchAccessService;
 import com.acadine.education.common.security.ParentAccessService;
 import com.acadine.education.common.security.UserPrincipal;
+import com.acadine.education.course.entity.Course;
+import com.acadine.education.course.repository.CourseRepository;
 import com.acadine.education.student.dto.CreateStudentRequest;
 import com.acadine.education.student.dto.StudentAttendanceHistoryResponse;
 import com.acadine.education.student.dto.StudentResponse;
+import com.acadine.education.student.dto.UpdateMyStudentProfileRequest;
 import com.acadine.education.student.entity.Student;
 import com.acadine.education.student.repository.StudentRepository;
 import com.acadine.education.parent.entity.ParentStudentLink;
@@ -32,7 +37,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -40,6 +50,8 @@ public class StudentService {
 
     private final StudentRepository studentRepository;
     private final BatchRepository batchRepository;
+    private final BatchStudentRepository batchStudentRepository;
+    private final CourseRepository courseRepository;
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final BatchEnrollmentService batchEnrollmentService;
@@ -101,6 +113,17 @@ public class StudentService {
         return toResponse(studentRepository.getByIdForCurrentTenant(principal.getStudentId()));
     }
 
+    @Transactional
+    public StudentResponse updateMyProfile(UserPrincipal principal, UpdateMyStudentProfileRequest request) {
+        if (principal.getStudentId() == null) {
+            throw new ResourceNotFoundException("Student profile not linked to this account");
+        }
+        Student student = studentRepository.getByIdForCurrentTenant(principal.getStudentId());
+        String mobile = request.getMobile() != null ? request.getMobile().trim() : null;
+        student.setMobile(mobile == null || mobile.isEmpty() ? null : mobile);
+        return toResponse(studentRepository.save(student));
+    }
+
     public StudentAttendanceHistoryResponse getMyAttendance(
             UserPrincipal principal, LocalDate from, LocalDate to) {
         if (principal.getStudentId() == null) {
@@ -134,25 +157,101 @@ public class StudentService {
             .findAllByTenantIdAndStudentIdAndDateBetweenOrderByDateDesc(
                 tenantId, student.getId(), rangeFrom, rangeTo);
 
-        String batchName = null;
-        if (student.getBatchId() != null) {
-            batchName = batchRepository.findByIdAndTenantId(student.getBatchId(), tenantId)
-                .map(Batch::getName)
-                .orElse(null);
+        Map<Long, String> batchNames = new LinkedHashMap<>();
+        Map<Long, Long> batchCourseIds = new LinkedHashMap<>();
+        Map<Long, String> courseNames = new LinkedHashMap<>();
+
+        List<Long> enrolledBatchIds = batchStudentRepository
+            .findAllByTenantIdAndStudentIdAndStatus(tenantId, student.getId(), "ACTIVE")
+            .stream()
+            .map(BatchStudent::getBatchId)
+            .distinct()
+            .collect(Collectors.toCollection(ArrayList::new));
+
+        if (student.getBatchId() != null && !enrolledBatchIds.contains(student.getBatchId())) {
+            enrolledBatchIds.add(0, student.getBatchId());
+        }
+
+        for (Long enrolledBatchId : enrolledBatchIds) {
+            batchRepository.findByIdAndTenantId(enrolledBatchId, tenantId).ifPresent(batch -> {
+                batchNames.put(enrolledBatchId, batch.getName());
+                if (batch.getCourseId() != null) {
+                    batchCourseIds.put(enrolledBatchId, batch.getCourseId());
+                    courseRepository.findByIdAndTenantId(batch.getCourseId(), tenantId)
+                        .map(Course::getName)
+                        .ifPresent(name -> courseNames.put(batch.getCourseId(), name));
+                }
+            });
+        }
+
+        attendance.stream()
+            .map(Attendance::getBatchId)
+            .filter(id -> id != null && !batchNames.containsKey(id))
+            .distinct()
+            .forEach(batchId -> batchRepository.findByIdAndTenantId(batchId, tenantId).ifPresent(batch -> {
+                batchNames.put(batchId, batch.getName());
+                if (batch.getCourseId() != null) {
+                    batchCourseIds.put(batchId, batch.getCourseId());
+                    courseRepository.findByIdAndTenantId(batch.getCourseId(), tenantId)
+                        .map(Course::getName)
+                        .ifPresent(name -> courseNames.put(batch.getCourseId(), name));
+                }
+            }));
+
+        Map<Long, List<Attendance>> byBatch = attendance.stream()
+            .collect(Collectors.groupingBy(Attendance::getBatchId, LinkedHashMap::new, Collectors.toList()));
+
+        List<StudentAttendanceHistoryResponse.BatchAttendanceSection> batchSections = new ArrayList<>();
+        List<Long> sectionBatchIds = new ArrayList<>(enrolledBatchIds);
+        byBatch.keySet().stream()
+            .filter(id -> !sectionBatchIds.contains(id))
+            .forEach(sectionBatchIds::add);
+
+        for (Long sectionBatchId : sectionBatchIds) {
+            List<Attendance> batchAttendance = byBatch.getOrDefault(sectionBatchId, List.of());
+            List<StudentAttendanceHistoryResponse.StudentAttendanceEntry> batchRecords = batchAttendance.stream()
+                .sorted(Comparator.comparing(Attendance::getDate).reversed())
+                .map(a -> StudentAttendanceHistoryResponse.StudentAttendanceEntry.builder()
+                    .date(a.getDate().toString())
+                    .status(a.getStatus())
+                    .batchId(a.getBatchId())
+                    .batchName(batchNames.get(a.getBatchId()))
+                    .build())
+                .toList();
+
+            long present = batchRecords.stream().filter(r -> "PRESENT".equals(r.getStatus())).count();
+            long absent = batchRecords.stream().filter(r -> "ABSENT".equals(r.getStatus())).count();
+            long late = batchRecords.stream().filter(r -> "LATE".equals(r.getStatus())).count();
+            Long courseId = batchCourseIds.get(sectionBatchId);
+
+            batchSections.add(StudentAttendanceHistoryResponse.BatchAttendanceSection.builder()
+                .batchId(sectionBatchId)
+                .batchName(batchNames.get(sectionBatchId))
+                .courseId(courseId)
+                .courseName(courseId != null ? courseNames.get(courseId) : null)
+                .records(batchRecords)
+                .presentCount(present)
+                .absentCount(absent)
+                .lateCount(late)
+                .build());
         }
 
         List<StudentAttendanceHistoryResponse.StudentAttendanceEntry> records = attendance.stream()
             .map(a -> StudentAttendanceHistoryResponse.StudentAttendanceEntry.builder()
                 .date(a.getDate().toString())
                 .status(a.getStatus())
+                .batchId(a.getBatchId())
+                .batchName(batchNames.get(a.getBatchId()))
                 .build())
             .toList();
 
         long presentCount = records.stream()
-            .filter(r -> "PRESENT".equals(r.getStatus()) || "LATE".equals(r.getStatus()))
+            .filter(r -> "PRESENT".equals(r.getStatus()))
             .count();
         long absentCount = records.stream().filter(r -> "ABSENT".equals(r.getStatus())).count();
         long lateCount = records.stream().filter(r -> "LATE".equals(r.getStatus())).count();
+
+        String batchName = student.getBatchId() != null ? batchNames.get(student.getBatchId()) : null;
 
         return StudentAttendanceHistoryResponse.builder()
             .batchId(student.getBatchId())
@@ -161,6 +260,7 @@ public class StudentService {
             .presentCount(presentCount)
             .absentCount(absentCount)
             .lateCount(lateCount)
+            .batches(batchSections)
             .build();
     }
 
@@ -181,7 +281,7 @@ public class StudentService {
             if (request.getEmail() == null || request.getEmail().isBlank()) {
                 throw new ConflictException("Email is required when creating student login");
             }
-            if (userRepository.existsByEmailAndTenantId(request.getEmail(), tenantId)) {
+            if (userRepository.existsByEmailIgnoreCaseAndTenantId(normalizeEmail(request.getEmail()), tenantId)) {
                 throw new ConflictException("Email already exists: " + request.getEmail());
             }
             String password = request.getPassword() != null ? request.getPassword() : "student123";
@@ -190,7 +290,7 @@ public class StudentService {
             }
             User user = new User();
             user.setTenantId(tenantId);
-            user.setEmail(request.getEmail());
+            user.setEmail(normalizeEmail(request.getEmail()));
             user.setPasswordHash(passwordEncoder.encode(password));
             user.setFirstName(request.getName());
             user.setRole(UserRole.STUDENT);
@@ -307,11 +407,12 @@ public class StudentService {
             }
             if (student.getUserId() != null) {
                 User user = userRepository.findById(student.getUserId()).orElseThrow();
-                if (!request.getEmail().equalsIgnoreCase(user.getEmail())
-                    && userRepository.existsByEmailAndTenantId(request.getEmail(), tenantId)) {
+                if (!normalizeEmail(request.getEmail()).equalsIgnoreCase(user.getEmail())
+                    && userRepository.existsByEmailIgnoreCaseAndTenantId(
+                        normalizeEmail(request.getEmail()), tenantId)) {
                     throw new ConflictException("Email already exists: " + request.getEmail());
                 }
-                user.setEmail(request.getEmail());
+                user.setEmail(normalizeEmail(request.getEmail()));
                 if (request.getPassword() != null && !request.getPassword().isBlank()) {
                     if (request.getPassword().length() < 6) {
                         throw new ConflictException("Password must be at least 6 characters");
@@ -321,7 +422,8 @@ public class StudentService {
                 user.setStatus("ACTIVE");
                 userRepository.save(user);
             } else {
-                if (userRepository.existsByEmailAndTenantId(request.getEmail(), tenantId)) {
+                if (userRepository.existsByEmailIgnoreCaseAndTenantId(
+                        normalizeEmail(request.getEmail()), tenantId)) {
                     throw new ConflictException("Email already exists: " + request.getEmail());
                 }
                 String password = request.getPassword() != null && !request.getPassword().isBlank()
@@ -331,7 +433,7 @@ public class StudentService {
                 }
                 User user = new User();
                 user.setTenantId(tenantId);
-                user.setEmail(request.getEmail());
+                user.setEmail(normalizeEmail(request.getEmail()));
                 user.setPasswordHash(passwordEncoder.encode(password));
                 user.setFirstName(student.getName());
                 user.setRole(UserRole.STUDENT);

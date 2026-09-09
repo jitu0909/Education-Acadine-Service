@@ -6,6 +6,7 @@ import com.acadine.education.common.security.UserPrincipal;
 import com.acadine.education.student.dto.CreateStudentRequest;
 import com.acadine.education.student.dto.StudentAttendanceHistoryResponse;
 import com.acadine.education.student.dto.StudentResponse;
+import com.acadine.education.student.dto.UpdateMyStudentProfileRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -49,6 +50,15 @@ public class StudentController {
     public ResponseEntity<ApiResponse<StudentResponse>> getMyProfile(
             @AuthenticationPrincipal UserPrincipal principal) {
         return ResponseEntity.ok(ApiResponse.ok(studentService.getMyProfile(principal)));
+    }
+
+    @PutMapping("/me")
+    @PreAuthorize("hasRole('STUDENT')")
+    public ResponseEntity<ApiResponse<StudentResponse>> updateMyProfile(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @Valid @RequestBody UpdateMyStudentProfileRequest request) {
+        return ResponseEntity.ok(ApiResponse.ok(
+            studentService.updateMyProfile(principal, request), "Profile updated"));
     }
 
     @GetMapping("/me/attendance")

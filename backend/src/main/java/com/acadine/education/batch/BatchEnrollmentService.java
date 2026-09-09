@@ -14,7 +14,8 @@ import java.time.Instant;
 import java.util.List;
 
 /**
- * Keeps {@code students.batch_id} and {@code batch_students} in sync.
+ * Keeps {@code students.batch_id} (primary batch) and {@code batch_students} enrollments in sync.
+ * Students may be actively enrolled in multiple batches at once.
  */
 @Service
 @RequiredArgsConstructor
@@ -24,6 +25,9 @@ public class BatchEnrollmentService {
     private final BatchStudentRepository batchStudentRepository;
     private final StudentRepository studentRepository;
 
+    /**
+     * Sets the student's primary batch and replaces all enrollments with a single batch (or none).
+     */
     @Transactional
     public void syncStudentBatch(Long tenantId, Long studentId, Long batchId) {
         Student student = studentRepository.findByIdAndTenantId(studentId, tenantId)
@@ -34,22 +38,28 @@ public class BatchEnrollmentService {
                 .orElseThrow(() -> new ResourceNotFoundException("Batch", batchId));
         }
 
-        Long previousBatchId = student.getBatchId();
-        if (previousBatchId != null && !previousBatchId.equals(batchId)) {
-            batchStudentRepository.findByTenantIdAndBatchIdAndStudentId(
-                    tenantId, previousBatchId, studentId)
-                .ifPresent(bs -> {
+        batchStudentRepository.findAllByTenantIdAndStudentIdAndStatus(tenantId, studentId, "ACTIVE")
+            .forEach(bs -> {
+                if (batchId == null || !batchId.equals(bs.getBatchId())) {
                     bs.setStatus("INACTIVE");
                     batchStudentRepository.save(bs);
-                });
-        }
+                }
+            });
 
         student.setBatchId(batchId);
         studentRepository.save(student);
 
-        if (batchId == null) {
-            return;
+        if (batchId != null) {
+            addStudentToBatch(tenantId, studentId, batchId);
         }
+    }
+
+    @Transactional
+    public void addStudentToBatch(Long tenantId, Long studentId, Long batchId) {
+        studentRepository.findByIdAndTenantId(studentId, tenantId)
+            .orElseThrow(() -> new ResourceNotFoundException("Student", studentId));
+        batchRepository.findByIdAndTenantId(batchId, tenantId)
+            .orElseThrow(() -> new ResourceNotFoundException("Batch", batchId));
 
         BatchStudent enrollment = batchStudentRepository
             .findByTenantIdAndBatchIdAndStudentId(tenantId, batchId, studentId)
@@ -62,6 +72,34 @@ public class BatchEnrollmentService {
             enrollment.setEnrolledAt(Instant.now());
         }
         batchStudentRepository.save(enrollment);
+
+        Student student = studentRepository.getByIdForCurrentTenant(studentId);
+        student.setBatchId(batchId);
+        studentRepository.save(student);
+    }
+
+    @Transactional
+    public void removeStudentFromBatch(Long tenantId, Long studentId, Long batchId) {
+        batchStudentRepository.findByTenantIdAndBatchIdAndStudentId(tenantId, batchId, studentId)
+            .ifPresent(bs -> {
+                bs.setStatus("INACTIVE");
+                batchStudentRepository.save(bs);
+            });
+
+        Student student = studentRepository.findByIdAndTenantId(studentId, tenantId).orElse(null);
+        if (student == null) {
+            return;
+        }
+        if (batchId.equals(student.getBatchId())) {
+            Long replacement = batchStudentRepository
+                .findAllByTenantIdAndStudentIdAndStatus(tenantId, studentId, "ACTIVE")
+                .stream()
+                .map(BatchStudent::getBatchId)
+                .findFirst()
+                .orElse(null);
+            student.setBatchId(replacement);
+            studentRepository.save(student);
+        }
     }
 
     @Transactional
@@ -70,14 +108,15 @@ public class BatchEnrollmentService {
             .orElseThrow(() -> new ResourceNotFoundException("Batch", batchId));
 
         List<Long> targetIds = studentIds != null ? studentIds : List.of();
-        studentRepository.findAllByTenantIdAndBatchIdAndStatus(tenantId, batchId, "ACTIVE")
-            .stream()
-            .map(Student::getId)
+
+        batchStudentRepository.findAllByTenantIdAndBatchId(tenantId, batchId).stream()
+            .filter(bs -> "ACTIVE".equals(bs.getStatus()))
+            .map(BatchStudent::getStudentId)
             .filter(id -> !targetIds.contains(id))
-            .forEach(id -> syncStudentBatch(tenantId, id, null));
+            .forEach(id -> removeStudentFromBatch(tenantId, id, batchId));
 
         for (Long studentId : targetIds) {
-            syncStudentBatch(tenantId, studentId, batchId);
+            addStudentToBatch(tenantId, studentId, batchId);
         }
     }
 }

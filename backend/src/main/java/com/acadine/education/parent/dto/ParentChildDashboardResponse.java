@@ -1,5 +1,6 @@
 package com.acadine.education.parent.dto;
 
+import com.acadine.education.dashboard.dto.StudentDashboardResponse;
 import com.acadine.education.assessment.dto.ExamResultResponse;
 import com.acadine.education.assessment.dto.TopicPerformanceResponse;
 import com.acadine.education.student.dto.StudentAttendanceHistoryResponse;

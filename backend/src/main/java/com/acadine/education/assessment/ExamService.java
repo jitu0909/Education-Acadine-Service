@@ -10,7 +10,9 @@ import com.acadine.education.assessment.entity.ExamResult;
 import com.acadine.education.assessment.repository.ExamRepository;
 import com.acadine.education.assessment.repository.ExamResultRepository;
 import com.acadine.education.batch.entity.Batch;
+import com.acadine.education.batch.entity.BatchStudent;
 import com.acadine.education.batch.repository.BatchRepository;
+import com.acadine.education.batch.repository.BatchStudentRepository;
 import com.acadine.education.common.exception.ConflictException;
 import com.acadine.education.common.exception.ResourceNotFoundException;
 import com.acadine.education.common.security.BatchAccessService;
@@ -32,8 +34,10 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
@@ -44,6 +48,7 @@ public class ExamService {
     private final ExamRepository examRepository;
     private final ExamResultRepository examResultRepository;
     private final BatchRepository batchRepository;
+    private final BatchStudentRepository batchStudentRepository;
     private final SubjectRepository subjectRepository;
     private final StudentRepository studentRepository;
     private final BatchAccessService batchAccessService;
@@ -65,10 +70,10 @@ public class ExamService {
             List<Long> batchIds = batchAccessService.teacherBatchIds(principal);
             exams = exams.stream().filter(e -> batchIds.contains(e.getBatchId())).toList();
         } else if (principal.getRole() == UserRole.STUDENT) {
-            Long studentBatchId = principal.getBatchId();
+            List<Long> studentBatchIds = resolveStudentBatchIds(tenantId, principal.getStudentId(), principal.getBatchId());
             exams = exams.stream()
                 .filter(e -> "PUBLISHED".equals(e.getStatus()))
-                .filter(e -> studentBatchId != null && studentBatchId.equals(e.getBatchId()))
+                .filter(e -> studentBatchIds.contains(e.getBatchId()))
                 .toList();
         } else if (principal.getRole() == UserRole.PARENT) {
             List<Long> batchIds = resolveParentBatchIds(tenantId, principal);
@@ -132,6 +137,16 @@ public class ExamService {
             exam.setStatus(request.getStatus());
         }
         return toExamResponse(examRepository.save(exam), tenantId);
+    }
+
+    @Transactional
+    public void deleteExam(Long id, UserPrincipal principal) {
+        Exam exam = examRepository.getByIdForCurrentTenant(id);
+        assertCanManageExam(principal, exam);
+        Long tenantId = exam.getTenantId();
+        examResultRepository.deleteAll(
+            examResultRepository.findAllByTenantIdAndTestIdOrderByCreatedAtDesc(tenantId, id));
+        examRepository.delete(exam);
     }
 
     @Transactional
@@ -206,18 +221,70 @@ public class ExamService {
     public List<ExamResultResponse> listStudentResults(UserPrincipal principal, Long studentId) {
         assertCanViewStudentResults(principal, studentId);
         Long tenantId = examRepository.requireTenantId();
-        List<ExamResult> results = examResultRepository
-            .findAllByTenantIdAndStudentIdOrderByCreatedAtDesc(tenantId, studentId);
 
-        return results.stream()
+        List<ExamResult> scoredResults = examResultRepository
+            .findAllByTenantIdAndStudentIdOrderByCreatedAtDesc(tenantId, studentId)
+            .stream()
             .filter(r -> "PUBLISHED".equals(r.getStatus()))
-            .map(r -> {
-                Exam exam = examRepository.findByIdAndTenantId(r.getTestId(), tenantId)
-                    .orElse(null);
-                return exam != null ? toResultResponse(r, exam, tenantId) : null;
-            })
-            .filter(r -> r != null)
             .toList();
+
+        Map<Long, ExamResult> resultByTestId = new HashMap<>();
+        for (ExamResult result : scoredResults) {
+            resultByTestId.putIfAbsent(result.getTestId(), result);
+        }
+
+        Long primaryBatchId = principal.getRole() == UserRole.STUDENT ? principal.getBatchId() : null;
+        List<Long> batchIds = resolveStudentBatchIds(tenantId, studentId, primaryBatchId);
+        if (batchIds.isEmpty()) {
+            return scoredResults.stream()
+                .map(r -> {
+                    Exam exam = examRepository.findByIdAndTenantId(r.getTestId(), tenantId).orElse(null);
+                    return exam != null ? toResultResponse(r, exam, tenantId) : null;
+                })
+                .filter(r -> r != null)
+                .toList();
+        }
+
+        List<Exam> publishedExams = examRepository.findAllByTenantIdOrderByCreatedAtDesc(tenantId).stream()
+            .filter(e -> "PUBLISHED".equals(e.getStatus()))
+            .filter(e -> batchIds.contains(e.getBatchId()))
+            .toList();
+
+        Set<Long> includedTestIds = new HashSet<>();
+        List<ExamResultResponse> responses = new ArrayList<>();
+
+        for (Exam exam : publishedExams) {
+            long resultCount = examResultRepository.countByTenantIdAndTestId(tenantId, exam.getId());
+            ExamResult existing = resultByTestId.get(exam.getId());
+            if (existing != null) {
+                responses.add(toResultResponse(existing, exam, tenantId));
+                includedTestIds.add(exam.getId());
+            } else if (resultCount > 0) {
+                responses.add(ExamResultResponse.builder()
+                    .testId(exam.getId())
+                    .testTitle(exam.getTitle())
+                    .topic(exam.getTopic())
+                    .studentId(studentId)
+                    .maxMarks(exam.getMaxMarks())
+                    .status("MISSED")
+                    .outcome("MISSED")
+                    .createdAt(exam.getCreatedAt())
+                    .build());
+                includedTestIds.add(exam.getId());
+            }
+        }
+
+        for (ExamResult result : scoredResults) {
+            if (includedTestIds.contains(result.getTestId())) {
+                continue;
+            }
+            Exam exam = examRepository.findByIdAndTenantId(result.getTestId(), tenantId).orElse(null);
+            if (exam != null) {
+                responses.add(toResultResponse(result, exam, tenantId));
+            }
+        }
+
+        return responses;
     }
 
     public List<TopicPerformanceResponse> weakTopics(UserPrincipal principal, Long studentId) {
@@ -263,6 +330,28 @@ public class ExamService {
         }
         topics.sort((a, b) -> a.getAveragePercentage().compareTo(b.getAveragePercentage()));
         return topics;
+    }
+
+    private List<Long> resolveStudentBatchIds(Long tenantId, Long studentId, Long primaryBatchId) {
+        if (studentId == null) {
+            return primaryBatchId != null ? List.of(primaryBatchId) : List.of();
+        }
+        List<Long> batchIds = batchStudentRepository
+            .findAllByTenantIdAndStudentIdAndStatus(tenantId, studentId, "ACTIVE")
+            .stream()
+            .map(BatchStudent::getBatchId)
+            .distinct()
+            .toList();
+        if (!batchIds.isEmpty()) {
+            return batchIds;
+        }
+        if (primaryBatchId != null) {
+            return List.of(primaryBatchId);
+        }
+        return studentRepository.findByIdAndTenantId(studentId, tenantId)
+            .map(Student::getBatchId)
+            .map(List::of)
+            .orElse(List.of());
     }
 
     private List<Long> resolveParentBatchIds(Long tenantId, UserPrincipal principal) {
@@ -366,6 +455,7 @@ public class ExamService {
             .grade(result.getGrade())
             .remarks(result.getRemarks())
             .status(result.getStatus())
+            .outcome("SCORED")
             .createdAt(result.getCreatedAt())
             .publicReportToken(result.getPublicReportToken())
             .answerSheetUrl(result.getAnswerSheetUrl())

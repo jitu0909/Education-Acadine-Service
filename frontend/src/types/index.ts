@@ -169,26 +169,55 @@ export interface StudentDashboard {
   courseName?: string;
   courseDescription?: string;
   teacherName?: string;
+  teacherEmail?: string;
+  teacherMobile?: string;
   presentCount: number;
   absentCount: number;
+  lateCount?: number;
+  classmateCount?: number;
   noticeCount: number;
   pendingFeeCount?: number;
   pendingFeeBalance?: number;
   subjects?: { id: number; name: string; description?: string }[];
+  batches?: {
+    id: number;
+    name?: string;
+    courseName?: string;
+    teacherName?: string;
+    primary?: boolean;
+  }[];
   recentNotices: {
     id: number;
     title: string;
     publishedAt?: string;
+  }[];
+  upcomingExams?: {
+    id: number;
+    title: string;
+    topic?: string;
+    batchName?: string;
+    scheduledAt?: string;
+    maxMarks?: number;
   }[];
 }
 
 export interface StudentAttendanceHistory {
   batchId?: number;
   batchName?: string;
-  records: { date: string; status: string }[];
+  records: { date: string; status: string; batchId?: number; batchName?: string }[];
   presentCount: number;
   absentCount: number;
   lateCount: number;
+  batches?: {
+    batchId?: number;
+    batchName?: string;
+    courseId?: number;
+    courseName?: string;
+    records: { date: string; status: string; batchId?: number; batchName?: string }[];
+    presentCount: number;
+    absentCount: number;
+    lateCount: number;
+  }[];
 }
 
 export interface SuperAdminDashboard {
@@ -218,6 +247,7 @@ export interface BatchAttendance {
   records: AttendanceRecord[];
   presentCount: number;
   absentCount: number;
+  lateCount: number;
 }
 
 export interface Notice {
@@ -268,6 +298,29 @@ export interface FeePayment {
   transactionRef?: string;
   paidAt?: string;
   status: string;
+}
+
+export interface RecurringFeePlan {
+  id: number;
+  studentId: number;
+  studentName?: string;
+  title: string;
+  amount: number;
+  dueDayOfMonth: number;
+  status: string;
+  lastGeneratedPeriod?: string;
+  createdAt?: string;
+}
+
+export interface GenerateMonthlyFeesResult {
+  period: string;
+  feesCreated: number;
+}
+
+export interface BulkImportResult {
+  importedCount: number;
+  skippedCount: number;
+  errors: string[];
 }
 
 export interface Assignment {
@@ -332,6 +385,7 @@ export interface ExamResult {
   grade?: string;
   remarks?: string;
   status: string;
+  outcome?: string;
   publicReportToken?: string;
   answerSheetUrl?: string;
   publicReportUrl?: string;

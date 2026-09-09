@@ -52,13 +52,13 @@ public class NotificationService {
     private String publicBaseUrl;
 
     @Value("${app.email.provider:log}")
-    private String emailProvider;
+    private String configuredEmailProvider;
 
     @Value("${app.email.from:}")
     private String emailFrom;
 
     @Value("${app.sms.provider:log}")
-    private String smsProvider;
+    private String configuredSmsProvider;
 
     public List<NotificationResponse> listForUser(Long tenantId, Long userId) {
         return notificationRepository.findAllByTenantIdAndUserIdOrderByCreatedAtDesc(tenantId, userId)
@@ -319,12 +319,12 @@ public class NotificationService {
     }
 
     private boolean isServerEmailConfigured() {
-        return !"log".equalsIgnoreCase(emailProvider)
+        return !"log".equalsIgnoreCase(configuredEmailProvider)
             && emailFrom != null
             && !emailFrom.isBlank();
     }
 
     private boolean isServerSmsConfigured() {
-        return !"log".equalsIgnoreCase(smsProvider);
+        return !"log".equalsIgnoreCase(configuredSmsProvider);
     }
 }

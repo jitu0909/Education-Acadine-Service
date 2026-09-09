@@ -2,8 +2,10 @@
 
 import { Logo } from "@/components/brand/Logo";
 import { AnimatedIcon } from "@/components/ui/AnimatedIcon";
+import { Modal } from "@/components/ui/Modal";
 import { NAV_ICON_TONE } from "@/lib/ui-theme";
 import { cn } from "@/lib/utils";
+import { api } from "@/services/api";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { NavItem, UserRole } from "@/types";
@@ -26,7 +28,10 @@ import {
   BarChart3,
   Heart,
   X,
+  Phone,
+  Mail,
 } from "lucide-react";
+import { useState } from "react";
 
 const iconMap: Record<string, LucideIcon> = {
   dashboard: LayoutDashboard,
@@ -65,6 +70,25 @@ export function Sidebar({
   onClose,
 }: SidebarProps) {
   const pathname = usePathname();
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [helpLoading, setHelpLoading] = useState(false);
+  const [contact, setContact] = useState<{ name: string; phone?: string; email?: string } | null>(
+    null
+  );
+
+  const openHelp = async () => {
+    setHelpOpen(true);
+    if (contact) return;
+    setHelpLoading(true);
+    try {
+      const data = await api.getInstituteContact();
+      setContact(data);
+    } catch {
+      setContact({ name: tenantName ?? "Your institute" });
+    } finally {
+      setHelpLoading(false);
+    }
+  };
 
   return (
     <aside
@@ -136,11 +160,51 @@ export function Sidebar({
       </nav>
 
       <div className="border-t border-border p-4">
-        <div className="rounded-lg border border-sky-100 bg-white px-4 py-3">
-          <p className="text-[10px] font-semibold uppercase tracking-wide text-sky-700/80">Need help?</p>
+        <button
+          type="button"
+          onClick={openHelp}
+          className="w-full rounded-lg border border-sky-100 bg-white px-4 py-3 text-left transition-colors hover:border-sky-200 hover:bg-sky-50/50"
+        >
+          <p className="text-[10px] font-semibold uppercase tracking-wide text-sky-700/80">
+            Need help?
+          </p>
           <p className="mt-0.5 text-sm font-medium text-foreground">Contact your institute admin</p>
-        </div>
+        </button>
       </div>
+
+      <Modal open={helpOpen} onClose={() => setHelpOpen(false)} title="Institute contact">
+        <div className="space-y-4 text-sm">
+          {helpLoading ? (
+            <p className="text-muted-foreground">Loading contact details...</p>
+          ) : (
+            <>
+              <p className="font-medium text-foreground">{contact?.name ?? tenantName ?? "Your institute"}</p>
+              {contact?.phone ? (
+                <a
+                  href={`tel:${contact.phone.replace(/\s/g, "")}`}
+                  className="flex items-center gap-2 text-foreground hover:text-primary"
+                >
+                  <Phone className="h-4 w-4 shrink-0 text-muted-foreground" />
+                  {contact.phone}
+                </a>
+              ) : (
+                <p className="text-muted-foreground">Phone number not set by institute.</p>
+              )}
+              {contact?.email ? (
+                <a
+                  href={`mailto:${contact.email}`}
+                  className="flex items-center gap-2 text-foreground hover:text-primary"
+                >
+                  <Mail className="h-4 w-4 shrink-0 text-muted-foreground" />
+                  {contact.email}
+                </a>
+              ) : (
+                <p className="text-muted-foreground">Email not set by institute.</p>
+              )}
+            </>
+          )}
+        </div>
+      </Modal>
     </aside>
   );
 }

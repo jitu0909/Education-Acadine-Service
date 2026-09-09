@@ -1,9 +1,14 @@
 "use client";
 
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
+import { InstituteContactCard } from "@/components/dashboard/InstituteContactCard";
 import { AuthLoadingScreen } from "@/components/ui/AppLoadingShell";
+import { Button } from "@/components/ui/Button";
+import { FormAlert } from "@/components/ui/FormAlert";
+import { Input } from "@/components/ui/Input";
 import { StatCard } from "@/components/ui/StatCard";
 import { useAuth } from "@/hooks/useAuth";
+import { getApiErrorMessage } from "@/lib/validation";
 import { api } from "@/services/api";
 import type { Student, StudentDashboard } from "@/types";
 import { BookOpen, GraduationCap, Layers, Users } from "lucide-react";
@@ -15,6 +20,10 @@ export default function MyBatchPage() {
   const router = useRouter();
   const [profile, setProfile] = useState<Student | null>(null);
   const [dashboard, setDashboard] = useState<StudentDashboard | null>(null);
+  const [mobile, setMobile] = useState("");
+  const [savingMobile, setSavingMobile] = useState(false);
+  const [mobileMessage, setMobileMessage] = useState("");
+  const [mobileVariant, setMobileVariant] = useState<"error" | "success">("success");
 
   useEffect(() => {
     if (!loading && !user) router.replace("/login");
@@ -23,10 +32,30 @@ export default function MyBatchPage() {
 
   useEffect(() => {
     if (user?.role === "STUDENT") {
-      api.getMyProfile().then(setProfile).catch(console.error);
+      api.getMyProfile().then((p) => {
+        setProfile(p);
+        setMobile(p.mobile ?? "");
+      }).catch(console.error);
       api.getStudentDashboard().then(setDashboard).catch(console.error);
     }
   }, [user]);
+
+  const handleSaveMobile = async () => {
+    setMobileMessage("");
+    setSavingMobile(true);
+    try {
+      const updated = await api.updateMyProfile({ mobile: mobile.trim() });
+      setProfile(updated);
+      setMobile(updated.mobile ?? "");
+      setMobileVariant("success");
+      setMobileMessage("Mobile number saved.");
+    } catch (err) {
+      setMobileVariant("error");
+      setMobileMessage(getApiErrorMessage(err, "Failed to save mobile number"));
+    } finally {
+      setSavingMobile(false);
+    }
+  };
 
   if (loading || !user || user.role !== "STUDENT") return <AuthLoadingScreen />;
 
@@ -36,7 +65,12 @@ export default function MyBatchPage() {
         <StatCard label="Batch" value={dashboard?.batchName ?? "—"} icon={Layers} theme="violet" />
         <StatCard label="Course" value={dashboard?.courseName ?? "—"} icon={BookOpen} theme="blue" />
         <StatCard label="Teacher" value={dashboard?.teacherName ?? "—"} icon={GraduationCap} theme="indigo" />
-        <StatCard label="Classmates" value="—" icon={Users} theme="emerald" />
+        <StatCard
+          label="Classmates"
+          value={dashboard?.classmateCount ?? 0}
+          icon={Users}
+          theme="emerald"
+        />
       </div>
 
       <div className="bento-card mt-6">
@@ -55,10 +89,6 @@ export default function MyBatchPage() {
             <dd className="font-medium">{dashboard?.courseName ?? "—"}</dd>
           </div>
           <div>
-            <dt className="text-muted-foreground">Mobile</dt>
-            <dd className="font-medium">{profile?.mobile ?? "—"}</dd>
-          </div>
-          <div>
             <dt className="text-muted-foreground">Admission date</dt>
             <dd className="font-medium">{profile?.admissionDate ?? "—"}</dd>
           </div>
@@ -66,6 +96,68 @@ export default function MyBatchPage() {
         {dashboard?.courseDescription && (
           <p className="mt-4 text-sm text-muted-foreground">{dashboard.courseDescription}</p>
         )}
+      </div>
+
+      <div className="bento-card mt-6">
+        <h3 className="font-display text-base font-bold">My batches</h3>
+        <p className="mt-1 text-sm text-muted-foreground">
+          All batches you are enrolled in at this institute.
+        </p>
+        {(dashboard?.batches?.length ?? 0) > 0 ? (
+          <ul className="mt-4 space-y-3">
+            {dashboard?.batches?.map((batch) => (
+              <li
+                key={batch.id}
+                className="rounded-xl border border-border px-4 py-3 text-sm"
+              >
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="font-medium">{batch.name ?? `Batch #${batch.id}`}</p>
+                  {batch.primary ? (
+                    <span className="rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-semibold uppercase text-sky-800">
+                      Primary
+                    </span>
+                  ) : null}
+                </div>
+                {batch.courseName ? (
+                  <p className="mt-1 text-muted-foreground">Course: {batch.courseName}</p>
+                ) : null}
+                {batch.teacherName ? (
+                  <p className="text-muted-foreground">Teacher: {batch.teacherName}</p>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="mt-4 text-sm text-muted-foreground">
+            {dashboard?.batchName ?? "Not assigned to a batch yet"}
+          </p>
+        )}
+      </div>
+
+      <InstituteContactCard
+        className="mt-6"
+        teacherName={dashboard?.teacherName}
+        teacherEmail={dashboard?.teacherEmail}
+        teacherMobile={dashboard?.teacherMobile}
+      />
+
+      <div className="bento-card mt-6 max-w-xl">
+        <h3 className="font-display text-base font-bold">My contact number</h3>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Add or update your mobile number for institute records.
+        </p>
+        <div className="mt-4 space-y-3">
+          <FormAlert message={mobileMessage} variant={mobileVariant} />
+          <Input
+            label="Mobile"
+            value={mobile}
+            onChange={(e) => setMobile(e.target.value)}
+            placeholder="Enter your mobile number"
+          />
+          <Button onClick={handleSaveMobile} disabled={savingMobile}>
+            {savingMobile ? "Saving..." : "Save Mobile"}
+          </Button>
+        </div>
       </div>
 
       {(dashboard?.subjects?.length ?? 0) > 0 && (

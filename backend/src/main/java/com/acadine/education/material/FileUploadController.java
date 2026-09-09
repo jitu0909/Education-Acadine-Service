@@ -37,6 +37,11 @@ public class FileUploadController {
                 .body(ApiResponse.error("VALIDATION", "File is empty"));
         }
         String original = file.getOriginalFilename() != null ? file.getOriginalFilename() : "file";
+        String lower = original.toLowerCase(java.util.Locale.ROOT);
+        if (!isAllowedStudyMaterialFile(lower, file.getContentType())) {
+            return ResponseEntity.badRequest()
+                .body(ApiResponse.error("VALIDATION", "Only PDF and image files (PNG, JPG, JPEG, GIF, WEBP) are allowed"));
+        }
         String ext = original.contains(".") ? original.substring(original.lastIndexOf('.')) : "";
         String stored = UUID.randomUUID() + ext;
         Path dir = Paths.get(uploadPath);
@@ -46,5 +51,25 @@ public class FileUploadController {
         String url = "/api/v1/files/" + stored;
         return ResponseEntity.status(HttpStatus.CREATED)
             .body(ApiResponse.ok(Map.of("url", url, "fileName", original), "File uploaded"));
+    }
+
+    private boolean isAllowedStudyMaterialFile(String filename, String contentType) {
+        if (filename.endsWith(".pdf")
+            || filename.endsWith(".png")
+            || filename.endsWith(".jpg")
+            || filename.endsWith(".jpeg")
+            || filename.endsWith(".gif")
+            || filename.endsWith(".webp")) {
+            return true;
+        }
+        if (contentType == null) {
+            return false;
+        }
+        String type = contentType.toLowerCase(java.util.Locale.ROOT);
+        return type.equals("application/pdf")
+            || type.startsWith("image/png")
+            || type.startsWith("image/jpeg")
+            || type.startsWith("image/gif")
+            || type.startsWith("image/webp");
     }
 }

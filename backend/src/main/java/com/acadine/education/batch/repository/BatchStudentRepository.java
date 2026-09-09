@@ -15,4 +15,7 @@ public interface BatchStudentRepository extends TenantAwareRepository<BatchStude
 
     boolean existsByTenantIdAndBatchIdAndStudentId(
         Long tenantId, Long batchId, Long studentId);
+
+    List<BatchStudent> findAllByTenantIdAndStudentIdAndStatus(
+        Long tenantId, Long studentId, String status);
 }

@@ -1,13 +1,14 @@
 "use client";
 
 import { ProgressRing } from "@/components/dashboard/ProgressRing";
+import { InstituteContactCard } from "@/components/dashboard/InstituteContactCard";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { AuthLoadingScreen } from "@/components/ui/AppLoadingShell";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { PanelCard } from "@/components/ui/PanelCard";
 import { DashboardSkeleton } from "@/components/ui/Skeleton";
 import { StatCard } from "@/components/ui/StatCard";
-import { Badge, PageHeader, Table, TableCell, TableRow } from "@/components/ui/Table";
+import { Badge, Table, TableCell, TableRow } from "@/components/ui/Table";
 import { TopicBar } from "@/components/ui/TopicBar";
 import { useRequireAuth } from "@/hooks/useRequireAuth";
 import { getApiErrorMessage } from "@/lib/validation";
@@ -56,23 +57,33 @@ export default function MyChildPage() {
   if (loading || !user) return <AuthLoadingScreen />;
 
   const totalDays = dashboard
-    ? dashboard.attendance.presentCount + dashboard.attendance.absentCount
+    ? dashboard.attendance.presentCount +
+      dashboard.attendance.lateCount +
+      dashboard.attendance.absentCount
+    : 0;
+  const attended = dashboard
+    ? dashboard.attendance.presentCount + dashboard.attendance.lateCount
     : 0;
   const attendanceRate =
-    dashboard && totalDays > 0
-      ? Math.round((dashboard.attendance.presentCount / totalDays) * 100)
-      : 0;
+    dashboard && totalDays > 0 ? Math.round((attended / totalDays) * 100) : 0;
+  const weakTopics = dashboard?.topicPerformance.filter((t) => t.weak) ?? [];
+  const weakTopicSummary =
+    weakTopics.length > 0
+      ? weakTopics.map((t) => t.topic).join(", ")
+      : null;
 
   return (
     <DashboardLayout
-      title="My Child"
-      subtitle={dashboard ? `${dashboard.studentName} · ${dashboard.batchName ?? "No batch"}` : undefined}
+      title={dashboard?.studentName ?? "My Child"}
+      subtitle={
+        dashboard
+          ? `My Child · ${dashboard.batchName ?? "No batch"}`
+          : "Parent dashboard"
+      }
     >
-      <PageHeader
-        iconKey="mychild"
-        title="Child Overview"
-        description="Attendance, fees, test results, and growth areas"
-      />
+      <p className="mb-5 text-sm text-muted-foreground">
+        Attendance, fees, test results, and areas to improve
+      </p>
 
       {pageLoading ? (
         <DashboardSkeleton statCount={4} />
@@ -162,12 +173,18 @@ export default function MyChildPage() {
           <div className="mt-6 grid gap-4 lg:grid-cols-3">
             {dashboard.topicPerformance.length > 0 && (
               <PanelCard className="lg:col-span-2" hover={false}>
-                <div className="flex items-center gap-2">
-                  <h3 className="font-display text-base font-bold">Growth & Weak Areas</h3>
-                  {dashboard.weakTopicCount > 0 && (
-                    <Badge variant="warning">{dashboard.weakTopicCount} need focus</Badge>
-                  )}
-                </div>
+                <h3 className="font-display text-base font-bold">Topic performance</h3>
+                {weakTopicSummary ? (
+                  <p className="mt-2 text-sm text-muted-foreground">
+                    <span className="font-medium text-foreground">{dashboard.studentName}</span> can
+                    improve in:{" "}
+                    <span className="font-medium text-foreground">{weakTopicSummary}</span>
+                  </p>
+                ) : (
+                  <p className="mt-2 text-sm text-muted-foreground">
+                    All tracked topics are above 60% — keep up the good work.
+                  </p>
+                )}
                 <div className="mt-4 space-y-3">
                   {dashboard.topicPerformance.map((t) => (
                     <TopicBar
@@ -175,16 +192,11 @@ export default function MyChildPage() {
                       topic={t.topic}
                       pct={Number(t.averagePercentage)}
                       weak={t.weak}
+                      showWeakHint={false}
                       animated
                     />
                   ))}
                 </div>
-                {dashboard.weakTopicCount > 0 && (
-                  <p className="mt-4 flex items-start gap-2 text-sm text-amber-700">
-                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-                    Topics below 60% average — encourage revision in these areas.
-                  </p>
-                )}
               </PanelCard>
             )}
 
@@ -208,19 +220,30 @@ export default function MyChildPage() {
                 emptyIcon={TrendingUp}
                 emptyTone="emerald"
               >
-                {dashboard.recentResults.map((r) => (
-                  <TableRow key={r.id}>
-                    <TableCell className="font-medium">{r.testTitle}</TableCell>
-                    <TableCell>{r.topic || "—"}</TableCell>
-                    <TableCell>
-                      {r.marksObtained}/{r.maxMarks} ({r.percentage}%)
-                    </TableCell>
-                    <TableCell>{r.grade || "—"}</TableCell>
-                  </TableRow>
-                ))}
+                {dashboard.recentResults.map((r) => {
+                  const missed = r.outcome === "MISSED" || r.status === "MISSED";
+                  return (
+                    <TableRow key={`${r.testId}-${r.id ?? "missed"}`}>
+                      <TableCell className="font-medium">{r.testTitle}</TableCell>
+                      <TableCell>{r.topic || "—"}</TableCell>
+                      <TableCell>
+                        {missed ? (
+                          <Badge variant="warning">Test missed</Badge>
+                        ) : (
+                          <>
+                            {r.marksObtained}/{r.maxMarks} ({r.percentage}%)
+                          </>
+                        )}
+                      </TableCell>
+                      <TableCell>{missed ? "—" : r.grade || "—"}</TableCell>
+                    </TableRow>
+                  );
+                })}
               </Table>
             </div>
           </PanelCard>
+
+          <InstituteContactCard className="mt-6" />
         </>
       )}
     </DashboardLayout>

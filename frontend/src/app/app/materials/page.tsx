@@ -9,17 +9,10 @@ import { PageHeader, Table, TableCell, TableRow, tableActionClass } from "@/comp
 import { useAuth } from "@/hooks/useAuth";
 import { api } from "@/services/api";
 import type { Batch, Course, StudyMaterial, Subject } from "@/types";
+import { normalizeStoredFileUrl, openAuthenticatedFile } from "@/lib/file-url";
 import { ExternalLink, Pencil, Plus, Trash2 } from "lucide-react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080";
-
-function resolveFileUrl(url: string) {
-  if (url.startsWith("http://") || url.startsWith("https://")) return url;
-  return `${API_BASE}${url.startsWith("/") ? url : `/${url}`}`;
-}
 
 export default function MaterialsPage() {
   const { user, loading } = useAuth();
@@ -96,7 +89,7 @@ export default function MaterialsPage() {
     setUploading(true);
     try {
       const uploaded = await api.uploadFile(file);
-      setForm((prev) => ({ ...prev, fileUrl: resolveFileUrl(uploaded.url) }));
+      setForm((prev) => ({ ...prev, fileUrl: normalizeStoredFileUrl(uploaded.url) }));
     } catch (err) {
       alert(err instanceof Error ? err.message : "Upload failed");
     } finally {
@@ -105,15 +98,23 @@ export default function MaterialsPage() {
   };
 
   const handleSubmit = async () => {
+    if (!form.title.trim()) {
+      alert("Title is required");
+      return;
+    }
+    if (!form.fileUrl.trim()) {
+      alert("Upload a PDF/image or paste a file URL");
+      return;
+    }
     setSubmitting(true);
     try {
       const payload = {
-        title: form.title,
+        title: form.title.trim(),
         description: form.description || null,
         courseId: form.courseId ? Number(form.courseId) : null,
         subjectId: form.subjectId ? Number(form.subjectId) : null,
         batchId: form.batchId ? Number(form.batchId) : null,
-        fileUrl: form.fileUrl,
+        fileUrl: normalizeStoredFileUrl(form.fileUrl),
       };
       if (editing) await api.updateMaterial(editing.id, payload);
       else await api.createMaterial(payload);
@@ -142,7 +143,7 @@ export default function MaterialsPage() {
         title="Study Material"
         description={
           isAdminOrTeacher
-            ? "Upload notes, PDFs, and resources for students"
+            ? "Upload PDFs, images, and resources for students"
             : "Notes and resources shared by your teachers"
         }
         action={
@@ -174,14 +175,17 @@ export default function MaterialsPage() {
             <TableCell>{m.subjectName || "—"}</TableCell>
             <TableCell>{m.batchName || "All"}</TableCell>
             <TableCell>
-              <Link
-                href={resolveFileUrl(m.fileUrl)}
-                target="_blank"
-                rel="noopener noreferrer"
+              <button
+                type="button"
+                onClick={() =>
+                  openAuthenticatedFile(m.fileUrl).catch((err) =>
+                    alert(err instanceof Error ? err.message : "Could not open file")
+                  )
+                }
                 className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
               >
                 Open <ExternalLink className="h-3 w-3" />
-              </Link>
+              </button>
             </TableCell>
             {isAdminOrTeacher && (
               <TableCell>
@@ -255,11 +259,11 @@ export default function MaterialsPage() {
             />
             <div className="space-y-1.5">
               <label className="block text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                Upload PDF
+                Upload PDF or image
               </label>
               <input
                 type="file"
-                accept=".pdf,application/pdf"
+                accept=".pdf,application/pdf,.png,.jpg,.jpeg,.gif,.webp,image/*"
                 onChange={(e) => handleFileUpload(e.target.files?.[0] ?? null)}
                 className="block w-full text-sm"
               />
@@ -269,7 +273,7 @@ export default function MaterialsPage() {
               label="File URL"
               value={form.fileUrl}
               onChange={(e) => setForm({ ...form, fileUrl: e.target.value })}
-              placeholder="Upload a PDF or paste a public link"
+              placeholder="Upload a PDF/image or paste a public link"
             />
           </div>
         </Modal>

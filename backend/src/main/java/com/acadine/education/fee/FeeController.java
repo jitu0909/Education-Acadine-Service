@@ -3,9 +3,12 @@ package com.acadine.education.fee;
 import com.acadine.education.common.dto.ApiResponse;
 import com.acadine.education.common.security.UserPrincipal;
 import com.acadine.education.fee.dto.CreateFeeRequest;
+import com.acadine.education.fee.dto.CreateRecurringFeePlanRequest;
 import com.acadine.education.fee.dto.FeeResponse;
+import com.acadine.education.fee.dto.GenerateMonthlyFeesResponse;
 import com.acadine.education.fee.dto.PaymentResponse;
 import com.acadine.education.fee.dto.RecordPaymentRequest;
+import com.acadine.education.fee.dto.RecurringFeePlanResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -29,6 +32,7 @@ import java.util.List;
 public class FeeController {
 
     private final FeeService feeService;
+    private final RecurringFeeService recurringFeeService;
 
     @GetMapping
     @PreAuthorize("hasAnyRole('INSTITUTE_ADMIN', 'STUDENT')")
@@ -37,6 +41,30 @@ public class FeeController {
             @RequestParam(required = false) Long studentId,
             @RequestParam(required = false) String status) {
         return ResponseEntity.ok(ApiResponse.ok(feeService.list(principal, studentId, status)));
+    }
+
+    @GetMapping("/recurring-plans")
+    @PreAuthorize("hasRole('INSTITUTE_ADMIN')")
+    public ResponseEntity<ApiResponse<List<RecurringFeePlanResponse>>> listRecurringPlans() {
+        return ResponseEntity.ok(ApiResponse.ok(recurringFeeService.listPlans()));
+    }
+
+    @PostMapping("/recurring-plans")
+    @PreAuthorize("hasRole('INSTITUTE_ADMIN')")
+    public ResponseEntity<ApiResponse<List<RecurringFeePlanResponse>>> createRecurringPlans(
+            @Valid @RequestBody CreateRecurringFeePlanRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+            .body(ApiResponse.ok(
+                recurringFeeService.createPlans(request),
+                "Monthly recurring fee plan saved"));
+    }
+
+    @PostMapping("/recurring-plans/generate")
+    @PreAuthorize("hasRole('INSTITUTE_ADMIN')")
+    public ResponseEntity<ApiResponse<GenerateMonthlyFeesResponse>> generateMonthlyFees() {
+        return ResponseEntity.ok(ApiResponse.ok(
+            recurringFeeService.generateForCurrentTenant(java.time.YearMonth.now()),
+            "Monthly fees generated"));
     }
 
     @GetMapping("/{id}")

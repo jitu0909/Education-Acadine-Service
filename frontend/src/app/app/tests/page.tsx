@@ -20,16 +20,18 @@ import {
 import { publicReportShareUrl } from "@/lib/report-url";
 import { api } from "@/services/api";
 import type { Batch, Course, Exam, Student, Subject } from "@/types";
-import { Pencil, Plus } from "lucide-react";
+import { Pencil, Plus, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 function validateCreateExam(form: {
+  courseId: string;
   batchId: string;
   title: string;
   maxMarks: string;
 }): FieldErrors {
   const errors: FieldErrors = {};
+  if (!form.courseId) errors.courseId = "Please select a course";
   if (!form.batchId) errors.batchId = "Please select a batch";
   const titleError = validateRequired(form.title, "Test title");
   if (titleError) errors.title = titleError;
@@ -258,6 +260,16 @@ export default function TestsPage() {
     }
   };
 
+  const handleDelete = async (exam: Exam) => {
+    if (!window.confirm(`Delete "${exam.title}"? This also removes uploaded marks.`)) return;
+    try {
+      await api.deleteExam(exam.id);
+      load();
+    } catch (err) {
+      alert(getApiErrorMessage(err, "Failed to delete test"));
+    }
+  };
+
   const handleSaveResults = async () => {
     if (!selectedExam) return;
 
@@ -347,6 +359,10 @@ export default function TestsPage() {
                 )}
                 <Button size="sm" onClick={() => openResults(exam)}>
                   Upload Marks
+                </Button>
+                <Button size="sm" variant="secondary" onClick={() => handleDelete(exam)}>
+                  <Trash2 className="mr-1 h-3 w-3" />
+                  Delete
                 </Button>
               </div>
             </TableCell>

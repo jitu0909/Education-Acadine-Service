@@ -22,9 +22,9 @@ import {
 } from "@/lib/validation";
 import { api } from "@/services/api";
 import type { Batch, Student } from "@/types";
-import { Pencil, Plus, Trash2, Users } from "lucide-react";
+import { Pencil, Plus, Trash2, Upload, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 function validateStudentForm(
   form: {
@@ -68,6 +68,11 @@ function validateStudentForm(
     }
   }
 
+  if (editing?.hasLogin && form.password.trim()) {
+    const passwordError = validateMinLength(form.password, 6, "Password");
+    if (passwordError) errors.password = passwordError;
+  }
+
   return errors;
 }
 
@@ -108,6 +113,7 @@ export default function StudentsPage() {
   const [formMessage, setFormMessage] = useState("");
   const [parentErrors, setParentErrors] = useState<FieldErrors>({});
   const [parentMessage, setParentMessage] = useState("");
+  const importInputRef = useRef<HTMLInputElement>(null);
   const [form, setForm] = useState({
     name: "",
     mobile: "",
@@ -135,6 +141,19 @@ export default function StudentsPage() {
   const handleSearch = () => {
     setPage(0);
     load(0, search);
+  };
+
+  const handleImportStudents = async (file: File | null) => {
+    if (!file) return;
+    try {
+      const result = await api.importStudents(file);
+      const detail =
+        result.errors.length > 0 ? `\n\n${result.errors.slice(0, 5).join("\n")}` : "";
+      alert(`Imported ${result.importedCount} student(s). Skipped ${result.skippedCount}.${detail}`);
+      load();
+    } catch (err) {
+      alert(getApiErrorMessage(err, "Student import failed"));
+    }
   };
 
   const openCreate = () => {
@@ -207,8 +226,12 @@ export default function StudentsPage() {
       )
     )
       return;
-    await api.deactivateStudent(id);
-    load();
+    try {
+      await api.deactivateStudent(id);
+      load();
+    } catch (err) {
+      alert(getApiErrorMessage(err, "Failed to deactivate student"));
+    }
   };
 
   const handlePermanentDelete = async (id: number, name: string) => {
@@ -218,16 +241,30 @@ export default function StudentsPage() {
     if (!confirmed) return;
     const typed = prompt('Type DELETE to confirm permanent deletion:');
     if (typed !== "DELETE") return;
-    await api.permanentDeleteStudent(id);
-    load();
+    try {
+      await api.permanentDeleteStudent(id);
+      load();
+    } catch (err) {
+      alert(getApiErrorMessage(err, "Failed to delete student"));
+    }
   };
 
   const openParentLogin = async (s: Student) => {
     setParentStudent(s);
     setParentErrors({});
     setParentMessage("");
-    setParentForm({ email: "", password: "", firstName: "", lastName: "" });
-    setParentHasLogin(false);
+    const hasLogin = !!s.hasParentLogin;
+    setParentHasLogin(hasLogin);
+    setParentForm(
+      hasLogin
+        ? {
+            email: s.parentLoginEmail || "",
+            password: "",
+            firstName: s.parentFirstName || "",
+            lastName: s.parentLastName || "",
+          }
+        : { email: "", password: "", firstName: "", lastName: "" }
+    );
     setParentModalOpen(true);
     try {
       const existing = await api.getParentLogin(s.id);
@@ -291,10 +328,29 @@ export default function StudentsPage() {
         title="Students"
         description="Manage student records and portal logins"
         action={
-          <Button onClick={openCreate}>
-            <Plus className="mr-2 h-4 w-4" />
-            Add Student
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="secondary" onClick={() => api.downloadImportTemplate("students")}>
+              Template
+            </Button>
+            <Button variant="secondary" onClick={() => importInputRef.current?.click()}>
+              <Upload className="mr-2 h-4 w-4" />
+              Import Excel
+            </Button>
+            <Button onClick={openCreate}>
+              <Plus className="mr-2 h-4 w-4" />
+              Add Student
+            </Button>
+            <input
+              ref={importInputRef}
+              type="file"
+              accept=".csv,.xlsx,.xls,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+              className="hidden"
+              onChange={(e) => {
+                handleImportStudents(e.target.files?.[0] ?? null);
+                e.target.value = "";
+              }}
+            />
+          </div>
         }
       />
 
@@ -410,9 +466,19 @@ export default function StudentsPage() {
             onChange={(e) => setForm({ ...form, admissionDate: e.target.value })}
           />
           {editing?.hasLogin && (
-            <p className="text-sm text-muted-foreground">
-              Portal login: {editing.loginEmail}
-            </p>
+            <>
+              <p className="text-sm text-muted-foreground">
+                Portal login: {editing.loginEmail}
+              </p>
+              <Input
+                label="Reset password"
+                type="password"
+                value={form.password}
+                onChange={(e) => setForm({ ...form, password: e.target.value })}
+                placeholder="Leave blank to keep current password"
+                error={formErrors.password}
+              />
+            </>
           )}
           {showStudentLoginFields && (
             <>

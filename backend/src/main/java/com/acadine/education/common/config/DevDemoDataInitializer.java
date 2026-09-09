@@ -12,6 +12,8 @@ import com.acadine.education.parent.entity.ParentStudentLink;
 import com.acadine.education.parent.repository.ParentStudentLinkRepository;
 import com.acadine.education.student.entity.Student;
 import com.acadine.education.student.repository.StudentRepository;
+import com.acadine.education.subject.entity.Subject;
+import com.acadine.education.subject.repository.SubjectRepository;
 import com.acadine.education.teacher.entity.Teacher;
 import com.acadine.education.teacher.repository.TeacherRepository;
 import com.acadine.education.tenant.entity.Tenant;
@@ -45,6 +47,7 @@ public class DevDemoDataInitializer implements CommandLineRunner {
     private final TenantRepository tenantRepository;
     private final UserRepository userRepository;
     private final CourseRepository courseRepository;
+    private final SubjectRepository subjectRepository;
     private final TeacherRepository teacherRepository;
     private final StudentRepository studentRepository;
     private final BatchRepository batchRepository;
@@ -85,6 +88,10 @@ public class DevDemoDataInitializer implements CommandLineRunner {
             course.setStatus("ACTIVE");
             course = courseRepository.save(course);
 
+            saveSubject(course.getId(), "Physics", "Mechanics, optics, and modern physics");
+            saveSubject(course.getId(), "Chemistry", "Organic and inorganic chemistry");
+            saveSubject(course.getId(), "Mathematics", "Calculus and algebra for board exams");
+
             User teacherUser = saveUser(tenantId, "teacher@edvexa.com", "teacher123", "Rahul", "Sir",
                 UserRole.TEACHER);
             Teacher teacher = new Teacher();
@@ -95,6 +102,14 @@ public class DevDemoDataInitializer implements CommandLineRunner {
             teacher.setUserId(teacherUser.getId());
             teacher.setStatus("ACTIVE");
             teacher = teacherRepository.save(teacher);
+
+            Teacher teacherNoLogin = new Teacher();
+            teacherNoLogin.setName("Meera Ma'am — Chemistry");
+            teacherNoLogin.setEmail("meera@edvexa.com");
+            teacherNoLogin.setMobile("+91 90000 44444");
+            teacherNoLogin.setQualification("M.Sc Chemistry");
+            teacherNoLogin.setStatus("ACTIVE");
+            teacherRepository.save(teacherNoLogin);
 
             Batch batch = new Batch();
             batch.setCourseId(course.getId());
@@ -162,5 +177,14 @@ public class DevDemoDataInitializer implements CommandLineRunner {
         user.setRole(role);
         user.setStatus("ACTIVE");
         return userRepository.save(user);
+    }
+
+    private Subject saveSubject(Long courseId, String name, String description) {
+        Subject subject = new Subject();
+        subject.setCourseId(courseId);
+        subject.setName(name);
+        subject.setDescription(description);
+        subject.setStatus("ACTIVE");
+        return subjectRepository.save(subject);
     }
 }

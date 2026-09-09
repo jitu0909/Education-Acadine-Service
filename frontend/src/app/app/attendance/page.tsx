@@ -14,8 +14,46 @@ import { useEffect, useMemo, useState } from "react";
 
 const today = () => new Date().toISOString().split("T")[0];
 
+const currentMonth = () => {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+};
+
+function monthRange(month: string): { from: string; to: string } {
+  const [year, monthNum] = month.split("-").map(Number);
+  const from = `${month}-01`;
+  const lastDay = new Date(year, monthNum, 0).getDate();
+  const monthEnd = `${month}-${String(lastDay).padStart(2, "0")}`;
+  const todayStr = today();
+  return { from, to: monthEnd > todayStr ? todayStr : monthEnd };
+}
+
+function formatMonthLabel(month: string) {
+  const [year, monthNum] = month.split("-").map(Number);
+  return new Date(year, monthNum - 1, 1).toLocaleDateString(undefined, {
+    month: "long",
+    year: "numeric",
+  });
+}
+
+function buildMonthRecords(month: string, records: { date: string; status: string }[]) {
+  const byDate = new Map(records.map((record) => [record.date, record.status]));
+  const [year, monthNum] = month.split("-").map(Number);
+  const lastDay = new Date(year, monthNum, 0).getDate();
+  const todayStr = today();
+  const rows: { date: string; status: string }[] = [];
+
+  for (let day = 1; day <= lastDay; day += 1) {
+    const date = `${month}-${String(day).padStart(2, "0")}`;
+    if (date > todayStr) break;
+    rows.push({ date, status: byDate.get(date) ?? "NOT_MARKED" });
+  }
+
+  return rows.reverse();
+}
+
 function statusLabel(status: string | undefined) {
-  if (!status || status === "UNMARKED") return "Unmarked";
+  if (!status || status === "UNMARKED" || status === "NOT_MARKED") return "Not marked";
   return status;
 }
 
@@ -35,6 +73,8 @@ export default function AttendancePage() {
   const [date, setDate] = useState(today());
   const [attendance, setAttendance] = useState<BatchAttendance | null>(null);
   const [myAttendance, setMyAttendance] = useState<StudentAttendanceHistory | null>(null);
+  const [selectedMonth, setSelectedMonth] = useState(currentMonth());
+  const [selectedBatchKey, setSelectedBatchKey] = useState("all");
   const [statuses, setStatuses] = useState<Record<number, string>>({});
   const [saving, setSaving] = useState(false);
   const [loadingData, setLoadingData] = useState(false);
@@ -43,6 +83,36 @@ export default function AttendancePage() {
     () => batches.find((b) => String(b.id) === batchId),
     [batches, batchId]
   );
+
+  const batchSections = useMemo(() => myAttendance?.batches ?? [], [myAttendance?.batches]);
+
+  const activeSection = useMemo(() => {
+    if (selectedBatchKey === "all") return null;
+    return batchSections.find((section) => String(section.batchId) === selectedBatchKey) ?? null;
+  }, [batchSections, selectedBatchKey]);
+
+  const monthRecords = useMemo(() => {
+    const sourceRecords =
+      selectedBatchKey === "all"
+        ? myAttendance?.records ?? []
+        : activeSection?.records ?? [];
+    return buildMonthRecords(selectedMonth, sourceRecords);
+  }, [selectedMonth, myAttendance?.records, activeSection?.records, selectedBatchKey]);
+
+  const summaryCounts = useMemo(() => {
+    if (selectedBatchKey === "all") {
+      return {
+        present: myAttendance?.presentCount ?? 0,
+        absent: myAttendance?.absentCount ?? 0,
+        late: myAttendance?.lateCount ?? 0,
+      };
+    }
+    return {
+      present: activeSection?.presentCount ?? 0,
+      absent: activeSection?.absentCount ?? 0,
+      late: activeSection?.lateCount ?? 0,
+    };
+  }, [selectedBatchKey, myAttendance, activeSection]);
 
   const dateMin = selectedBatch?.startDate || undefined;
   const dateMax = today();
@@ -58,13 +128,21 @@ export default function AttendancePage() {
 
   useEffect(() => {
     if (!user || !isStudent) return;
+    const { from, to } = monthRange(selectedMonth);
     setLoadingData(true);
     api
-      .getMyAttendance()
-      .then(setMyAttendance)
+      .getMyAttendance(from, to)
+      .then((data) => {
+        setMyAttendance(data);
+        if (data.batches && data.batches.length === 1) {
+          setSelectedBatchKey(String(data.batches[0].batchId));
+        } else {
+          setSelectedBatchKey("all");
+        }
+      })
       .catch(console.error)
       .finally(() => setLoadingData(false));
-  }, [user, isStudent]);
+  }, [user, isStudent, selectedMonth]);
 
   useEffect(() => {
     if (!selectedBatch?.startDate || !date) return;
@@ -149,44 +227,99 @@ export default function AttendancePage() {
   if (loading || !user) return <AuthLoadingScreen />;
 
   if (isStudent) {
+    const sectionLabel =
+      selectedBatchKey === "all"
+        ? "All batches"
+        : activeSection
+          ? activeSection.courseName
+            ? `${activeSection.courseName} · ${activeSection.batchName ?? "Batch"}`
+            : activeSection.batchName ?? "Batch"
+          : "Batch";
+
     return (
       <DashboardLayout title="My Attendance">
         <PageHeader
           iconKey="attendance"
           title="My Attendance"
-          description={
-            myAttendance?.batchName
-              ? `${myAttendance.batchName} · last 30 days`
-              : "Your attendance history"
-          }
+          description={`${sectionLabel} · ${formatMonthLabel(selectedMonth)}`}
         />
 
-        <div className="mb-4 flex gap-2">
-          <Badge variant="success">{myAttendance?.presentCount ?? 0} Present</Badge>
-          <Badge variant="warning">{myAttendance?.absentCount ?? 0} Absent</Badge>
-          <Badge variant="default">{myAttendance?.lateCount ?? 0} Late</Badge>
+        <div className="filter-bar mb-4 grid gap-3 md:grid-cols-3">
+          <div className="space-y-1.5">
+            <label className="block text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              Month
+            </label>
+            <input
+              type="month"
+              value={selectedMonth}
+              max={currentMonth()}
+              onChange={(e) => setSelectedMonth(e.target.value)}
+              className="flex h-11 w-full rounded-md border border-input bg-card px-3 text-base focus:outline-none focus:ring-2 focus:ring-ring sm:h-9 sm:text-sm"
+            />
+          </div>
+          {batchSections.length > 1 && (
+            <Select
+              label="Batch / course"
+              value={selectedBatchKey}
+              onChange={setSelectedBatchKey}
+              options={[
+                { value: "all", label: "All batches (combined)" },
+                ...batchSections.map((section) => ({
+                  value: String(section.batchId),
+                  label: section.courseName
+                    ? `${section.courseName} · ${section.batchName ?? "Batch"}`
+                    : section.batchName ?? `Batch ${section.batchId}`,
+                })),
+              ]}
+            />
+          )}
+          <div className="flex items-end gap-2 pb-0.5">
+            <Badge variant="success">{summaryCounts.present} Present</Badge>
+            <Badge variant="warning">{summaryCounts.absent} Absent</Badge>
+            <Badge variant="default">{summaryCounts.late} Late</Badge>
+          </div>
         </div>
+
+        {batchSections.length > 1 && selectedBatchKey === "all" && (
+          <div className="mb-4 grid gap-3 md:grid-cols-2">
+            {batchSections.map((section) => (
+              <div
+                key={section.batchId}
+                className="rounded-xl border border-border bg-card p-4 shadow-sm"
+              >
+                <p className="font-semibold text-foreground">
+                  {section.courseName ?? section.batchName ?? "Batch"}
+                </p>
+                {section.courseName && section.batchName && (
+                  <p className="text-sm text-muted-foreground">{section.batchName}</p>
+                )}
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <Badge variant="success">{section.presentCount} Present</Badge>
+                  <Badge variant="warning">{section.absentCount} Absent</Badge>
+                  <Badge variant="default">{section.lateCount} Late</Badge>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
 
         <Table
           headers={["Date", "Status"]}
-          isEmpty={!loadingData && (myAttendance?.records.length ?? 0) === 0}
-          emptyMessage={loadingData ? "Loading..." : "No attendance records yet"}
+          isEmpty={!loadingData && monthRecords.length === 0}
+          emptyMessage={loadingData ? "Loading..." : "No attendance days in this month yet"}
         >
-          {myAttendance?.records.map((record) => (
-            <TableRow key={record.date}>
-              <TableCell className="font-medium">{record.date}</TableCell>
+          {monthRecords.map((record) => (
+            <TableRow key={`${record.date}-${record.status}`}>
+              <TableCell className="font-medium">
+                {new Date(`${record.date}T00:00:00`).toLocaleDateString(undefined, {
+                  weekday: "short",
+                  day: "numeric",
+                  month: "short",
+                  year: "numeric",
+                })}
+              </TableCell>
               <TableCell>
-                <Badge
-                  variant={
-                    record.status === "PRESENT"
-                      ? "success"
-                      : record.status === "LATE"
-                      ? "warning"
-                      : "default"
-                  }
-                >
-                  {record.status}
-                </Badge>
+                <Badge variant={statusVariant(record.status)}>{statusLabel(record.status)}</Badge>
               </TableCell>
             </TableRow>
           ))}
@@ -235,6 +368,7 @@ export default function AttendancePage() {
         {attendance && (
           <div className="flex items-end gap-2 pb-0.5">
             <Badge variant="success">{attendance.presentCount} Present</Badge>
+            <Badge variant="default">{attendance.lateCount ?? 0} Late</Badge>
             <Badge variant="warning">{attendance.absentCount} Absent</Badge>
           </div>
         )}

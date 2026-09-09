@@ -1,6 +1,7 @@
 package com.acadine.education.tenant;
 
 import com.acadine.education.common.dto.ApiResponse;
+import com.acadine.education.tenant.dto.InstituteContactResponse;
 import com.acadine.education.tenant.dto.TenantResponse;
 import com.acadine.education.tenant.dto.UpdateInstituteProfileRequest;
 import jakarta.validation.Valid;
@@ -22,6 +23,11 @@ public class InstituteProfileController {
     @GetMapping("/profile")
     public ResponseEntity<ApiResponse<TenantResponse>> getProfile() {
         return ResponseEntity.ok(ApiResponse.ok(tenantService.getCurrentInstituteProfile()));
+    }
+
+    @GetMapping("/contact")
+    public ResponseEntity<ApiResponse<InstituteContactResponse>> getContact() {
+        return ResponseEntity.ok(ApiResponse.ok(tenantService.getInstituteContact()));
     }
 
     @PutMapping("/profile")

@@ -10,6 +10,7 @@ interface TopicBarProps {
   weak?: boolean;
   attemptCount?: number;
   animated?: boolean;
+  showWeakHint?: boolean;
   className?: string;
 }
 
@@ -19,6 +20,7 @@ export function TopicBar({
   weak = false,
   attemptCount,
   animated = true,
+  showWeakHint = true,
   className,
 }: TopicBarProps) {
   const [width, setWidth] = useState(0);
@@ -59,7 +61,7 @@ export function TopicBar({
           style={{ width: `${width}%` }}
         />
       </div>
-      {weak && (
+      {weak && showWeakHint && (
         <p className="mt-2 flex items-center gap-1 text-[11px] text-amber-700">
           <AlertTriangle className="h-3 w-3" />
           Needs revision before next test

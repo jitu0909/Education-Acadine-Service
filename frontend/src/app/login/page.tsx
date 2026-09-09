@@ -16,6 +16,7 @@ import {
   getApiErrorMessage,
   hasFieldErrors,
   validateEmail,
+  validateLoginIdentifier,
   validateRequired,
 } from "@/lib/validation";
 import Link from "next/link";
@@ -28,6 +29,11 @@ const HERO_IMAGE =
   "https://images.unsplash.com/photo-1524178232363-1fb2b075b655?auto=format&fit=crop&w=1400&q=80";
 const TEAM_IMAGE =
   "https://images.unsplash.com/photo-1522202176988-66273c2fd55f?auto=format&fit=crop&w=900&q=80";
+
+const ADMIN_DEMO = {
+  email: "admin@edvexa.com",
+  password: "admin123",
+} as const;
 
 export default function LoginPage() {
   const { login, user, loading } = useAuth();
@@ -42,7 +48,6 @@ export default function LoginPage() {
   const [forgotError, setForgotError] = useState("");
   const [forgotSuccess, setForgotSuccess] = useState("");
   const [forgotSubmitting, setForgotSubmitting] = useState(false);
-
   if (loading) return <AuthLoadingScreen />;
 
   if (user) {
@@ -54,7 +59,7 @@ export default function LoginPage() {
     e.preventDefault();
     setError("");
     const errors: FieldErrors = {};
-    const emailError = validateEmail(email);
+    const emailError = validateLoginIdentifier(email);
     if (emailError) errors.email = emailError;
     const passwordError = validateRequired(password, "Password");
     if (passwordError) errors.password = passwordError;
@@ -214,9 +219,9 @@ export default function LoginPage() {
                 <FormAlert message={error} />
                 <Input
                   id="email"
-                  label="Email"
-                  type="email"
-                  placeholder="admin@edvexa.com"
+                  label="Email or mobile"
+                  type="text"
+                  placeholder="student@edvexa.com or mobile number"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   error={fieldErrors.email}
@@ -257,11 +262,20 @@ export default function LoginPage() {
                 </Link>
               </p>
 
-              <div className="mt-6 rounded-2xl border border-sky-100 bg-gradient-to-br from-sky-50 via-white to-violet-50/40 p-4 text-[11px] text-muted-foreground sm:text-xs">
-                <p className="font-semibold text-foreground">Demo (local H2 only)</p>
-                <p className="mt-2 rounded-lg bg-white/80 px-2 py-1.5">
-                  Demo: admin@edvexa.com / admin123 (local H2 only)
-                </p>
+              <div className="mt-6 rounded-2xl border border-sky-100 bg-gradient-to-br from-sky-50 via-white to-violet-50/40 p-4 text-center text-[11px] text-muted-foreground sm:text-xs">
+                <p className="font-semibold text-foreground">Demo credentials</p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEmail(ADMIN_DEMO.email);
+                    setPassword(ADMIN_DEMO.password);
+                    setError("");
+                    setFieldErrors({});
+                  }}
+                  className="mt-2 rounded-lg bg-white/80 px-3 py-2 transition-colors hover:bg-sky-50"
+                >
+                  Admin: {ADMIN_DEMO.email} / {ADMIN_DEMO.password}
+                </button>
               </div>
             </div>
           </div>

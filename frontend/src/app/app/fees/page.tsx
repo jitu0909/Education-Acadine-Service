@@ -8,8 +8,8 @@ import { Modal, ModalFooter, Select } from "@/components/ui/Modal";
 import { Badge, PageHeader, Table, TableCell, TableRow } from "@/components/ui/Table";
 import { useAuth } from "@/hooks/useAuth";
 import { api } from "@/services/api";
-import type { FeePayment, Student, StudentFee } from "@/types";
-import { IndianRupee, Pencil, Plus } from "lucide-react";
+import type { FeePayment, RecurringFeePlan, Student, StudentFee } from "@/types";
+import { CalendarClock, IndianRupee, Pencil, Plus, RefreshCw } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
@@ -29,6 +29,9 @@ export default function FeesPage() {
   const [editOpen, setEditOpen] = useState(false);
   const [payOpen, setPayOpen] = useState(false);
   const [paymentsOpen, setPaymentsOpen] = useState(false);
+  const [recurringOpen, setRecurringOpen] = useState(false);
+  const [recurringPlans, setRecurringPlans] = useState<RecurringFeePlan[]>([]);
+  const [generatingMonthly, setGeneratingMonthly] = useState(false);
   const [selectedFee, setSelectedFee] = useState<StudentFee | null>(null);
   const [payments, setPayments] = useState<FeePayment[]>([]);
   const [submitting, setSubmitting] = useState(false);
@@ -48,6 +51,13 @@ export default function FeesPage() {
     paymentMethod: "CASH",
     transactionRef: "",
   });
+  const [recurringForm, setRecurringForm] = useState({
+    applyToAllStudents: true,
+    studentId: "",
+    title: "",
+    amount: "",
+    dueDayOfMonth: "5",
+  });
 
   useEffect(() => {
     if (!loading && !user) router.replace("/login");
@@ -55,11 +65,15 @@ export default function FeesPage() {
 
   const load = () => api.getFees().then(setFees).catch(console.error);
 
+  const loadRecurringPlans = () =>
+    api.getRecurringFeePlans().then(setRecurringPlans).catch(console.error);
+
   useEffect(() => {
     if (user) {
       load();
       if (isAdmin) {
         api.getStudents().then((r) => setStudents(r.content)).catch(console.error);
+        loadRecurringPlans();
       }
     }
   }, [user, isAdmin]);
@@ -67,6 +81,17 @@ export default function FeesPage() {
   const openAssign = () => {
     setAssignForm({ studentId: "", title: "", amount: "", dueDate: "" });
     setAssignOpen(true);
+  };
+
+  const openRecurring = () => {
+    setRecurringForm({
+      applyToAllStudents: true,
+      studentId: "",
+      title: "Monthly tuition",
+      amount: "",
+      dueDayOfMonth: "5",
+    });
+    setRecurringOpen(true);
   };
 
   const openEdit = (fee: StudentFee) => {
@@ -156,6 +181,45 @@ export default function FeesPage() {
     }
   };
 
+  const handleRecurring = async () => {
+    setSubmitting(true);
+    try {
+      await api.createRecurringFeePlan({
+        title: recurringForm.title,
+        amount: Number(recurringForm.amount),
+        dueDayOfMonth: Number(recurringForm.dueDayOfMonth),
+        applyToAllStudents: recurringForm.applyToAllStudents,
+        studentId: recurringForm.applyToAllStudents
+          ? null
+          : Number(recurringForm.studentId),
+      });
+      setRecurringOpen(false);
+      loadRecurringPlans();
+    } catch (err) {
+      alert(err instanceof Error ? err.message : "Failed to save recurring plan");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleGenerateMonthly = async () => {
+    setGeneratingMonthly(true);
+    try {
+      const result = await api.generateMonthlyFees();
+      alert(
+        result.feesCreated > 0
+          ? `Generated ${result.feesCreated} fee(s) for ${result.period}.`
+          : `No new fees for ${result.period} — plans may already be generated this month.`
+      );
+      load();
+      loadRecurringPlans();
+    } catch (err) {
+      alert(err instanceof Error ? err.message : "Failed to generate monthly fees");
+    } finally {
+      setGeneratingMonthly(false);
+    }
+  };
+
   if (loading || !user) return <AuthLoadingScreen />;
 
   const pendingTotal = fees
@@ -169,15 +233,25 @@ export default function FeesPage() {
         title={isAdmin ? "Fees & Payments" : "My Fees"}
         description={
           isAdmin
-            ? "Assign fees to students and record manual payments"
+            ? "Assign fees, set up monthly recurring plans, and record manual payments"
             : "View your fee assignments and payment status"
         }
         action={
           isAdmin ? (
-            <Button onClick={openAssign}>
-              <Plus className="mr-2 h-4 w-4" />
-              Assign Fee
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="secondary" onClick={handleGenerateMonthly} disabled={generatingMonthly}>
+                <RefreshCw className={`mr-2 h-4 w-4 ${generatingMonthly ? "animate-spin" : ""}`} />
+                Generate This Month
+              </Button>
+              <Button variant="secondary" onClick={openRecurring}>
+                <CalendarClock className="mr-2 h-4 w-4" />
+                Monthly Plan
+              </Button>
+              <Button onClick={openAssign}>
+                <Plus className="mr-2 h-4 w-4" />
+                Assign Fee
+              </Button>
+            </div>
           ) : undefined
         }
       />
@@ -191,6 +265,37 @@ export default function FeesPage() {
           Pending: Rs {pendingTotal.toFixed(0)}
         </Badge>
       </div>
+
+      {isAdmin && (
+        <div className="mb-6 rounded-lg border bg-card p-4">
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <div>
+              <h3 className="font-medium">Monthly recurring plans</h3>
+              <p className="text-sm text-muted-foreground">
+                Fees auto-generate on the 1st of each month. Use &quot;Generate This Month&quot; to run now.
+              </p>
+            </div>
+          </div>
+          {recurringPlans.length === 0 ? (
+            <p className="text-sm text-muted-foreground">No recurring plans yet.</p>
+          ) : (
+            <Table
+              headers={["Student", "Title", "Amount", "Due day", "Last generated"]}
+              isEmpty={false}
+            >
+              {recurringPlans.map((plan) => (
+                <TableRow key={plan.id}>
+                  <TableCell>{plan.studentName || "All students"}</TableCell>
+                  <TableCell>{plan.title}</TableCell>
+                  <TableCell>Rs {plan.amount}</TableCell>
+                  <TableCell>{plan.dueDayOfMonth}</TableCell>
+                  <TableCell>{plan.lastGeneratedPeriod || "—"}</TableCell>
+                </TableRow>
+              ))}
+            </Table>
+          )}
+        </div>
+      )}
 
       <Table
         headers={
@@ -358,6 +463,68 @@ export default function FeesPage() {
                 label="Reference / Receipt No."
                 value={payForm.transactionRef}
                 onChange={(e) => setPayForm({ ...payForm, transactionRef: e.target.value })}
+              />
+            </div>
+          </Modal>
+
+          <Modal
+            open={recurringOpen}
+            onClose={() => setRecurringOpen(false)}
+            title="Set Up Monthly Recurring Fee"
+            footer={
+              <ModalFooter
+                onCancel={() => setRecurringOpen(false)}
+                onSubmit={handleRecurring}
+                loading={submitting}
+                submitLabel="Save Plan"
+              />
+            }
+          >
+            <div className="space-y-4">
+              <Select
+                label="Apply to"
+                value={recurringForm.applyToAllStudents ? "all" : "one"}
+                onChange={(v) =>
+                  setRecurringForm({
+                    ...recurringForm,
+                    applyToAllStudents: v === "all",
+                  })
+                }
+                options={[
+                  { value: "all", label: "All active students" },
+                  { value: "one", label: "One student" },
+                ]}
+              />
+              {!recurringForm.applyToAllStudents && (
+                <Select
+                  label="Student"
+                  value={recurringForm.studentId}
+                  onChange={(v) => setRecurringForm({ ...recurringForm, studentId: v })}
+                  options={students.map((s) => ({ value: String(s.id), label: s.name }))}
+                  placeholder="Select student"
+                />
+              )}
+              <Input
+                label="Fee Title"
+                value={recurringForm.title}
+                onChange={(e) => setRecurringForm({ ...recurringForm, title: e.target.value })}
+                placeholder="Monthly tuition"
+              />
+              <Input
+                label="Amount (Rs)"
+                type="number"
+                value={recurringForm.amount}
+                onChange={(e) => setRecurringForm({ ...recurringForm, amount: e.target.value })}
+              />
+              <Input
+                label="Due day of month (1–28)"
+                type="number"
+                min={1}
+                max={28}
+                value={recurringForm.dueDayOfMonth}
+                onChange={(e) =>
+                  setRecurringForm({ ...recurringForm, dueDayOfMonth: e.target.value })
+                }
               />
             </div>
           </Modal>

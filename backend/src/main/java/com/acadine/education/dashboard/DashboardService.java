@@ -1,8 +1,12 @@
 package com.acadine.education.dashboard;
 
+import com.acadine.education.assessment.entity.Exam;
+import com.acadine.education.assessment.repository.ExamRepository;
+import com.acadine.education.assessment.repository.ExamResultRepository;
 import com.acadine.education.attendance.entity.Attendance;
 import com.acadine.education.attendance.repository.AttendanceRepository;
 import com.acadine.education.batch.entity.Batch;
+import com.acadine.education.batch.entity.BatchStudent;
 import com.acadine.education.batch.repository.BatchRepository;
 import com.acadine.education.batch.repository.BatchStudentRepository;
 import com.acadine.education.common.security.UserPrincipal;
@@ -25,8 +29,12 @@ import com.acadine.education.tenant.repository.TenantRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
+import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
@@ -39,6 +47,8 @@ public class DashboardService {
     private final BatchRepository batchRepository;
     private final BatchStudentRepository batchStudentRepository;
     private final AttendanceRepository attendanceRepository;
+    private final ExamRepository examRepository;
+    private final ExamResultRepository examResultRepository;
     private final NoticeRepository noticeRepository;
     private final TenantRepository tenantRepository;
     private final PlanRepository planRepository;
@@ -79,7 +89,7 @@ public class DashboardService {
                 long batchPresent = attendanceRepository
                     .findAllByTenantIdAndBatchIdAndDate(tenantId, batch.getId(), today)
                     .stream()
-                    .filter(a -> "PRESENT".equals(a.getStatus()) || "LATE".equals(a.getStatus()))
+                    .filter(a -> "PRESENT".equals(a.getStatus()))
                     .count();
 
                 int batchStudentCount = (int) batchStudentRepository
@@ -119,25 +129,43 @@ public class DashboardService {
 
     public StudentDashboardResponse getStudentDashboard(UserPrincipal principal) {
         Long tenantId = studentRepository.requireTenantId();
-        Long batchId = principal.getBatchId();
+        Long studentId = principal.getStudentId();
+        Long primaryBatchId = principal.getBatchId();
 
-        if (batchId == null) {
+        List<StudentDashboardResponse.EnrolledBatchSummary> enrolledBatches =
+            buildEnrolledBatchSummaries(tenantId, studentId, primaryBatchId);
+
+        if (primaryBatchId == null && !enrolledBatches.isEmpty()) {
+            primaryBatchId = enrolledBatches.stream()
+                .filter(StudentDashboardResponse.EnrolledBatchSummary::isPrimary)
+                .map(StudentDashboardResponse.EnrolledBatchSummary::getId)
+                .findFirst()
+                .orElse(enrolledBatches.get(0).getId());
+        }
+
+        if (primaryBatchId == null) {
             return StudentDashboardResponse.builder()
                 .presentCount(0)
                 .absentCount(0)
+                .lateCount(0)
+                .classmateCount(0)
                 .noticeCount(0)
-                .pendingFeeCount(feeService.countPendingFeesForStudent(principal.getStudentId()))
-                .pendingFeeBalance(feeService.pendingBalanceForStudent(principal.getStudentId()))
+                .batches(enrolledBatches)
+                .pendingFeeCount(feeService.countPendingFeesForStudent(studentId))
+                .pendingFeeBalance(feeService.pendingBalanceForStudent(studentId))
                 .recentNotices(List.of())
+                .upcomingExams(List.of())
                 .build();
         }
 
-        Batch batch = batchRepository.findByIdAndTenantId(batchId, tenantId).orElse(null);
+        Batch batch = batchRepository.findByIdAndTenantId(primaryBatchId, tenantId).orElse(null);
         String batchName = batch != null ? batch.getName() : null;
         String courseName = null;
         String courseDescription = null;
         List<StudentDashboardResponse.SubjectSummary> subjects = List.of();
         String teacherName = null;
+        String teacherEmail = null;
+        String teacherMobile = null;
 
         if (batch != null) {
             Course course = courseRepository.findByIdAndTenantId(batch.getCourseId(), tenantId).orElse(null);
@@ -150,30 +178,46 @@ public class DashboardService {
                     .toList();
             }
             if (batch.getTeacherId() != null) {
-                teacherName = teacherRepository.findByIdAndTenantId(batch.getTeacherId(), tenantId)
-                    .map(Teacher::getName)
+                Teacher teacher = teacherRepository.findByIdAndTenantId(batch.getTeacherId(), tenantId)
                     .orElse(null);
+                if (teacher != null) {
+                    teacherName = teacher.getName();
+                    teacherEmail = teacher.getEmail();
+                    teacherMobile = teacher.getMobile();
+                }
             }
         }
 
+        List<Long> enrolledBatchIds = enrolledBatches.stream()
+            .map(StudentDashboardResponse.EnrolledBatchSummary::getId)
+            .toList();
+
         LocalDate from = LocalDate.now().minusDays(30);
         LocalDate to = LocalDate.now();
-        List<Attendance> attendance = principal.getStudentId() == null
+        List<Attendance> attendance = studentId == null
             ? List.of()
             : attendanceRepository.findAllByTenantIdAndStudentIdAndDateBetweenOrderByDateDesc(
-                tenantId, principal.getStudentId(), from, to);
+                tenantId, studentId, from, to);
 
         long presentCount = attendance.stream()
-            .filter(a -> "PRESENT".equals(a.getStatus()) || "LATE".equals(a.getStatus()))
+            .filter(a -> "PRESENT".equals(a.getStatus()))
             .count();
         long absentCount = attendance.stream()
             .filter(a -> "ABSENT".equals(a.getStatus()))
             .count();
+        long lateCount = attendance.stream()
+            .filter(a -> "LATE".equals(a.getStatus()))
+            .count();
+
+        int batchStudents = studentRepository
+            .findAllByTenantIdAndBatchIdAndStatus(tenantId, primaryBatchId, "ACTIVE")
+            .size();
+        long classmateCount = Math.max(0, batchStudents - 1);
 
         List<Notice> notices = noticeRepository.findAllByTenantIdAndStatusOrderByPublishedAtDesc(
                 tenantId, "PUBLISHED")
             .stream()
-            .filter(n -> n.getBatchId() == null || n.getBatchId().equals(batchId))
+            .filter(n -> n.getBatchId() == null || enrolledBatchIds.contains(n.getBatchId()))
             .toList();
 
         List<StudentDashboardResponse.RecentNoticeSummary> recentNotices = notices.stream()
@@ -185,19 +229,28 @@ public class DashboardService {
                 .build())
             .toList();
 
+        List<StudentDashboardResponse.UpcomingExamSummary> upcomingExams =
+            buildUpcomingExams(tenantId, studentId, enrolledBatchIds);
+
         return StudentDashboardResponse.builder()
-            .batchId(batchId)
+            .batchId(primaryBatchId)
             .batchName(batchName)
             .courseName(courseName)
             .courseDescription(courseDescription)
             .teacherName(teacherName)
+            .teacherEmail(teacherEmail)
+            .teacherMobile(teacherMobile)
             .subjects(subjects)
+            .batches(enrolledBatches)
             .presentCount(presentCount)
             .absentCount(absentCount)
+            .lateCount(lateCount)
+            .classmateCount(classmateCount)
             .noticeCount(notices.size())
-            .pendingFeeCount(feeService.countPendingFeesForStudent(principal.getStudentId()))
-            .pendingFeeBalance(feeService.pendingBalanceForStudent(principal.getStudentId()))
+            .pendingFeeCount(feeService.countPendingFeesForStudent(studentId))
+            .pendingFeeBalance(feeService.pendingBalanceForStudent(studentId))
             .recentNotices(recentNotices)
+            .upcomingExams(upcomingExams)
             .build();
     }
 
@@ -219,5 +272,108 @@ public class DashboardService {
             .name(subject.getName())
             .description(subject.getDescription())
             .build();
+    }
+
+    private StudentDashboardResponse.EnrolledBatchSummary toEnrolledBatchSummary(
+            Long batchId, Long tenantId, boolean primary) {
+        Batch batch = batchRepository.findByIdAndTenantId(batchId, tenantId).orElse(null);
+        if (batch == null) {
+            return StudentDashboardResponse.EnrolledBatchSummary.builder()
+                .id(batchId)
+                .primary(primary)
+                .build();
+        }
+        String courseName = courseRepository.findByIdAndTenantId(batch.getCourseId(), tenantId)
+            .map(Course::getName)
+            .orElse(null);
+        String teacherName = null;
+        if (batch.getTeacherId() != null) {
+            teacherName = teacherRepository.findByIdAndTenantId(batch.getTeacherId(), tenantId)
+                .map(Teacher::getName)
+                .orElse(null);
+        }
+        return StudentDashboardResponse.EnrolledBatchSummary.builder()
+            .id(batch.getId())
+            .name(batch.getName())
+            .courseName(courseName)
+            .teacherName(teacherName)
+            .primary(primary)
+            .build();
+    }
+
+    private List<StudentDashboardResponse.UpcomingExamSummary> buildUpcomingExams(
+            Long tenantId, Long studentId, List<Long> batchIds) {
+        if (studentId == null || batchIds.isEmpty()) {
+            return List.of();
+        }
+
+        Instant now = Instant.now();
+        Set<Long> batchIdSet = new HashSet<>(batchIds);
+
+        return examRepository.findAllByTenantIdOrderByCreatedAtDesc(tenantId).stream()
+            .filter(e -> "PUBLISHED".equals(e.getStatus()))
+            .filter(e -> batchIdSet.contains(e.getBatchId()))
+            .filter(e -> isUpcomingForStudent(tenantId, studentId, e, now))
+            .sorted((a, b) -> {
+                if (a.getScheduledAt() == null && b.getScheduledAt() == null) {
+                    return b.getCreatedAt().compareTo(a.getCreatedAt());
+                }
+                if (a.getScheduledAt() == null) return 1;
+                if (b.getScheduledAt() == null) return -1;
+                return a.getScheduledAt().compareTo(b.getScheduledAt());
+            })
+            .limit(5)
+            .map(e -> StudentDashboardResponse.UpcomingExamSummary.builder()
+                .id(e.getId())
+                .title(e.getTitle())
+                .topic(e.getTopic())
+                .batchName(batchRepository.findByIdAndTenantId(e.getBatchId(), tenantId)
+                    .map(Batch::getName)
+                    .orElse(null))
+                .scheduledAt(e.getScheduledAt())
+                .maxMarks(e.getMaxMarks())
+                .build())
+            .toList();
+    }
+
+    private boolean isUpcomingForStudent(Long tenantId, Long studentId, Exam exam, Instant now) {
+        if (examResultRepository.findByTenantIdAndTestIdAndStudentId(tenantId, exam.getId(), studentId)
+                .filter(r -> "PUBLISHED".equals(r.getStatus()))
+                .isPresent()) {
+            return false;
+        }
+        if (exam.getScheduledAt() != null) {
+            return exam.getScheduledAt().isAfter(now);
+        }
+        return examResultRepository.countByTenantIdAndTestId(tenantId, exam.getId()) == 0;
+    }
+
+    private List<StudentDashboardResponse.EnrolledBatchSummary> buildEnrolledBatchSummaries(
+            Long tenantId, Long studentId, Long primaryBatchId) {
+        if (studentId == null) {
+            return List.of();
+        }
+
+        List<Long> batchIds = batchStudentRepository
+            .findAllByTenantIdAndStudentIdAndStatus(tenantId, studentId, "ACTIVE")
+            .stream()
+            .map(BatchStudent::getBatchId)
+            .distinct()
+            .toList();
+
+        List<Long> orderedIds = new ArrayList<>(batchIds);
+        if (primaryBatchId != null && !orderedIds.contains(primaryBatchId)) {
+            orderedIds.add(0, primaryBatchId);
+        } else if (primaryBatchId != null) {
+            orderedIds.remove(primaryBatchId);
+            orderedIds.add(0, primaryBatchId);
+        } else if (orderedIds.isEmpty()) {
+            return List.of();
+        }
+
+        Long effectivePrimary = primaryBatchId != null ? primaryBatchId : orderedIds.get(0);
+        return orderedIds.stream()
+            .map(id -> toEnrolledBatchSummary(id, tenantId, id.equals(effectivePrimary)))
+            .toList();
     }
 }

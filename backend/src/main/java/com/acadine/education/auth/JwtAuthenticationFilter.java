@@ -36,6 +36,12 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 Long userId = jwtTokenProvider.getUserId(token);
                 UserPrincipal principal = (UserPrincipal) userDetailsService.loadUserById(userId);
 
+                if (!principal.isEnabled()) {
+                    response.sendError(HttpServletResponse.SC_UNAUTHORIZED,
+                        "This account has been deactivated. Contact your institute admin.");
+                    return;
+                }
+
                 UsernamePasswordAuthenticationToken authentication =
                     new UsernamePasswordAuthenticationToken(
                         principal, null, principal.getAuthorities());

@@ -5,6 +5,7 @@ import com.acadine.education.common.exception.ConflictException;
 import com.acadine.education.common.exception.ResourceNotFoundException;
 import com.acadine.education.tenant.dto.CreatePlanRequest;
 import com.acadine.education.tenant.dto.CreateTenantRequest;
+import com.acadine.education.tenant.dto.InstituteContactResponse;
 import com.acadine.education.tenant.dto.PlanResponse;
 import com.acadine.education.tenant.dto.TenantResponse;
 import com.acadine.education.tenant.dto.UpdateInstituteProfileRequest;
@@ -134,6 +135,20 @@ public class TenantService {
             ? planRepository.findById(tenant.getPlanId()).map(Plan::getName).orElse(null)
             : null;
         return toResponse(tenant, planName, findAdminEmailDirect(tenant.getId()));
+    }
+
+    public InstituteContactResponse getInstituteContact() {
+        Long tenantId = TenantContext.getTenantId();
+        if (tenantId == null) {
+            throw new IllegalStateException("Tenant context is required");
+        }
+        Tenant tenant = tenantRepository.findById(tenantId)
+            .orElseThrow(() -> new ResourceNotFoundException("Tenant", tenantId));
+        return InstituteContactResponse.builder()
+            .name(tenant.getName())
+            .phone(tenant.getPhone())
+            .email(tenant.getEmail())
+            .build();
     }
 
     @Transactional

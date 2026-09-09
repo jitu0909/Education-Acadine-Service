@@ -87,12 +87,15 @@ public class ParentService {
         List<TopicPerformanceResponse> topics = examService.weakTopics(principal, studentId);
 
         BigDecimal avgScore = null;
-        if (!results.isEmpty()) {
-            avgScore = results.stream()
+        List<ExamResultResponse> scoredOnly = results.stream()
+            .filter(r -> r.getMarksObtained() != null && !"MISSED".equals(r.getOutcome()))
+            .toList();
+        if (!scoredOnly.isEmpty()) {
+            avgScore = scoredOnly.stream()
                 .map(ExamResultResponse::getPercentage)
                 .filter(p -> p != null)
                 .reduce(BigDecimal.ZERO, BigDecimal::add)
-                .divide(BigDecimal.valueOf(results.size()), 2, RoundingMode.HALF_UP);
+                .divide(BigDecimal.valueOf(scoredOnly.size()), 2, RoundingMode.HALF_UP);
         }
 
         long weakCount = topics.stream().filter(TopicPerformanceResponse::isWeak).count();

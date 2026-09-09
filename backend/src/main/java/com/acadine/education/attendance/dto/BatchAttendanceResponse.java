@@ -16,4 +16,5 @@ public class BatchAttendanceResponse {
     private List<AttendanceRecordResponse> records;
     private int presentCount;
     private int absentCount;
+    private int lateCount;
 }

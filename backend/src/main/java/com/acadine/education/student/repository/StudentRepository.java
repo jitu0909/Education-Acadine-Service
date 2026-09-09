@@ -36,6 +36,10 @@ public interface StudentRepository extends TenantAwareRepository<Student> {
 
     Optional<Student> findByTenantIdAndUserIdAndStatus(Long tenantId, Long userId, String status);
 
+    Optional<Student> findByTenantIdAndUserId(Long tenantId, Long userId);
+
+    List<Student> findAllByStatusAndUserIdIsNotNull(String status);
+
     Page<Student> findAllByTenantIdAndBatchIdIn(Long tenantId, List<Long> batchIds, Pageable pageable);
 
     long countByTenantIdAndBatchIdInAndStatus(Long tenantId, List<Long> batchIds, String status);

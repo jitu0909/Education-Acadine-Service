@@ -1,7 +1,9 @@
 package com.acadine.education.material;
 
 import com.acadine.education.batch.entity.Batch;
+import com.acadine.education.batch.entity.BatchStudent;
 import com.acadine.education.batch.repository.BatchRepository;
+import com.acadine.education.batch.repository.BatchStudentRepository;
 import com.acadine.education.common.exception.ResourceNotFoundException;
 import com.acadine.education.common.security.UserPrincipal;
 import com.acadine.education.course.entity.Course;
@@ -17,7 +19,9 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
@@ -27,6 +31,7 @@ public class MaterialService {
     private final CourseRepository courseRepository;
     private final SubjectRepository subjectRepository;
     private final BatchRepository batchRepository;
+    private final BatchStudentRepository batchStudentRepository;
 
     public List<MaterialResponse> list(UserPrincipal principal, Long courseId, Long batchId) {
         Long tenantId = materialRepository.requireTenantId();
@@ -43,9 +48,9 @@ public class MaterialService {
                 .toList();
         }
         if (principal.getRole() == UserRole.STUDENT) {
-            Long studentBatchId = principal.getBatchId();
+            Set<Long> studentBatchIds = resolveStudentBatchIds(tenantId, principal);
             materials = materials.stream()
-                .filter(m -> m.getBatchId() == null || m.getBatchId().equals(studentBatchId))
+                .filter(m -> m.getBatchId() == null || studentBatchIds.contains(m.getBatchId()))
                 .toList();
         }
 
@@ -87,6 +92,21 @@ public class MaterialService {
     @Transactional
     public void delete(Long id) {
         materialRepository.delete(materialRepository.getByIdForCurrentTenant(id));
+    }
+
+    private Set<Long> resolveStudentBatchIds(Long tenantId, UserPrincipal principal) {
+        Set<Long> batchIds = new HashSet<>();
+        if (principal.getBatchId() != null) {
+            batchIds.add(principal.getBatchId());
+        }
+        if (principal.getStudentId() != null) {
+            batchStudentRepository.findAllByTenantIdAndStudentIdAndStatus(
+                    tenantId, principal.getStudentId(), "ACTIVE")
+                .stream()
+                .map(BatchStudent::getBatchId)
+                .forEach(batchIds::add);
+        }
+        return batchIds;
     }
 
     private void validateRefs(CreateMaterialRequest request, Long tenantId) {

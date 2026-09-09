@@ -22,6 +22,8 @@ public class ExamResultResponse {
     private String grade;
     private String remarks;
     private String status;
+    /** SCORED when marks uploaded; MISSED when test was graded but this student has no entry. */
+    private String outcome;
     private Instant createdAt;
     private String publicReportToken;
     private String answerSheetUrl;

@@ -1,17 +1,30 @@
-/** Convert stored batch time (e.g. "08:00 AM") to `<input type="time">` value (24h "08:00"). */
+/** Convert stored batch time (e.g. "08:00 AM", "08:00", "08:00:00") to `<input type="time">` value (24h "08:00"). */
 export function toTimeInputValue(display: string | undefined | null): string {
   if (!display?.trim()) return "";
-  const match = display.trim().match(/^(\d{1,2}):(\d{2})(?:\s*(AM|PM))?$/i);
-  if (!match) return "";
 
-  let hours = parseInt(match[1], 10);
-  const minutes = match[2];
-  const meridiem = match[3]?.toUpperCase();
+  const trimmed = display.trim();
+  const withMeridiem = trimmed.match(/^(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)$/i);
+  if (withMeridiem) {
+    let hours = parseInt(withMeridiem[1], 10);
+    const minutes = withMeridiem[2];
+    const meridiem = withMeridiem[3].toUpperCase();
 
-  if (meridiem === "PM" && hours < 12) hours += 12;
-  if (meridiem === "AM" && hours === 12) hours = 0;
+    if (meridiem === "PM" && hours < 12) hours += 12;
+    if (meridiem === "AM" && hours === 12) hours = 0;
 
-  return `${String(hours).padStart(2, "0")}:${minutes}`;
+    return `${String(hours).padStart(2, "0")}:${minutes}`;
+  }
+
+  const twentyFourHour = trimmed.match(/^(\d{1,2}):(\d{2})(?::\d{2})?$/);
+  if (twentyFourHour) {
+    const hours = parseInt(twentyFourHour[1], 10);
+    const minutes = twentyFourHour[2];
+    if (hours >= 0 && hours <= 23) {
+      return `${String(hours).padStart(2, "0")}:${minutes}`;
+    }
+  }
+
+  return "";
 }
 
 /** Convert `<input type="time">` value (24h "08:00") to stored display (e.g. "08:00 AM"). */

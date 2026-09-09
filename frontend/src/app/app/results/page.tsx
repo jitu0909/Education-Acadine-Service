@@ -1,6 +1,7 @@
 "use client";
 
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
+import { InstituteContactCard } from "@/components/dashboard/InstituteContactCard";
 import { TopicProgressList } from "@/components/student/TopicProgress";
 import { AuthLoadingScreen } from "@/components/ui/AppLoadingShell";
 import { Badge, PageHeader, Table, TableCell, TableRow } from "@/components/ui/Table";
@@ -34,8 +35,13 @@ export default function ResultsPage() {
   if (loading || !user) return <AuthLoadingScreen />;
 
   const avg =
-    results.length > 0
-      ? Math.round(results.reduce((s, r) => s + (r.percentage ?? 0), 0) / results.length)
+    results.filter((r) => r.outcome !== "MISSED" && r.percentage != null).length > 0
+      ? Math.round(
+          results
+            .filter((r) => r.outcome !== "MISSED" && r.percentage != null)
+            .reduce((s, r) => s + (r.percentage ?? 0), 0) /
+            results.filter((r) => r.outcome !== "MISSED" && r.percentage != null).length
+        )
       : 0;
   const weakCount = topics.filter((t) => t.weak).length;
 
@@ -48,14 +54,16 @@ export default function ResultsPage() {
       />
 
       <div className="mb-6 grid gap-4 sm:grid-cols-3">
-        <StatCard label="Tests completed" value={results.length} icon={TrendingUp} theme="blue" />
+        <StatCard label="Tests completed" value={results.filter((r) => r.outcome !== "MISSED").length} icon={TrendingUp} theme="blue" />
         <StatCard label="Average score" value={`${avg}%`} icon={TrendingUp} theme="emerald" />
         <StatCard label="Focus topics" value={weakCount} icon={AlertTriangle} theme="amber" />
       </div>
 
       <TopicProgressList topics={topics} />
 
-      <div className={topics.length > 0 ? "mt-6" : ""}>
+      <InstituteContactCard className="mt-6" />
+
+      <div className={topics.length > 0 ? "mt-6" : "mt-6"}>
         <Table
           headers={["Test", "Topic", "Score", "Grade", "Report"]}
           isEmpty={results.length === 0}
@@ -65,16 +73,25 @@ export default function ResultsPage() {
         >
           {results.map((r) => {
             const reportHref = publicReportHref(r.publicReportToken);
+            const missed = r.outcome === "MISSED" || r.status === "MISSED";
             return (
-              <TableRow key={r.id}>
+              <TableRow key={`${r.testId}-${r.id ?? "missed"}`}>
                 <TableCell className="font-medium">{r.testTitle}</TableCell>
                 <TableCell>{r.topic || "—"}</TableCell>
                 <TableCell>
-                  {r.marksObtained}/{r.maxMarks} ({r.percentage}%)
+                  {missed ? (
+                    <Badge variant="warning">Test missed</Badge>
+                  ) : (
+                    <>
+                      {r.marksObtained}/{r.maxMarks} ({r.percentage}%)
+                    </>
+                  )}
                 </TableCell>
-                <TableCell>{r.grade || "—"}</TableCell>
+                <TableCell>{missed ? "—" : r.grade || "—"}</TableCell>
                 <TableCell>
-                  {reportHref ? (
+                  {missed ? (
+                    <span className="text-xs text-muted-foreground">No marks entered</span>
+                  ) : reportHref ? (
                     <Link
                       href={reportHref}
                       className="inline-flex min-h-[36px] items-center gap-1 text-xs font-semibold text-primary"

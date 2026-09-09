@@ -17,6 +17,19 @@ export function validateEmail(value: string): string | null {
   return null;
 }
 
+export function validateLoginIdentifier(value: string): string | null {
+  if (isBlank(value)) return "Email or mobile is required";
+  const trimmed = value.trim();
+  if (trimmed.includes("@")) {
+    return validateEmail(trimmed);
+  }
+  const digits = trimmed.replace(/\D/g, "");
+  if (digits.length < 10 || digits.length > 15) {
+    return "Enter a valid email or 10-digit mobile number";
+  }
+  return null;
+}
+
 export function validateMinLength(value: string, min: number, label: string): string | null {
   const required = validateRequired(value, label);
   if (required) return required;

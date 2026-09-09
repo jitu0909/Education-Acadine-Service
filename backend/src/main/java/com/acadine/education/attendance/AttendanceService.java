@@ -67,6 +67,7 @@ public class AttendanceService {
 
         int present = (int) records.stream().filter(r -> "PRESENT".equals(r.getStatus())).count();
         int absent = (int) records.stream().filter(r -> "ABSENT".equals(r.getStatus())).count();
+        int late = (int) records.stream().filter(r -> "LATE".equals(r.getStatus())).count();
 
         return BatchAttendanceResponse.builder()
             .batchId(batchId)
@@ -75,6 +76,7 @@ public class AttendanceService {
             .records(records)
             .presentCount(present)
             .absentCount(absent)
+            .lateCount(late)
             .build();
     }
 

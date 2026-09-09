@@ -1,6 +1,7 @@
 "use client";
 
 import { ActivityFeed } from "@/components/dashboard/ActivityFeed";
+import { InstituteContactCard } from "@/components/dashboard/InstituteContactCard";
 import { ProgressRing } from "@/components/dashboard/ProgressRing";
 import { QuickActionGrid } from "@/components/dashboard/QuickActionGrid";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
@@ -172,7 +173,10 @@ export default function InstituteDashboard() {
             <div className="mt-6 grid gap-4 lg:grid-cols-3">
               <QuickActionGrid actions={teacherQuickActions} className="lg:col-span-2" />
 
-              <PanelCard className="lg:col-span-1" hover={false}>
+              <div className="space-y-4">
+                <InstituteContactCard />
+
+                <PanelCard hover={false}>
                 <h3 className="font-display text-base font-bold">My batches today</h3>
                 <p className="mt-1 text-xs text-muted-foreground">Tap a batch to mark attendance faster</p>
                 <ul className="mt-4 space-y-2 text-[13px]">
@@ -200,7 +204,8 @@ export default function InstituteDashboard() {
                     />
                   )}
                 </ul>
-              </PanelCard>
+                </PanelCard>
+              </div>
             </div>
           </>
         )}
@@ -213,13 +218,20 @@ export default function InstituteDashboard() {
       ? `${studentStats.batchName}${studentStats.courseName ? ` · ${studentStats.courseName}` : ""}`
       : user.tenantName || undefined;
     const avgScore =
-      studentResults.length > 0
+      studentResults.filter((r) => r.outcome !== "MISSED" && r.percentage != null).length > 0
         ? Math.round(
-            studentResults.reduce((sum, r) => sum + (r.percentage ?? 0), 0) / studentResults.length
+            studentResults
+              .filter((r) => r.outcome !== "MISSED" && r.percentage != null)
+              .reduce((sum, r) => sum + (r.percentage ?? 0), 0) /
+              studentResults.filter((r) => r.outcome !== "MISSED" && r.percentage != null).length
           )
         : null;
-    const totalDays = (studentStats?.presentCount ?? 0) + (studentStats?.absentCount ?? 0);
-    const attendanceRate = totalDays > 0 ? Math.round(((studentStats?.presentCount ?? 0) / totalDays) * 100) : 0;
+    const totalDays =
+      (studentStats?.presentCount ?? 0) +
+      (studentStats?.lateCount ?? 0) +
+      (studentStats?.absentCount ?? 0);
+    const attended = (studentStats?.presentCount ?? 0) + (studentStats?.lateCount ?? 0);
+    const attendanceRate = totalDays > 0 ? Math.round((attended / totalDays) * 100) : 0;
 
     return (
       <DashboardLayout title="My Dashboard" subtitle={studentSubtitle}>
@@ -254,7 +266,11 @@ export default function InstituteDashboard() {
               <StatCard
                 label="Average score"
                 value={avgScore != null ? `${avgScore}%` : "—"}
-                hint={studentResults.length > 0 ? `${studentResults.length} tests` : undefined}
+                hint={
+                  studentResults.filter((r) => r.outcome !== "MISSED").length > 0
+                    ? `${studentResults.filter((r) => r.outcome !== "MISSED").length} tests`
+                    : undefined
+                }
                 icon={ClipboardList}
                 theme="blue"
                 delay={160}
@@ -306,6 +322,20 @@ export default function InstituteDashboard() {
                     {studentStats?.teacherName && (
                       <p className="text-muted-foreground">Teacher: {studentStats.teacherName}</p>
                     )}
+                    {(studentStats?.batches?.length ?? 0) > 1 && (
+                      <div className="mt-3 space-y-2">
+                        <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                          All enrolled batches
+                        </p>
+                        {studentStats?.batches?.map((batch) => (
+                          <p key={batch.id} className="text-muted-foreground">
+                            {batch.name}
+                            {batch.primary ? " (primary)" : ""}
+                            {batch.courseName ? ` · ${batch.courseName}` : ""}
+                          </p>
+                        ))}
+                      </div>
+                    )}
                     {(studentStats?.subjects?.length ?? 0) > 0 && (
                       <ul className="mt-2 space-y-1">
                         {studentStats?.subjects?.slice(0, 4).map((subject) => (
@@ -340,12 +370,47 @@ export default function InstituteDashboard() {
                     </>
                   )}
                 </PanelCard>
+
+                <InstituteContactCard
+                  teacherName={studentStats?.teacherName}
+                  teacherEmail={studentStats?.teacherEmail}
+                  teacherMobile={studentStats?.teacherMobile}
+                />
               </div>
             </div>
 
             {studentTopics.length > 0 && (
               <div className="mt-6">
                 <TopicProgressList topics={studentTopics} />
+              </div>
+            )}
+
+            {(studentStats?.upcomingExams?.length ?? 0) > 0 && (
+              <div className="mt-6">
+                <div className="mb-3 flex items-center justify-between gap-2">
+                  <h3 className="font-display text-base font-bold">Upcoming tests</h3>
+                  <Link href="/app/results" className="text-xs font-semibold text-primary hover:underline">
+                    View results
+                  </Link>
+                </div>
+                <Table headers={["Test", "Batch", "Topic", "When", "Max marks"]} isEmpty={false}>
+                  {studentStats?.upcomingExams?.map((exam) => (
+                    <TableRow key={exam.id}>
+                      <TableCell className="font-medium">{exam.title}</TableCell>
+                      <TableCell>{exam.batchName || "—"}</TableCell>
+                      <TableCell>{exam.topic || "—"}</TableCell>
+                      <TableCell>
+                        {exam.scheduledAt
+                          ? new Date(exam.scheduledAt).toLocaleString(undefined, {
+                              dateStyle: "medium",
+                              timeStyle: "short",
+                            })
+                          : "Date to be announced"}
+                      </TableCell>
+                      <TableCell>{exam.maxMarks ?? "—"}</TableCell>
+                    </TableRow>
+                  ))}
+                </Table>
               </div>
             )}
 
@@ -360,15 +425,24 @@ export default function InstituteDashboard() {
                 <Table headers={["Test", "Score", "Grade", "Report"]} isEmpty={false}>
                   {studentResults.slice(0, 5).map((result) => {
                     const reportHref = publicReportHref(result.publicReportToken);
+                    const missed = result.outcome === "MISSED" || result.status === "MISSED";
                     return (
-                      <TableRow key={result.id}>
+                      <TableRow key={`${result.testId}-${result.id ?? "missed"}`}>
                         <TableCell className="font-medium">{result.testTitle}</TableCell>
                         <TableCell>
-                          {result.marksObtained}/{result.maxMarks} ({result.percentage}%)
+                          {missed ? (
+                            <Badge variant="warning">Test missed</Badge>
+                          ) : (
+                            <>
+                              {result.marksObtained}/{result.maxMarks} ({result.percentage}%)
+                            </>
+                          )}
                         </TableCell>
-                        <TableCell>{result.grade || "—"}</TableCell>
+                        <TableCell>{missed ? "—" : result.grade || "—"}</TableCell>
                         <TableCell>
-                          {reportHref ? (
+                          {missed ? (
+                            <span className="text-xs text-muted-foreground">No marks entered</span>
+                          ) : reportHref ? (
                             <Link
                               href={reportHref}
                               className="inline-flex items-center gap-1 text-xs font-semibold text-primary"

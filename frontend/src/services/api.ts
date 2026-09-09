@@ -15,6 +15,9 @@ import type {
   BatchAttendance,
   Course,
   FeePayment,
+  GenerateMonthlyFeesResult,
+  BulkImportResult,
+  RecurringFeePlan,
   Notice,
   PageResponse,
   Plan,
@@ -137,6 +140,12 @@ class ApiClient {
     return this.request<Tenant>("/api/v1/institute/profile");
   }
 
+  getInstituteContact() {
+    return this.request<{ name: string; phone?: string; email?: string }>(
+      "/api/v1/institute/contact"
+    );
+  }
+
   updateInstituteProfile(data: Record<string, unknown>) {
     return this.request<Tenant>("/api/v1/institute/profile", {
       method: "PUT",
@@ -177,6 +186,13 @@ class ApiClient {
 
   getMyProfile() {
     return this.request<Student>("/api/v1/students/me");
+  }
+
+  updateMyProfile(data: { mobile?: string }) {
+    return this.request<Student>("/api/v1/students/me", {
+      method: "PUT",
+      body: JSON.stringify(data),
+    });
   }
 
   getMyAttendance(from?: string, to?: string) {
@@ -413,6 +429,56 @@ class ApiClient {
     return this.request<void>(`/api/v1/materials/${id}`, { method: "DELETE" });
   }
 
+  private async uploadMultipart<T>(path: string, file: File): Promise<T> {
+    const token = this.getToken();
+    const formData = new FormData();
+    formData.append("file", file);
+
+    const response = await fetch(`${API_BASE}${path}`, {
+      method: "POST",
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      body: formData,
+    });
+
+    let data: ApiResponse<T>;
+    try {
+      data = await response.json();
+    } catch {
+      throw new Error(response.ok ? "Invalid server response" : `Upload failed (${response.status})`);
+    }
+
+    if (!response.ok || !data.success) {
+      throw new Error(data.error?.message || "Upload failed");
+    }
+
+    return data.data;
+  }
+
+  importStudents(file: File) {
+    return this.uploadMultipart<BulkImportResult>("/api/v1/import/students", file);
+  }
+
+  importTeachers(file: File) {
+    return this.uploadMultipart<BulkImportResult>("/api/v1/import/teachers", file);
+  }
+
+  async downloadImportTemplate(kind: "students" | "teachers") {
+    const token = this.getToken();
+    const response = await fetch(`${API_BASE}/api/v1/import/${kind}/template`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    if (!response.ok) {
+      throw new Error(`Could not download template (${response.status})`);
+    }
+    const blob = await response.blob();
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = kind === "students" ? "student-import-template.csv" : "teacher-import-template.csv";
+    link.click();
+    URL.revokeObjectURL(url);
+  }
+
   // Fees
   getFees(studentId?: number, status?: string) {
     const params = new URLSearchParams();
@@ -445,6 +511,23 @@ class ApiClient {
 
   getFeePayments(feeId: number) {
     return this.request<FeePayment[]>(`/api/v1/fees/${feeId}/payments`);
+  }
+
+  getRecurringFeePlans() {
+    return this.request<RecurringFeePlan[]>("/api/v1/fees/recurring-plans");
+  }
+
+  createRecurringFeePlan(data: Record<string, unknown>) {
+    return this.request<RecurringFeePlan[]>("/api/v1/fees/recurring-plans", {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
+  }
+
+  generateMonthlyFees() {
+    return this.request<GenerateMonthlyFeesResult>("/api/v1/fees/recurring-plans/generate", {
+      method: "POST",
+    });
   }
 
   // Assignments
@@ -505,6 +588,10 @@ class ApiClient {
 
   publishExam(id: number) {
     return this.request<Exam>(`/api/v1/exams/${id}/publish`, { method: "POST" });
+  }
+
+  deleteExam(id: number) {
+    return this.request<void>(`/api/v1/exams/${id}`, { method: "DELETE" });
   }
 
   saveExamResults(examId: number, results: Record<string, unknown>[]) {
