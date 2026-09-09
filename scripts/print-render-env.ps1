@@ -21,9 +21,10 @@ Write-Host "DB_USER=$($env:DB_USER)"
 Write-Host "DB_PASSWORD=$($env:DB_PASSWORD)"
 Write-Host "JWT_SECRET=$($env:JWT_SECRET)"
 Write-Host "CORS_ALLOWED_ORIGINS=https://edvexa.vercel.app,https://edvexa-web.vercel.app,https://edvanta-web-seven.vercel.app"
+Write-Host "CORS_ALLOWED_ORIGIN_PATTERNS=https://*.vercel.app,http://localhost:3000"
 Write-Host "PUBLIC_BASE_URL=https://edvexa.vercel.app"
 Write-Host ""
-Write-Host "=== After Vercel deploy ===" -ForegroundColor Cyan
-Write-Host "NEXT_PUBLIC_API_URL=https://YOUR-RENDER-URL.onrender.com"
+Write-Host "=== Vercel production env (vercel.json also sets this) ===" -ForegroundColor Cyan
+Write-Host "NEXT_PUBLIC_API_URL=https://edvanta-api.onrender.com"
 Write-Host ""
 Write-Host "Neon: tested OK (Flyway v7, super admin login works)" -ForegroundColor Green

@@ -37,6 +37,9 @@ public class SecurityConfig {
     @Value("${app.cors.allowed-origins}")
     private String allowedOrigins;
 
+    @Value("${app.cors.allowed-origin-patterns:}")
+    private String allowedOriginPatterns;
+
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
@@ -112,11 +115,20 @@ public class SecurityConfig {
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration config = new CorsConfiguration();
-        config.setAllowedOrigins(
-            java.util.Arrays.stream(allowedOrigins.split(","))
+        java.util.LinkedHashSet<String> originPatterns = new java.util.LinkedHashSet<>(
+            java.util.Arrays.stream(allowedOriginPatterns.split(","))
                 .map(String::trim)
                 .filter(origin -> !origin.isEmpty())
-                .toList());
+                .collect(java.util.stream.Collectors.toCollection(java.util.LinkedHashSet::new)));
+        if (originPatterns.isEmpty()) {
+            originPatterns.add("http://localhost:3000");
+            originPatterns.add("https://*.vercel.app");
+        }
+        java.util.Arrays.stream(allowedOrigins.split(","))
+            .map(String::trim)
+            .filter(origin -> !origin.isEmpty())
+            .forEach(originPatterns::add);
+        config.setAllowedOriginPatterns(originPatterns.stream().toList());
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         config.setAllowedHeaders(List.of("*"));
         config.setAllowCredentials(true);
