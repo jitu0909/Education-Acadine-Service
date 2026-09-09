@@ -1,0 +1,27 @@
+---
+description: Use the Vercel-linked Git author for all commits in this repo
+alwaysApply: true
+---
+
+# Git commit author (EDVEXA)
+
+Always commit from this repository with:
+
+- **Name:** `jitu0909`
+- **Email:** `jitdevasi8@gmail.com`
+
+Before the first commit in a clone, run:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/setup-git-author.ps1
+```
+
+When creating commits via shell, use explicit author if needed:
+
+```powershell
+git commit --author="jitu0909 <jitdevasi8@gmail.com>" -m "message"
+```
+
+Never use `jitendra.rabari@paulmerchants.net` or other emails — Vercel blocks deploys from unknown authors on the Hobby plan.
+
+Production frontend deploys run via GitHub Actions (`.github/workflows/deploy-production.yml`), not Vercel Git auto-deploy.

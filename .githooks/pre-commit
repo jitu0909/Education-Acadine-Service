@@ -1,0 +1,19 @@
+#!/bin/sh
+# Block commits with the wrong Git author (Vercel rejects unknown authors on Hobby).
+EXPECTED_EMAIL="jitdevasi8@gmail.com"
+EXPECTED_NAME="jitu0909"
+CURRENT_EMAIL=$(git config user.email)
+CURRENT_NAME=$(git config user.name)
+
+if [ "$CURRENT_EMAIL" != "$EXPECTED_EMAIL" ] || [ "$CURRENT_NAME" != "$EXPECTED_NAME" ]; then
+  echo ""
+  echo "EDVEXA: Git author must be $EXPECTED_NAME <$EXPECTED_EMAIL> for Vercel deploys."
+  echo "Current: $CURRENT_NAME <$CURRENT_EMAIL>"
+  echo ""
+  echo "Run once in this repo:"
+  echo "  powershell -ExecutionPolicy Bypass -File scripts/setup-git-author.ps1"
+  echo ""
+  exit 1
+fi
+
+exit 0
