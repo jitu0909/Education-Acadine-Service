@@ -21,7 +21,7 @@ import {
 } from "@/lib/validation";
 import Link from "next/link";
 import Image from "next/image";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { ArrowRight, Shield, Sparkles } from "lucide-react";
 
@@ -38,6 +38,8 @@ const ADMIN_DEMO = {
 export default function LoginPage() {
   const { login, user, loading } = useAuth();
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const sessionExpired = searchParams.get("session") === "expired";
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -217,6 +219,9 @@ export default function LoginPage() {
 
               <form onSubmit={handleSubmit} className="space-y-4">
                 <FormAlert message={error} />
+                {sessionExpired && !error && (
+                  <FormAlert message="Your session expired. Please sign in again." />
+                )}
                 <Input
                   id="email"
                   label="Email or mobile"

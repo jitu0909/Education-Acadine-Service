@@ -107,7 +107,21 @@ export default function CoursesPage() {
 
       <div className="grid gap-4 lg:grid-cols-2">
         <div>
-          <div className="section-title">Courses</div>
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <div className="section-title mb-0">Courses</div>
+            <Button
+              size="sm"
+              onClick={() => {
+                setEditingCourse(null);
+                setCourseFormMessage("");
+                setCourseForm({ name: "", description: "" });
+                setCourseModal(true);
+              }}
+            >
+              <Plus className="mr-1 h-3 w-3" />
+              Add Course
+            </Button>
+          </div>
           <p className="mb-3 text-xs text-muted-foreground">
             A course groups related subjects for a program level or exam track.
           </p>

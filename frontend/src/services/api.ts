@@ -42,6 +42,21 @@ class ApiClient {
     return localStorage.getItem("accessToken");
   }
 
+  private clearSessionAndRedirect() {
+    if (typeof window === "undefined") return;
+    localStorage.removeItem("accessToken");
+    localStorage.removeItem("refreshToken");
+    if (!window.location.pathname.startsWith("/login")) {
+      window.location.href = "/login?session=expired";
+    }
+  }
+
+  private handleAuthFailure(status: number, hadToken: boolean) {
+    if (status === 401 || (status === 403 && hadToken)) {
+      this.clearSessionAndRedirect();
+    }
+  }
+
   private async request<T>(path: string, options: RequestInit = {}): Promise<T> {
     const token = this.getToken();
     const headers: HeadersInit = {
@@ -55,12 +70,14 @@ class ApiClient {
     try {
       data = await response.json();
     } catch {
+      this.handleAuthFailure(response.status, !!token);
       throw new Error(
         response.ok ? "Invalid server response" : `Request failed (${response.status})`
       );
     }
 
     if (!response.ok || !data.success) {
+      this.handleAuthFailure(response.status, !!token);
       const error = new Error(data.error?.message || "Request failed") as Error & {
         code?: string;
         fields?: Record<string, string>;
@@ -444,10 +461,12 @@ class ApiClient {
     try {
       data = await response.json();
     } catch {
+      this.handleAuthFailure(response.status, !!token);
       throw new Error(response.ok ? "Invalid server response" : `Upload failed (${response.status})`);
     }
 
     if (!response.ok || !data.success) {
+      this.handleAuthFailure(response.status, !!token);
       throw new Error(data.error?.message || "Upload failed");
     }
 
@@ -468,6 +487,7 @@ class ApiClient {
       headers: token ? { Authorization: `Bearer ${token}` } : {},
     });
     if (!response.ok) {
+      this.handleAuthFailure(response.status, !!token);
       throw new Error(`Could not download template (${response.status})`);
     }
     const blob = await response.blob();
