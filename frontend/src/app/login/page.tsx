@@ -21,8 +21,8 @@ import {
 } from "@/lib/validation";
 import Link from "next/link";
 import Image from "next/image";
-import { useRouter, useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 import { ArrowRight, Shield, Sparkles } from "lucide-react";
 
 const HERO_IMAGE =
@@ -38,8 +38,7 @@ const ADMIN_DEMO = {
 export default function LoginPage() {
   const { login, user, loading } = useAuth();
   const router = useRouter();
-  const searchParams = useSearchParams();
-  const sessionExpired = searchParams.get("session") === "expired";
+  const [sessionExpired, setSessionExpired] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -50,6 +49,12 @@ export default function LoginPage() {
   const [forgotError, setForgotError] = useState("");
   const [forgotSuccess, setForgotSuccess] = useState("");
   const [forgotSubmitting, setForgotSubmitting] = useState(false);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    setSessionExpired(params.get("session") === "expired");
+  }, []);
+
   if (loading) return <AuthLoadingScreen />;
 
   if (user) {
