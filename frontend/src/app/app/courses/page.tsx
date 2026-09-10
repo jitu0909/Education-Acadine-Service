@@ -10,6 +10,7 @@ import { PageHeader, Table, TableCell, TableRow, TableActions, tableActionClass 
 import { useRequireAuth } from "@/hooks/useRequireAuth";
 import { api } from "@/services/api";
 import type { Course, Subject } from "@/types";
+import { cn } from "@/lib/utils";
 import { BookOpen, Pencil, Plus, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 
@@ -28,9 +29,6 @@ export default function CoursesPage() {
   const [courseForm, setCourseForm] = useState({ name: "", description: "" });
   const [subjectForm, setSubjectForm] = useState({ name: "", description: "" });
 
-  const load = () => api.getCourses().then(setCourses).catch(console.error);
-  useEffect(() => { if (user) load(); }, [user]);
-
   const loadSubjects = (courseId: number) => {
     api.getSubjects(courseId).then(setSubjects).catch(console.error);
   };
@@ -38,6 +36,59 @@ export default function CoursesPage() {
   const openSubjects = (course: Course) => {
     setSelectedCourse(course);
     loadSubjects(course.id);
+  };
+
+  const openAddSubject = () => {
+    const course = selectedCourse ?? courses[0];
+    if (!course) return;
+    if (!selectedCourse) setSelectedCourse(course);
+    setEditingSubject(null);
+    setSubjectFormMessage("");
+    setSubjectForm({ name: "", description: "" });
+    setSubjectModal(true);
+  };
+
+  useEffect(() => {
+    if (!user) return;
+    api.getCourses()
+      .then((data) => {
+        setCourses(data);
+        if (data.length === 0) {
+          setSelectedCourse(null);
+          setSubjects([]);
+          return;
+        }
+        setSelectedCourse((prev) => {
+          const active =
+            prev && data.some((course) => course.id === prev.id)
+              ? data.find((course) => course.id === prev.id)!
+              : data[0];
+          loadSubjects(active.id);
+          return active;
+        });
+      })
+      .catch(console.error);
+  }, [user]);
+
+  const load = () => {
+    api.getCourses()
+      .then((data) => {
+        setCourses(data);
+        if (data.length === 0) {
+          setSelectedCourse(null);
+          setSubjects([]);
+          return;
+        }
+        setSelectedCourse((prev) => {
+          const active =
+            prev && data.some((course) => course.id === prev.id)
+              ? data.find((course) => course.id === prev.id)!
+              : data[0];
+          loadSubjects(active.id);
+          return active;
+        });
+      })
+      .catch(console.error);
   };
 
   const handleCourseSubmit = async () => {
@@ -60,7 +111,8 @@ export default function CoursesPage() {
   };
 
   const handleSubjectSubmit = async () => {
-    if (!selectedCourse) return;
+    const course = selectedCourse ?? courses[0];
+    if (!course) return;
     if (!subjectForm.name.trim()) {
       setSubjectFormMessage("Subject name is required");
       return;
@@ -71,10 +123,11 @@ export default function CoursesPage() {
       if (editingSubject) {
         await api.updateSubject(editingSubject.id, subjectForm);
       } else {
-        await api.createSubject(selectedCourse.id, subjectForm);
+        await api.createSubject(course.id, subjectForm);
       }
       setSubjectModal(false);
-      loadSubjects(selectedCourse.id);
+      setSelectedCourse(course);
+      loadSubjects(course.id);
       load();
     } catch (err) {
       setSubjectFormMessage(err instanceof Error ? err.message : "Failed to save subject");
@@ -84,6 +137,8 @@ export default function CoursesPage() {
   };
 
   if (loading || !user) return <AuthLoadingScreen />;
+
+  const activeCourse = selectedCourse ?? courses[0] ?? null;
 
   return (
     <DashboardLayout title="Courses">
@@ -123,17 +178,24 @@ export default function CoursesPage() {
             </Button>
           </div>
           <p className="mb-3 text-xs text-muted-foreground">
-            A course groups related subjects for a program level or exam track.
+            Click a course row to manage its subjects on the right.
           </p>
           <Table headers={["Name", "Description", "Subjects", "Actions"]} isEmpty={courses.length === 0}>
             {courses.map((c) => (
-              <TableRow key={c.id}>
+              <TableRow
+                key={c.id}
+                className={cn(
+                  "cursor-pointer",
+                  selectedCourse?.id === c.id && "bg-sky-100/70 ring-1 ring-inset ring-sky-200"
+                )}
+                onClick={() => openSubjects(c)}
+              >
                 <TableCell className="font-medium">{c.name}</TableCell>
                 <TableCell className="max-w-[200px] truncate">{c.description || "—"}</TableCell>
                 <TableCell>{c.subjectCount}</TableCell>
                 <TableCell>
-                  <div className="flex gap-1">
-                    <button onClick={() => openSubjects(c)} className={tableActionClass("primary")} title="View subjects">
+                  <div className="flex gap-1" onClick={(e) => e.stopPropagation()}>
+                    <button onClick={() => openSubjects(c)} className={tableActionClass("primary")} title="Manage subjects">
                       <BookOpen className="h-4 w-4" />
                     </button>
                     <button onClick={() => { setEditingCourse(c); setCourseFormMessage(""); setCourseForm({ name: c.name, description: c.description || "" }); setCourseModal(true); }} className={tableActionClass("primary")}>
@@ -164,21 +226,27 @@ export default function CoursesPage() {
         <div>
           <div className="mb-2 flex items-center justify-between gap-2">
             <div className="section-title mb-0 flex-1">
-              {selectedCourse ? `Subjects — ${selectedCourse.name}` : "Subjects"}
+              {activeCourse ? `Subjects — ${activeCourse.name}` : "Subjects"}
             </div>
-            {selectedCourse && (
-              <Button size="sm" onClick={() => { setEditingSubject(null); setSubjectFormMessage(""); setSubjectForm({ name: "", description: "" }); setSubjectModal(true); }}>
-                <Plus className="mr-1 h-3 w-3" />Add Subject
+            {activeCourse && (
+              <Button size="sm" onClick={openAddSubject}>
+                <Plus className="mr-1 h-3 w-3" />
+                Add Subject
               </Button>
             )}
           </div>
-          {!selectedCourse && (
+          {!activeCourse && (
             <p className="mb-3 text-xs text-muted-foreground">
-              Select a course on the left to view and manage its subjects.
+              Add a course first, then add subjects under it.
             </p>
           )}
-          <Table headers={["Name", "Description", "Actions"]} isEmpty={!selectedCourse || subjects.length === 0}
-            emptyMessage={selectedCourse ? "No subjects yet" : "Select a course to view subjects"}>
+          {activeCourse && (
+            <p className="mb-3 text-xs text-muted-foreground">
+              Adding subjects for <strong>{activeCourse.name}</strong>. Click another course row to switch.
+            </p>
+          )}
+          <Table headers={["Name", "Description", "Actions"]} isEmpty={!activeCourse || subjects.length === 0}
+            emptyMessage={activeCourse ? "No subjects yet — click Add Subject above" : "Select a course to view subjects"}>
             {subjects.map((s) => (
               <TableRow key={s.id}>
                 <TableCell className="font-medium">{s.name}</TableCell>
