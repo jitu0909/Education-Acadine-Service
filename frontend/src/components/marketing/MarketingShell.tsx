@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { Logo } from "@/components/brand/Logo";
+import { LegalFooterLinks } from "@/components/legal/LegalFooterLinks";
 import { Button } from "@/components/ui/Button";
 import { BRAND } from "@/lib/brand";
 import { cn } from "@/lib/utils";
@@ -110,19 +111,25 @@ export function MarketingHeader() {
 export function MarketingFooter() {
   return (
     <footer className="bg-[linear-gradient(135deg,#0c4a6e_0%,#0369a1_100%)] text-white">
-      <div className="marketing-section flex flex-col gap-4 py-12 md:flex-row md:items-center md:justify-between">
-        <div>
-          <Logo size="sm" variant="light" />
-          <p className="mt-3 max-w-sm text-sm text-sky-100">
-            {BRAND.description}
-          </p>
+      <div className="marketing-section py-12">
+        <div className="flex flex-col gap-8 md:flex-row md:items-start md:justify-between">
+          <div>
+            <Logo size="sm" variant="light" />
+            <p className="mt-3 max-w-sm text-sm text-sky-100">
+              {BRAND.description}
+            </p>
+          </div>
+          <div className="text-left md:text-right">
+            <p className="text-sm font-semibold text-white">{BRAND.tagline}</p>
+            <p className="mt-1 text-xs text-sky-200">
+              © {new Date().getFullYear()} {BRAND.name}
+            </p>
+          </div>
         </div>
-        <div className="text-left md:text-right">
-          <p className="text-sm font-semibold text-white">{BRAND.tagline}</p>
-          <p className="mt-1 text-xs text-sky-200">
-            © {new Date().getFullYear()} {BRAND.name}
-          </p>
-        </div>
+        <LegalFooterLinks
+          className="mt-8 border-t border-white/15 pt-6"
+          linkClassName="text-sky-100 hover:text-white"
+        />
       </div>
     </footer>
   );

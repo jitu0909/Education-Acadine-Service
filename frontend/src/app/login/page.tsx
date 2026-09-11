@@ -24,6 +24,7 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ArrowRight, Shield, Sparkles } from "lucide-react";
+import { LegalFooterLinks } from "@/components/legal/LegalFooterLinks";
 
 const HERO_IMAGE =
   "https://images.unsplash.com/photo-1524178232363-1fb2b075b655?auto=format&fit=crop&w=1400&q=80";
@@ -264,6 +265,17 @@ export default function LoginPage() {
                   {submitting ? "Signing in..." : "Sign in to portal"}
                   {!submitting && <ArrowRight className="h-4 w-4" />}
                 </Button>
+                <p className="text-center text-[11px] leading-relaxed text-muted-foreground">
+                  By signing in, you agree to our{" "}
+                  <Link href="/terms" className="font-semibold text-primary hover:underline">
+                    Terms of Service
+                  </Link>{" "}
+                  and{" "}
+                  <Link href="/privacy" className="font-semibold text-primary hover:underline">
+                    Privacy Policy
+                  </Link>
+                  .
+                </p>
               </form>
 
               <p className="mt-4 text-center text-xs text-muted-foreground">
@@ -287,6 +299,7 @@ export default function LoginPage() {
                   Admin: {ADMIN_DEMO.email} / {ADMIN_DEMO.password}
                 </button>
               </div>
+              <LegalFooterLinks className="mt-4" linkClassName="text-muted-foreground hover:text-primary" />
             </div>
           </div>
         </div>
