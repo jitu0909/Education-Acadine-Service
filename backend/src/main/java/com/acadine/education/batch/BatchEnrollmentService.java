@@ -26,7 +26,8 @@ public class BatchEnrollmentService {
     private final StudentRepository studentRepository;
 
     /**
-     * Sets the student's primary batch and replaces all enrollments with a single batch (or none).
+     * Sets the student's primary batch. When clearing ({@code batchId == null}), all enrollments
+     * are deactivated. When setting a batch, the student is enrolled without removing other batches.
      */
     @Transactional
     public void syncStudentBatch(Long tenantId, Long studentId, Long batchId) {
@@ -38,20 +39,20 @@ public class BatchEnrollmentService {
                 .orElseThrow(() -> new ResourceNotFoundException("Batch", batchId));
         }
 
-        batchStudentRepository.findAllByTenantIdAndStudentIdAndStatus(tenantId, studentId, "ACTIVE")
-            .forEach(bs -> {
-                if (batchId == null || !batchId.equals(bs.getBatchId())) {
+        if (batchId == null) {
+            batchStudentRepository.findAllByTenantIdAndStudentIdAndStatus(tenantId, studentId, "ACTIVE")
+                .forEach(bs -> {
                     bs.setStatus("INACTIVE");
                     batchStudentRepository.save(bs);
-                }
-            });
+                });
+            student.setBatchId(null);
+            studentRepository.save(student);
+            return;
+        }
 
         student.setBatchId(batchId);
         studentRepository.save(student);
-
-        if (batchId != null) {
-            addStudentToBatch(tenantId, studentId, batchId);
-        }
+        addStudentToBatch(tenantId, studentId, batchId);
     }
 
     @Transactional
@@ -74,8 +75,10 @@ public class BatchEnrollmentService {
         batchStudentRepository.save(enrollment);
 
         Student student = studentRepository.getByIdForCurrentTenant(studentId);
-        student.setBatchId(batchId);
-        studentRepository.save(student);
+        if (student.getBatchId() == null) {
+            student.setBatchId(batchId);
+            studentRepository.save(student);
+        }
     }
 
     @Transactional

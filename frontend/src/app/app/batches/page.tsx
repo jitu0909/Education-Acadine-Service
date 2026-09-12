@@ -11,7 +11,7 @@ import { useConfirm } from "@/hooks/useConfirm";
 import { useNotify } from "@/hooks/useNotify";
 import { api } from "@/services/api";
 import { fromTimeInputValue, toTimeInputValue, validateClassTimeRange } from "@/lib/time-format";
-import type { Batch, Course, Student, Teacher } from "@/types";
+import type { Batch, BatchSubjectTeacher, Course, Student, Subject, Teacher } from "@/types";
 import { Pencil, Plus, Trash2, UserPlus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -31,6 +31,8 @@ export default function BatchesPage() {
   const [selectedStudentIds, setSelectedStudentIds] = useState<number[]>([]);
   const [editing, setEditing] = useState<Batch | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [courseSubjects, setCourseSubjects] = useState<Subject[]>([]);
+  const [subjectTeachers, setSubjectTeachers] = useState<Record<string, string>>({});
   const [form, setForm] = useState({
     name: "",
     courseId: "",
@@ -50,7 +52,7 @@ export default function BatchesPage() {
     if (user?.role === "INSTITUTE_ADMIN") {
       api.getCourses().then(setCourses).catch(console.error);
       api.getTeachers().then(setTeachers).catch(console.error);
-      api.getStudents().then((r) => setStudents(r.content)).catch(console.error);
+      api.getAllStudents().then(setStudents).catch(console.error);
     }
   };
 
@@ -58,10 +60,42 @@ export default function BatchesPage() {
     if (user) load();
   }, [user]);
 
+  const loadSubjectsForCourse = async (
+    courseId: string,
+    existingAssignments?: BatchSubjectTeacher[]
+  ) => {
+    if (!courseId) {
+      setCourseSubjects([]);
+      setSubjectTeachers({});
+      return;
+    }
+    const subjects = await api.getSubjects(Number(courseId));
+    setCourseSubjects(subjects);
+    const nextTeachers: Record<string, string> = {};
+    for (const subject of subjects) {
+      const match = existingAssignments?.find((row) => row.subjectId === subject.id);
+      nextTeachers[String(subject.id)] = match?.teacherId ? String(match.teacherId) : "";
+    }
+    setSubjectTeachers(nextTeachers);
+  };
+
+  useEffect(() => {
+    if (!modalOpen || !form.courseId) {
+      if (!modalOpen) {
+        setCourseSubjects([]);
+        setSubjectTeachers({});
+      }
+      return;
+    }
+    loadSubjectsForCourse(form.courseId, editing?.subjectTeachers).catch(console.error);
+  }, [modalOpen, form.courseId, editing?.id]);
+
   const openCreate = () => {
     const now = new Date();
     const monthStart = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-01`;
     setEditing(null);
+    setCourseSubjects([]);
+    setSubjectTeachers({});
     setForm({
       name: "",
       courseId: "",
@@ -74,7 +108,7 @@ export default function BatchesPage() {
     setModalOpen(true);
   };
 
-  const openEdit = (b: Batch) => {
+  const openEdit = async (b: Batch) => {
     setEditing(b);
     setForm({
       name: b.name,
@@ -86,6 +120,11 @@ export default function BatchesPage() {
       classEndTime: toTimeInputValue(b.classEndTime),
     });
     setModalOpen(true);
+    try {
+      await loadSubjectsForCourse(String(b.courseId), b.subjectTeachers);
+    } catch (err) {
+      console.error(err);
+    }
   };
 
   const handleSubmit = async () => {
@@ -105,6 +144,12 @@ export default function BatchesPage() {
         endDate: form.endDate || null,
         classStartTime: fromTimeInputValue(form.classStartTime) || null,
         classEndTime: fromTimeInputValue(form.classEndTime) || null,
+        subjectTeachers: courseSubjects.map((subject) => ({
+          subjectId: subject.id,
+          teacherId: subjectTeachers[String(subject.id)]
+            ? Number(subjectTeachers[String(subject.id)])
+            : null,
+        })),
       };
       if (editing) await api.updateBatch(editing.id, payload);
       else await api.createBatch(payload);
@@ -117,9 +162,12 @@ export default function BatchesPage() {
     }
   };
 
+  const isEnrolledInBatch = (student: Student, batchId: number) =>
+    student.enrolledBatchIds?.includes(batchId) ?? student.batchId === batchId;
+
   const openAssign = (batch: Batch) => {
     setSelectedBatch(batch);
-    setSelectedStudentIds(students.filter((s) => s.batchId === batch.id).map((s) => s.id));
+    setSelectedStudentIds(students.filter((s) => isEnrolledInBatch(s, batch.id)).map((s) => s.id));
     setAssignModal(true);
   };
 
@@ -245,15 +293,43 @@ export default function BatchesPage() {
               <Select
                 label="Course"
                 value={form.courseId}
-                onChange={(v) => setForm({ ...form, courseId: v })}
+                onChange={(v) => setForm({ ...form, courseId: v, teacherId: "" })}
                 options={courses.map((c) => ({ value: String(c.id), label: c.name }))}
               />
               <Select
-                label="Teacher"
+                label="Main Teacher (optional)"
                 value={form.teacherId}
                 onChange={(v) => setForm({ ...form, teacherId: v })}
                 options={teachers.map((t) => ({ value: String(t.id), label: t.name }))}
               />
+              {form.courseId && (
+                <div className="space-y-3 rounded-lg border border-border bg-muted/20 p-3">
+                  <div>
+                    <p className="text-sm font-medium text-foreground">Subject teachers</p>
+                    <p className="text-xs text-muted-foreground">
+                      Assign a teacher for each subject in the selected course.
+                    </p>
+                  </div>
+                  {courseSubjects.length === 0 ? (
+                    <p className="text-sm text-muted-foreground">
+                      No subjects found for this course. Add subjects under Courses first.
+                    </p>
+                  ) : (
+                    courseSubjects.map((subject) => (
+                      <Select
+                        key={subject.id}
+                        label={subject.name}
+                        value={subjectTeachers[String(subject.id)] || ""}
+                        onChange={(v) =>
+                          setSubjectTeachers((prev) => ({ ...prev, [String(subject.id)]: v }))
+                        }
+                        options={teachers.map((t) => ({ value: String(t.id), label: t.name }))}
+                        placeholder="Select teacher"
+                      />
+                    ))
+                  )}
+                </div>
+              )}
               <Input
                 label="Start Date"
                 type="date"
@@ -296,12 +372,17 @@ export default function BatchesPage() {
             }
           >
             <p className="mb-3 text-sm text-muted-foreground">
-              Select one or more students for this batch. Each student can belong to{" "}
-              <strong>only one batch</strong> at a time — assigning here moves them from their
-              current batch.
+              Select students for this batch. A student can attend multiple batches in the same
+              institute — for example, morning Chemistry and afternoon Physics.
             </p>
             <div className="max-h-64 space-y-2 overflow-y-auto">
-              {students.map((s) => (
+              {students.map((s) => {
+                const inThisBatch = selectedBatch ? isEnrolledInBatch(s, selectedBatch.id) : false;
+                const otherBatchNames = (s.enrolledBatchIds ?? (s.batchId ? [s.batchId] : []))
+                  .filter((id) => id !== selectedBatch?.id)
+                  .map((id) => batches.find((b) => b.id === id)?.name)
+                  .filter(Boolean);
+                return (
                 <label
                   key={s.id}
                   className="flex items-center gap-3 rounded-md border border-border bg-card px-3 py-2 hover:bg-accent/50"
@@ -312,16 +393,17 @@ export default function BatchesPage() {
                     onChange={() => toggleStudent(s.id)}
                   />
                   <span className="text-sm">{s.name}</span>
-                  {s.batchName && s.batchId !== selectedBatch?.id && (
-                    <span className="text-xs text-amber-700">
-                      (in {s.batchName} — will move)
-                    </span>
-                  )}
-                  {s.batchId === selectedBatch?.id && (
+                  {inThisBatch && (
                     <span className="text-xs text-emerald-700">(already in this batch)</span>
                   )}
+                  {!inThisBatch && otherBatchNames.length > 0 && (
+                    <span className="text-xs text-muted-foreground">
+                      (also in {otherBatchNames.join(", ")})
+                    </span>
+                  )}
                 </label>
-              ))}
+              );
+              })}
               {students.length === 0 && (
                 <p className="text-sm text-muted-foreground">No students yet. Add students first.</p>
               )}

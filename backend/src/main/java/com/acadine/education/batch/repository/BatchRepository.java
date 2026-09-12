@@ -17,5 +17,9 @@ public interface BatchRepository extends TenantAwareRepository<Batch> {
 
     List<Batch> findAllByTenantIdAndTeacherIdAndStatus(Long tenantId, Long teacherId, String status);
 
+    List<Batch> findAllByTenantIdAndIdInAndStatus(Long tenantId, List<Long> ids, String status);
+
+    List<Batch> findAllByTenantIdAndCourseId(Long tenantId, Long courseId);
+
     long countByTenantIdAndTeacherIdAndStatus(Long tenantId, Long teacherId, String status);
 }

@@ -139,7 +139,7 @@ export default function CoursesPage() {
   const handleDeactivateCourse = async (course: Course) => {
     const ok = await confirm({
       title: "Deactivate course?",
-      description: `"${course.name}" and all ${course.subjectCount} subject(s) under it will be deactivated.`,
+      description: `"${course.name}" and all active subjects and batches under it will be deactivated.`,
       confirmLabel: "Deactivate",
       tone: "danger",
     });

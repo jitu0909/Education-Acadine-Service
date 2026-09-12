@@ -5,6 +5,7 @@ import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 
 import java.time.LocalDate;
+import java.util.List;
 
 @Data
 public class CreateBatchRequest {
@@ -21,4 +22,5 @@ public class CreateBatchRequest {
     private LocalDate endDate;
     private String classStartTime;
     private String classEndTime;
+    private List<BatchSubjectTeacherAssignment> subjectTeachers;
 }

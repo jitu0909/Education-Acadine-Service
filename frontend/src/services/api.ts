@@ -196,11 +196,25 @@ class ApiClient {
     return this.request<StudentDashboard>("/api/v1/dashboard/student");
   }
 
-  getStudents(page = 0, search?: string, batchId?: number) {
-    const params = new URLSearchParams({ page: String(page), size: "20" });
+  getStudents(page = 0, search?: string, batchId?: number, size = 20) {
+    const params = new URLSearchParams({ page: String(page), size: String(size) });
     if (search) params.set("search", search);
     if (batchId) params.set("batchId", String(batchId));
     return this.request<PageResponse<Student>>(`/api/v1/students?${params}`);
+  }
+
+  async getAllStudents(search?: string, batchId?: number) {
+    const pageSize = 100;
+    let page = 0;
+    let all: Student[] = [];
+    let totalPages = 1;
+    while (page < totalPages) {
+      const response = await this.getStudents(page, search, batchId, pageSize);
+      all = all.concat(response.content);
+      totalPages = response.totalPages;
+      page += 1;
+    }
+    return all;
   }
 
   getMyProfile() {

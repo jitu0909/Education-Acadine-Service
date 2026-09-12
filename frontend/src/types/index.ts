@@ -77,6 +77,8 @@ export interface Student {
   parentEmail?: string;
   batchId?: number;
   batchName?: string;
+  enrolledBatchIds?: number[];
+  enrolledBatchNames?: string[];
   admissionDate?: string;
   status: string;
   loginEmail?: string;
@@ -122,6 +124,13 @@ export interface Subject {
   status: string;
 }
 
+export interface BatchSubjectTeacher {
+  subjectId: number;
+  subjectName?: string;
+  teacherId?: number | null;
+  teacherName?: string;
+}
+
 export interface Batch {
   id: number;
   courseId: number;
@@ -136,6 +145,7 @@ export interface Batch {
   status: string;
   studentCount: number;
   createdAt?: string;
+  subjectTeachers?: BatchSubjectTeacher[];
 }
 
 export interface AdminDashboard {

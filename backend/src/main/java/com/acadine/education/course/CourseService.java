@@ -1,5 +1,7 @@
 package com.acadine.education.course;
 
+import com.acadine.education.batch.repository.BatchRepository;
+import com.acadine.education.batch.repository.BatchSubjectTeacherRepository;
 import com.acadine.education.course.dto.CourseResponse;
 import com.acadine.education.course.dto.CreateCourseRequest;
 import com.acadine.education.course.entity.Course;
@@ -17,6 +19,8 @@ public class CourseService {
 
     private final CourseRepository courseRepository;
     private final SubjectRepository subjectRepository;
+    private final BatchRepository batchRepository;
+    private final BatchSubjectTeacherRepository batchSubjectTeacherRepository;
 
     public List<CourseResponse> list() {
         Long tenantId = courseRepository.requireTenantId();
@@ -50,14 +54,41 @@ public class CourseService {
 
     @Transactional
     public void delete(Long id) {
+        Long tenantId = courseRepository.requireTenantId();
         Course course = courseRepository.getByIdForCurrentTenant(id);
+        if ("INACTIVE".equals(course.getStatus())) {
+            throw new IllegalArgumentException("Course is already deactivated");
+        }
+
+        subjectRepository.findAllByTenantIdAndCourseId(tenantId, id).stream()
+            .filter(subject -> "ACTIVE".equals(subject.getStatus()))
+            .forEach(subject -> {
+                subject.setStatus("INACTIVE");
+                subjectRepository.save(subject);
+            });
+
+        batchRepository.findAllByTenantIdAndCourseId(tenantId, id).stream()
+            .filter(batch -> "ACTIVE".equals(batch.getStatus()))
+            .forEach(batch -> {
+                batch.setStatus("INACTIVE");
+                batchRepository.save(batch);
+                batchSubjectTeacherRepository.findAllByTenantIdAndBatchId(tenantId, batch.getId()).stream()
+                    .filter(row -> "ACTIVE".equals(row.getStatus()))
+                    .forEach(row -> {
+                        row.setStatus("INACTIVE");
+                        batchSubjectTeacherRepository.save(row);
+                    });
+            });
+
         course.setStatus("INACTIVE");
         courseRepository.save(course);
     }
 
     private CourseResponse toResponse(Course course, Long tenantId) {
-        int subjectCount = subjectRepository
-            .findAllByTenantIdAndCourseId(tenantId, course.getId()).size();
+        int subjectCount = (int) subjectRepository
+            .findAllByTenantIdAndCourseId(tenantId, course.getId()).stream()
+            .filter(subject -> "ACTIVE".equals(subject.getStatus()))
+            .count();
         return CourseResponse.builder()
             .id(course.getId())
             .name(course.getName())

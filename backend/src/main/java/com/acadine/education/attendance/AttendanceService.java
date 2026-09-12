@@ -6,7 +6,9 @@ import com.acadine.education.attendance.dto.SaveAttendanceRequest;
 import com.acadine.education.attendance.entity.Attendance;
 import com.acadine.education.attendance.repository.AttendanceRepository;
 import com.acadine.education.batch.entity.Batch;
+import com.acadine.education.batch.entity.BatchStudent;
 import com.acadine.education.batch.repository.BatchRepository;
+import com.acadine.education.batch.repository.BatchStudentRepository;
 import com.acadine.education.common.exception.ResourceNotFoundException;
 import com.acadine.education.common.security.BatchAccessService;
 import com.acadine.education.common.security.UserPrincipal;
@@ -30,6 +32,7 @@ public class AttendanceService {
 
     private final AttendanceRepository attendanceRepository;
     private final BatchRepository batchRepository;
+    private final BatchStudentRepository batchStudentRepository;
     private final StudentRepository studentRepository;
     private final BatchAccessService batchAccessService;
     private final NotificationService notificationService;
@@ -46,8 +49,7 @@ public class AttendanceService {
         batchAccessService.assertCanAccessBatch(principal, batch);
         validateAttendanceDate(batch, date);
 
-        List<Student> students = studentRepository
-            .findAllByTenantIdAndBatchIdAndStatus(tenantId, batchId, "ACTIVE");
+        List<Student> students = loadActiveStudentsEnrolledInBatch(tenantId, batchId);
 
         List<Attendance> existing = attendanceRepository
             .findAllByTenantIdAndBatchIdAndDate(tenantId, batchId, date);
@@ -97,6 +99,25 @@ public class AttendanceService {
         for (SaveAttendanceRequest.AttendanceEntry entry : request.getRecords()) {
             Student student = studentRepository.findByIdAndTenantId(entry.getStudentId(), tenantId)
                 .orElseThrow(() -> new ResourceNotFoundException("Student", entry.getStudentId()));
+            boolean enrolled = batchStudentRepository
+                .findByTenantIdAndBatchIdAndStudentId(tenantId, batchId, entry.getStudentId())
+                .filter(bs -> "ACTIVE".equals(bs.getStatus()))
+                .isPresent();
+            if (!enrolled) {
+                throw new IllegalArgumentException(
+                    student.getName() + " is not enrolled in this batch");
+            }
+
+            if ("UNMARKED".equalsIgnoreCase(entry.getStatus())) {
+                attendanceRepository.findByTenantIdAndBatchIdAndStudentIdAndDate(
+                        tenantId, batchId, entry.getStudentId(), request.getDate())
+                    .ifPresent(attendanceRepository::delete);
+                continue;
+            }
+
+            if (!List.of("PRESENT", "ABSENT", "LATE").contains(entry.getStatus())) {
+                throw new IllegalArgumentException("Invalid attendance status: " + entry.getStatus());
+            }
 
             Attendance attendance = attendanceRepository
                 .findByTenantIdAndBatchIdAndStudentIdAndDate(
@@ -118,6 +139,19 @@ public class AttendanceService {
         }
 
         return getBatchAttendance(principal, batchId, request.getDate());
+    }
+
+    private List<Student> loadActiveStudentsEnrolledInBatch(Long tenantId, Long batchId) {
+        List<Long> studentIds = batchStudentRepository.findAllByTenantIdAndBatchId(tenantId, batchId).stream()
+            .filter(bs -> "ACTIVE".equals(bs.getStatus()))
+            .map(BatchStudent::getStudentId)
+            .distinct()
+            .toList();
+        if (studentIds.isEmpty()) {
+            return List.of();
+        }
+        return studentRepository.findAllByTenantIdAndIdInAndStatusOrderByNameAsc(
+                tenantId, studentIds, "ACTIVE");
     }
 
     private void validateAttendanceDate(Batch batch, LocalDate date) {

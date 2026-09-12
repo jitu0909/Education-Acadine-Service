@@ -5,6 +5,7 @@ import lombok.Data;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.List;
 
 @Data
 @Builder
@@ -17,6 +18,8 @@ public class StudentResponse {
     private String parentEmail;
     private Long batchId;
     private String batchName;
+    private List<Long> enrolledBatchIds;
+    private List<String> enrolledBatchNames;
     private LocalDate admissionDate;
     private String status;
     private Instant createdAt;

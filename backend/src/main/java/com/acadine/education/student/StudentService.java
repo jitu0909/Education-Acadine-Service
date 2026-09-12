@@ -87,17 +87,17 @@ public class StudentService {
                 batchAccessService.assertCanAccessBatch(principal, batchId);
             }
             if (search != null && !search.isBlank()) {
-                result = studentRepository.searchByTenantIdAndBatchIdIn(
+                result = pageStudentsEnrolledInBatches(
                     tenantId, batchId != null ? List.of(batchId) : teacherBatchIds, search.trim(), pageable);
             } else if (batchId != null) {
-                result = studentRepository.findAllByTenantIdAndBatchId(tenantId, batchId, pageable);
+                result = pageStudentsEnrolledInBatch(tenantId, batchId, pageable);
             } else {
-                result = studentRepository.findAllByTenantIdAndBatchIdIn(tenantId, teacherBatchIds, pageable);
+                result = pageStudentsEnrolledInBatches(tenantId, teacherBatchIds, null, pageable);
             }
         } else if (search != null && !search.isBlank()) {
             result = studentRepository.searchByTenantId(tenantId, search.trim(), pageable);
         } else if (batchId != null) {
-            result = studentRepository.findAllByTenantIdAndBatchId(tenantId, batchId, pageable);
+            result = pageStudentsEnrolledInBatch(tenantId, batchId, pageable);
         } else {
             result = studentRepository.findAllByTenantId(tenantId, pageable);
         }
@@ -517,10 +517,20 @@ public class StudentService {
 
     private void assertCanAccessStudent(UserPrincipal principal, Student student) {
         if (principal.getRole() == UserRole.TEACHER) {
-            if (student.getBatchId() == null) {
+            List<Long> teacherBatchIds = batchAccessService.teacherBatchIds(principal);
+            if (teacherBatchIds.isEmpty()) {
                 throw new AccessDeniedException("You do not have access to this student");
             }
-            batchAccessService.assertCanAccessBatch(principal, student.getBatchId());
+            boolean enrolledInTeacherBatch = batchStudentRepository
+                .findAllByTenantIdAndStudentIdAndStatus(
+                    student.getTenantId(), student.getId(), "ACTIVE")
+                .stream()
+                .map(BatchStudent::getBatchId)
+                .anyMatch(teacherBatchIds::contains);
+            if (!enrolledInTeacherBatch
+                && (student.getBatchId() == null || !teacherBatchIds.contains(student.getBatchId()))) {
+                throw new AccessDeniedException("You do not have access to this student");
+            }
         }
     }
 
@@ -534,9 +544,73 @@ public class StudentService {
             .build();
     }
 
+    private Page<Student> pageStudentsEnrolledInBatch(Long tenantId, Long batchId, PageRequest pageable) {
+        List<Long> studentIds = enrolledStudentIdsForBatch(tenantId, batchId);
+        if (studentIds.isEmpty()) {
+            return Page.empty(pageable);
+        }
+        return studentRepository.findAllByTenantIdAndIdInAndStatus(
+            tenantId, studentIds, "ACTIVE", pageable);
+    }
+
+    private Page<Student> pageStudentsEnrolledInBatches(
+            Long tenantId, List<Long> batchIds, String search, PageRequest pageable) {
+        List<Long> studentIds = batchIds.stream()
+            .flatMap(batchId -> enrolledStudentIdsForBatch(tenantId, batchId).stream())
+            .distinct()
+            .toList();
+        if (studentIds.isEmpty()) {
+            return Page.empty(pageable);
+        }
+        if (search != null && !search.isBlank()) {
+            String term = search.toLowerCase();
+            List<Student> matches = studentRepository
+                .findAllByTenantIdAndIdInAndStatusOrderByNameAsc(tenantId, studentIds, "ACTIVE")
+                .stream()
+                .filter(student -> student.getName() != null
+                    && student.getName().toLowerCase().contains(term))
+                .toList();
+            return slicePage(matches, pageable);
+        }
+        return studentRepository.findAllByTenantIdAndIdInAndStatus(
+            tenantId, studentIds, "ACTIVE", pageable);
+    }
+
+    private List<Long> enrolledStudentIdsForBatch(Long tenantId, Long batchId) {
+        return batchStudentRepository.findAllByTenantIdAndBatchId(tenantId, batchId).stream()
+            .filter(bs -> "ACTIVE".equals(bs.getStatus()))
+            .map(BatchStudent::getStudentId)
+            .distinct()
+            .toList();
+    }
+
+    private Page<Student> slicePage(List<Student> students, PageRequest pageable) {
+        int start = (int) pageable.getOffset();
+        int end = Math.min(start + pageable.getPageSize(), students.size());
+        if (start >= students.size()) {
+            return Page.empty(pageable);
+        }
+        return new org.springframework.data.domain.PageImpl<>(
+            students.subList(start, end), pageable, students.size());
+    }
+
     private StudentResponse toResponse(Student student) {
         String batchName = null;
         String loginEmail = null;
+        List<Long> enrolledBatchIds = batchStudentRepository
+            .findAllByTenantIdAndStudentIdAndStatus(student.getTenantId(), student.getId(), "ACTIVE")
+            .stream()
+            .map(BatchStudent::getBatchId)
+            .distinct()
+            .collect(Collectors.toCollection(ArrayList::new));
+        if (student.getBatchId() != null && !enrolledBatchIds.contains(student.getBatchId())) {
+            enrolledBatchIds.add(0, student.getBatchId());
+        }
+        List<String> enrolledBatchNames = enrolledBatchIds.stream()
+            .map(batchId -> batchRepository.findByIdAndTenantId(batchId, student.getTenantId())
+                .map(Batch::getName)
+                .orElse(null))
+            .toList();
         if (student.getBatchId() != null) {
             batchName = batchRepository.findByIdAndTenantId(student.getBatchId(), student.getTenantId())
                 .map(Batch::getName)
@@ -570,6 +644,8 @@ public class StudentService {
             .parentEmail(student.getParentEmail())
             .batchId(student.getBatchId())
             .batchName(batchName)
+            .enrolledBatchIds(enrolledBatchIds)
+            .enrolledBatchNames(enrolledBatchNames)
             .admissionDate(student.getAdmissionDate())
             .status(student.getStatus())
             .loginEmail(loginEmail)

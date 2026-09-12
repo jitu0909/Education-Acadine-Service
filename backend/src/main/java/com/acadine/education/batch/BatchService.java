@@ -2,15 +2,21 @@ package com.acadine.education.batch;
 
 import com.acadine.education.batch.dto.AssignStudentsRequest;
 import com.acadine.education.batch.dto.BatchResponse;
+import com.acadine.education.batch.dto.BatchSubjectTeacherAssignment;
+import com.acadine.education.batch.dto.BatchSubjectTeacherResponse;
 import com.acadine.education.batch.dto.CreateBatchRequest;
 import com.acadine.education.batch.entity.Batch;
+import com.acadine.education.batch.entity.BatchSubjectTeacher;
 import com.acadine.education.batch.repository.BatchRepository;
 import com.acadine.education.batch.repository.BatchStudentRepository;
+import com.acadine.education.batch.repository.BatchSubjectTeacherRepository;
 import com.acadine.education.common.exception.ResourceNotFoundException;
 import com.acadine.education.common.security.BatchAccessService;
 import com.acadine.education.common.security.UserPrincipal;
 import com.acadine.education.course.entity.Course;
 import com.acadine.education.course.repository.CourseRepository;
+import com.acadine.education.subject.entity.Subject;
+import com.acadine.education.subject.repository.SubjectRepository;
 import com.acadine.education.teacher.entity.Teacher;
 import com.acadine.education.teacher.repository.TeacherRepository;
 import com.acadine.education.user.entity.UserRole;
@@ -18,7 +24,13 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -26,8 +38,10 @@ public class BatchService {
 
     private final BatchRepository batchRepository;
     private final BatchStudentRepository batchStudentRepository;
+    private final BatchSubjectTeacherRepository batchSubjectTeacherRepository;
     private final BatchEnrollmentService batchEnrollmentService;
     private final CourseRepository courseRepository;
+    private final SubjectRepository subjectRepository;
     private final TeacherRepository teacherRepository;
     private final BatchAccessService batchAccessService;
 
@@ -35,8 +49,19 @@ public class BatchService {
         Long tenantId = batchRepository.requireTenantId();
         List<Batch> batches;
         if (principal.getRole() == UserRole.TEACHER && principal.getTeacherId() != null) {
-            batches = batchRepository.findAllByTenantIdAndTeacherIdAndStatus(
-                tenantId, principal.getTeacherId(), "ACTIVE");
+            Map<Long, Batch> batchMap = new LinkedHashMap<>();
+            batchRepository.findAllByTenantIdAndTeacherIdAndStatus(
+                    tenantId, principal.getTeacherId(), "ACTIVE")
+                .forEach(batch -> batchMap.put(batch.getId(), batch));
+            batchSubjectTeacherRepository
+                .findAllByTenantIdAndTeacherIdAndStatus(tenantId, principal.getTeacherId(), "ACTIVE")
+                .stream()
+                .map(BatchSubjectTeacher::getBatchId)
+                .distinct()
+                .forEach(batchId -> batchRepository.findByIdAndTenantId(batchId, tenantId)
+                    .filter(batch -> "ACTIVE".equals(batch.getStatus()))
+                    .ifPresent(batch -> batchMap.put(batch.getId(), batch)));
+            batches = new ArrayList<>(batchMap.values());
         } else {
             batches = batchRepository.findAllForCurrentTenant().stream()
                 .filter(b -> "ACTIVE".equals(b.getStatus()))
@@ -54,15 +79,7 @@ public class BatchService {
     @Transactional
     public BatchResponse create(CreateBatchRequest request) {
         Long tenantId = batchRepository.requireTenantId();
-        courseRepository.findByIdAndTenantId(request.getCourseId(), tenantId)
-            .orElseThrow(() -> new ResourceNotFoundException("Course", request.getCourseId()));
-
-        if (request.getTeacherId() != null) {
-            teacherRepository.findByIdAndTenantId(request.getTeacherId(), tenantId)
-                .orElseThrow(() -> new ResourceNotFoundException("Teacher", request.getTeacherId()));
-        }
-
-        assertValidClassTimes(request.getClassStartTime(), request.getClassEndTime());
+        validateBatchRequest(tenantId, request);
 
         Batch batch = new Batch();
         batch.setCourseId(request.getCourseId());
@@ -73,14 +90,16 @@ public class BatchService {
         batch.setClassStartTime(request.getClassStartTime());
         batch.setClassEndTime(request.getClassEndTime());
         batch.setStatus("ACTIVE");
-        return toResponse(batchRepository.save(batch), tenantId);
+        batch = batchRepository.save(batch);
+        syncSubjectTeachers(tenantId, batch.getId(), request.getCourseId(), request.getSubjectTeachers());
+        return toResponse(batch, tenantId);
     }
 
     @Transactional
     public BatchResponse update(Long id, CreateBatchRequest request) {
         Long tenantId = batchRepository.requireTenantId();
         Batch batch = batchRepository.getByIdForCurrentTenant(id);
-        assertValidClassTimes(request.getClassStartTime(), request.getClassEndTime());
+        validateBatchRequest(tenantId, request);
         batch.setCourseId(request.getCourseId());
         batch.setTeacherId(request.getTeacherId());
         batch.setName(request.getName());
@@ -88,7 +107,9 @@ public class BatchService {
         batch.setEndDate(request.getEndDate());
         batch.setClassStartTime(request.getClassStartTime());
         batch.setClassEndTime(request.getClassEndTime());
-        return toResponse(batchRepository.save(batch), tenantId);
+        batch = batchRepository.save(batch);
+        syncSubjectTeachers(tenantId, batch.getId(), request.getCourseId(), request.getSubjectTeachers());
+        return toResponse(batch, tenantId);
     }
 
     @Transactional
@@ -139,7 +160,98 @@ public class BatchService {
             .status(batch.getStatus())
             .studentCount(studentCount)
             .createdAt(batch.getCreatedAt())
+            .subjectTeachers(loadSubjectTeachers(tenantId, batch))
             .build();
+    }
+
+    private List<BatchSubjectTeacherResponse> loadSubjectTeachers(Long tenantId, Batch batch) {
+        Map<Long, String> subjectNames = subjectRepository
+            .findAllByTenantIdAndCourseId(tenantId, batch.getCourseId())
+            .stream()
+            .collect(Collectors.toMap(Subject::getId, Subject::getName, (a, b) -> a, LinkedHashMap::new));
+
+        return batchSubjectTeacherRepository
+            .findAllByTenantIdAndBatchIdAndStatus(tenantId, batch.getId(), "ACTIVE")
+            .stream()
+            .map(assignment -> {
+                String teacherName = null;
+                if (assignment.getTeacherId() != null) {
+                    teacherName = teacherRepository.findByIdAndTenantId(assignment.getTeacherId(), tenantId)
+                        .map(Teacher::getName)
+                        .orElse(null);
+                }
+                return BatchSubjectTeacherResponse.builder()
+                    .subjectId(assignment.getSubjectId())
+                    .subjectName(subjectNames.get(assignment.getSubjectId()))
+                    .teacherId(assignment.getTeacherId())
+                    .teacherName(teacherName)
+                    .build();
+            })
+            .toList();
+    }
+
+    private void syncSubjectTeachers(
+            Long tenantId,
+            Long batchId,
+            Long courseId,
+            List<BatchSubjectTeacherAssignment> assignments) {
+        if (assignments == null) {
+            return;
+        }
+
+        Set<Long> courseSubjectIds = subjectRepository.findAllByTenantIdAndCourseId(tenantId, courseId).stream()
+            .filter(subject -> "ACTIVE".equals(subject.getStatus()))
+            .map(Subject::getId)
+            .collect(Collectors.toSet());
+
+        Set<Long> targetSubjectIds = assignments.stream()
+            .map(BatchSubjectTeacherAssignment::getSubjectId)
+            .filter(Objects::nonNull)
+            .collect(Collectors.toSet());
+
+        for (Long subjectId : targetSubjectIds) {
+            if (!courseSubjectIds.contains(subjectId)) {
+                throw new IllegalArgumentException("Subject does not belong to the selected course");
+            }
+        }
+
+        for (BatchSubjectTeacherAssignment assignment : assignments) {
+            if (assignment.getTeacherId() != null) {
+                teacherRepository.findByIdAndTenantId(assignment.getTeacherId(), tenantId)
+                    .orElseThrow(() -> new ResourceNotFoundException("Teacher", assignment.getTeacherId()));
+            }
+        }
+
+        batchSubjectTeacherRepository.findAllByTenantIdAndBatchId(tenantId, batchId).forEach(existing -> {
+            if ("ACTIVE".equals(existing.getStatus())
+                && !targetSubjectIds.contains(existing.getSubjectId())) {
+                existing.setStatus("INACTIVE");
+                batchSubjectTeacherRepository.save(existing);
+            }
+        });
+
+        for (BatchSubjectTeacherAssignment assignment : assignments) {
+            BatchSubjectTeacher row = batchSubjectTeacherRepository
+                .findByTenantIdAndBatchIdAndSubjectId(tenantId, batchId, assignment.getSubjectId())
+                .orElseGet(BatchSubjectTeacher::new);
+            row.setBatchId(batchId);
+            row.setSubjectId(assignment.getSubjectId());
+            row.setTeacherId(assignment.getTeacherId());
+            row.setStatus("ACTIVE");
+            batchSubjectTeacherRepository.save(row);
+        }
+    }
+
+    private void validateBatchRequest(Long tenantId, CreateBatchRequest request) {
+        courseRepository.findByIdAndTenantId(request.getCourseId(), tenantId)
+            .orElseThrow(() -> new ResourceNotFoundException("Course", request.getCourseId()));
+
+        if (request.getTeacherId() != null) {
+            teacherRepository.findByIdAndTenantId(request.getTeacherId(), tenantId)
+                .orElseThrow(() -> new ResourceNotFoundException("Teacher", request.getTeacherId()));
+        }
+
+        assertValidClassTimes(request.getClassStartTime(), request.getClassEndTime());
     }
 
     private void assertValidClassTimes(String start, String end) {

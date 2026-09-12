@@ -8,8 +8,8 @@ import { Badge, PageHeader, Table, TableCell, TableRow } from "@/components/ui/T
 import { useAuth } from "@/hooks/useAuth";
 import { useNotify } from "@/hooks/useNotify";
 import { api } from "@/services/api";
-import type { Batch, BatchAttendance, StudentAttendanceHistory } from "@/types";
-import { Check, Save, X } from "lucide-react";
+import type { Batch, BatchAttendance, Course, StudentAttendanceHistory } from "@/types";
+import { Check, RotateCcw, Save, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
@@ -86,12 +86,15 @@ export default function AttendancePage() {
   const router = useRouter();
   const notify = useNotify();
   const isStudent = user?.role === "STUDENT";
+  const [courses, setCourses] = useState<Course[]>([]);
   const [batches, setBatches] = useState<Batch[]>([]);
+  const [courseId, setCourseId] = useState("");
   const [batchId, setBatchId] = useState("");
   const [date, setDate] = useState(localToday());
   const [attendance, setAttendance] = useState<BatchAttendance | null>(null);
   const [myAttendance, setMyAttendance] = useState<StudentAttendanceHistory | null>(null);
   const [selectedMonth, setSelectedMonth] = useState(currentMonth());
+  const [selectedCourseKey, setSelectedCourseKey] = useState("all");
   const [selectedBatchKey, setSelectedBatchKey] = useState("all");
   const [statuses, setStatuses] = useState<Record<number, string>>({});
   const [saving, setSaving] = useState(false);
@@ -102,35 +105,88 @@ export default function AttendancePage() {
     [batches, batchId]
   );
 
+  const courseOptions = useMemo(() => {
+    const seen = new Map<string, string>();
+    batches.forEach((b) => {
+      seen.set(String(b.courseId), b.courseName ?? `Course ${b.courseId}`);
+    });
+    if (user?.role === "INSTITUTE_ADMIN") {
+      courses.forEach((c) => {
+        seen.set(String(c.id), c.name);
+      });
+    }
+    return Array.from(seen.entries()).map(([value, label]) => ({ value, label }));
+  }, [batches, courses, user?.role]);
+
+  const batchesForCourse = useMemo(
+    () => (courseId ? batches.filter((b) => String(b.courseId) === courseId) : []),
+    [batches, courseId]
+  );
+
   const batchSections = useMemo(() => myAttendance?.batches ?? [], [myAttendance?.batches]);
+
+  const studentCourseOptions = useMemo(() => {
+    const seen = new Map<number, string>();
+    batchSections.forEach((section) => {
+      if (section.courseId != null && !seen.has(section.courseId)) {
+        seen.set(section.courseId, section.courseName ?? `Course ${section.courseId}`);
+      }
+    });
+    return Array.from(seen.entries()).map(([id, name]) => ({
+      value: String(id),
+      label: name,
+    }));
+  }, [batchSections]);
+
+  const sectionsForCourse = useMemo(() => {
+    if (selectedCourseKey === "all") return batchSections;
+    return batchSections.filter((section) => String(section.courseId) === selectedCourseKey);
+  }, [batchSections, selectedCourseKey]);
 
   const activeSection = useMemo(() => {
     if (selectedBatchKey === "all") return null;
-    return batchSections.find((section) => String(section.batchId) === selectedBatchKey) ?? null;
-  }, [batchSections, selectedBatchKey]);
+    return sectionsForCourse.find((section) => String(section.batchId) === selectedBatchKey) ?? null;
+  }, [sectionsForCourse, selectedBatchKey]);
 
   const monthRecords = useMemo(() => {
-    const sourceRecords =
-      selectedBatchKey === "all"
-        ? myAttendance?.records ?? []
-        : activeSection?.records ?? [];
+    let sourceRecords: { date: string; status: string }[];
+    if (selectedBatchKey === "all") {
+      const allowedBatchIds = new Set(
+        sectionsForCourse.map((section) => section.batchId).filter(Boolean)
+      );
+      sourceRecords = (myAttendance?.records ?? []).filter(
+        (record) => !record.batchId || allowedBatchIds.has(record.batchId)
+      );
+    } else {
+      sourceRecords = activeSection?.records ?? [];
+    }
     return buildMonthRecords(selectedMonth, sourceRecords);
-  }, [selectedMonth, myAttendance?.records, activeSection?.records, selectedBatchKey]);
+  }, [selectedMonth, myAttendance?.records, activeSection?.records, selectedBatchKey, sectionsForCourse]);
 
   const summaryCounts = useMemo(() => {
-    if (selectedBatchKey === "all") {
+    if (selectedBatchKey !== "all") {
+      return {
+        present: activeSection?.presentCount ?? 0,
+        absent: activeSection?.absentCount ?? 0,
+        late: activeSection?.lateCount ?? 0,
+      };
+    }
+    if (selectedCourseKey === "all") {
       return {
         present: myAttendance?.presentCount ?? 0,
         absent: myAttendance?.absentCount ?? 0,
         late: myAttendance?.lateCount ?? 0,
       };
     }
-    return {
-      present: activeSection?.presentCount ?? 0,
-      absent: activeSection?.absentCount ?? 0,
-      late: activeSection?.lateCount ?? 0,
-    };
-  }, [selectedBatchKey, myAttendance, activeSection]);
+    return sectionsForCourse.reduce(
+      (totals, section) => ({
+        present: totals.present + section.presentCount,
+        absent: totals.absent + section.absentCount,
+        late: totals.late + section.lateCount,
+      }),
+      { present: 0, absent: 0, late: 0 }
+    );
+  }, [selectedBatchKey, selectedCourseKey, myAttendance, activeSection, sectionsForCourse]);
 
   const dateMin = batchId ? batchEarliestDate(selectedBatch) : undefined;
   const dateMax = localToday();
@@ -142,7 +198,15 @@ export default function AttendancePage() {
   useEffect(() => {
     if (!user || isStudent) return;
     api.getBatches().then(setBatches).catch(console.error);
+    if (user.role === "INSTITUTE_ADMIN") {
+      api.getCourses().then(setCourses).catch(console.error);
+    }
   }, [user, isStudent]);
+
+  useEffect(() => {
+    if (isStudent || courseOptions.length !== 1 || courseId) return;
+    setCourseId(courseOptions[0].value);
+  }, [isStudent, courseOptions, courseId]);
 
   useEffect(() => {
     if (!user || !isStudent) return;
@@ -152,6 +216,7 @@ export default function AttendancePage() {
       .getMyAttendance(from, to)
       .then((data) => {
         setMyAttendance(data);
+        setSelectedCourseKey("all");
         if (data.batches && data.batches.length === 1) {
           setSelectedBatchKey(String(data.batches[0].batchId));
         } else {
@@ -166,6 +231,13 @@ export default function AttendancePage() {
     if (!batchId) return;
     setDate((current) => clampDate(current, dateMin, dateMax));
   }, [batchId, dateMin, dateMax]);
+
+  const handleCourseChange = (nextCourseId: string) => {
+    setCourseId(nextCourseId);
+    setBatchId("");
+    setAttendance(null);
+    setStatuses({});
+  };
 
   const handleBatchChange = (nextBatchId: string) => {
     setBatchId(nextBatchId);
@@ -220,18 +292,17 @@ export default function AttendancePage() {
   const handleSave = async () => {
     if (!batchId || !attendance) return;
 
-    const records = attendance.records
-      .filter((r) => {
-        const status = statuses[r.studentId];
-        return status && status !== "UNMARKED";
-      })
-      .map((r) => ({
-        studentId: r.studentId,
-        status: statuses[r.studentId],
-      }));
+    const records = attendance.records.map((r) => ({
+      studentId: r.studentId,
+      status: statuses[r.studentId] || "UNMARKED",
+    }));
 
-    if (records.length === 0) {
-      notify.warning("Mark at least one student before saving.");
+    const hasMarked = records.some((r) => r.status !== "UNMARKED");
+    const hadSavedMarks = attendance.records.some(
+      (r) => r.status && r.status !== "UNMARKED" && r.status !== "NOT_MARKED"
+    );
+    if (!hasMarked && !hadSavedMarks) {
+      notify.warning("Mark at least one student, or clear existing marks before saving.");
       return;
     }
 
@@ -257,7 +328,9 @@ export default function AttendancePage() {
   if (isStudent) {
     const sectionLabel =
       selectedBatchKey === "all"
-        ? "All batches"
+        ? selectedCourseKey === "all"
+          ? "All courses & batches"
+          : studentCourseOptions.find((c) => c.value === selectedCourseKey)?.label ?? "Course"
         : activeSection
           ? activeSection.courseName
             ? `${activeSection.courseName} · ${activeSection.batchName ?? "Batch"}`
@@ -272,7 +345,7 @@ export default function AttendancePage() {
           description={`${sectionLabel} · ${formatMonthLabel(selectedMonth)}`}
         />
 
-        <div className="filter-bar mb-4 grid gap-3 md:grid-cols-3">
+        <div className="filter-bar mb-4 grid gap-3 md:grid-cols-2 lg:grid-cols-4">
           <div className="space-y-1.5">
             <label className="block text-xs font-semibold uppercase tracking-wide text-muted-foreground">
               Month
@@ -285,18 +358,30 @@ export default function AttendancePage() {
               className="flex h-11 w-full rounded-md border border-input bg-card px-3 text-base focus:outline-none focus:ring-2 focus:ring-ring sm:h-9 sm:text-sm"
             />
           </div>
-          {batchSections.length > 1 && (
+          {studentCourseOptions.length > 1 && (
             <Select
-              label="Batch / course"
+              label="Course"
+              value={selectedCourseKey}
+              onChange={(value) => {
+                setSelectedCourseKey(value);
+                setSelectedBatchKey("all");
+              }}
+              options={[
+                { value: "all", label: "All courses" },
+                ...studentCourseOptions,
+              ]}
+            />
+          )}
+          {sectionsForCourse.length > 1 && (
+            <Select
+              label="Batch"
               value={selectedBatchKey}
               onChange={setSelectedBatchKey}
               options={[
-                { value: "all", label: "All batches (combined)" },
-                ...batchSections.map((section) => ({
+                { value: "all", label: "All batches in selection" },
+                ...sectionsForCourse.map((section) => ({
                   value: String(section.batchId),
-                  label: section.courseName
-                    ? `${section.courseName} · ${section.batchName ?? "Batch"}`
-                    : section.batchName ?? `Batch ${section.batchId}`,
+                  label: section.batchName ?? `Batch ${section.batchId}`,
                 })),
               ]}
             />
@@ -308,9 +393,9 @@ export default function AttendancePage() {
           </div>
         </div>
 
-        {batchSections.length > 1 && selectedBatchKey === "all" && (
+        {sectionsForCourse.length > 1 && selectedBatchKey === "all" && (
           <div className="mb-4 grid gap-3 md:grid-cols-2">
-            {batchSections.map((section) => (
+            {sectionsForCourse.map((section) => (
               <div
                 key={section.batchId}
                 className="rounded-xl border border-border bg-card p-4 shadow-sm"
@@ -361,7 +446,7 @@ export default function AttendancePage() {
       <PageHeader
         iconKey="attendance"
         title="Attendance"
-        description="Mark daily attendance for a batch"
+        description="Select course and batch, then mark daily attendance for enrolled students"
         action={
           attendance && (
             <Button onClick={handleSave} disabled={saving}>
@@ -372,13 +457,20 @@ export default function AttendancePage() {
         }
       />
 
-      <div className="filter-bar mb-4 grid gap-3 md:grid-cols-3">
+      <div className="filter-bar mb-4 grid gap-3 md:grid-cols-2 lg:grid-cols-4">
+        <Select
+          label="Course"
+          value={courseId}
+          onChange={handleCourseChange}
+          options={courseOptions}
+          placeholder="Select course"
+        />
         <Select
           label="Batch"
           value={batchId}
           onChange={handleBatchChange}
-          options={batches.map((b) => ({ value: String(b.id), label: b.name }))}
-          placeholder="Select batch"
+          options={batchesForCourse.map((b) => ({ value: String(b.id), label: b.name }))}
+          placeholder={courseId ? "Select batch" : "Select course first"}
         />
         <div className="space-y-1.5">
           <label className="block text-xs font-semibold uppercase tracking-wide text-muted-foreground">
@@ -393,8 +485,14 @@ export default function AttendancePage() {
             onChange={(e) => handleDateChange(e.target.value)}
             className="flex h-11 w-full rounded-md border border-input bg-card px-3 text-base focus:outline-none focus:ring-2 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-60 sm:h-9 sm:text-sm"
           />
-          {!batchId ? (
-            <p className="text-xs text-muted-foreground">Select a batch first, then choose a date.</p>
+          {!courseId ? (
+            <p className="text-xs text-muted-foreground">Select a course first.</p>
+          ) : batchesForCourse.length === 0 ? (
+            <p className="text-xs text-amber-700">
+              No batches for this course yet. Create one under Batches, then return here.
+            </p>
+          ) : !batchId ? (
+            <p className="text-xs text-muted-foreground">Select a batch, then choose a date.</p>
           ) : dateMin ? (
             <p className="text-xs text-muted-foreground">
               Allowed dates: {new Date(`${dateMin}T00:00:00`).toLocaleDateString()} to today
@@ -460,6 +558,13 @@ export default function AttendancePage() {
                       className={`rounded-md px-2 py-1 text-xs font-semibold ${statuses[r.studentId] === "LATE" ? "bg-amber-100 text-amber-700" : "text-muted-foreground hover:bg-amber-50 hover:text-amber-700"}`}
                     >
                       Late
+                    </button>
+                    <button
+                      onClick={() => setStatus(r.studentId, "UNMARKED")}
+                      className={`rounded-md p-1.5 ${!statuses[r.studentId] || statuses[r.studentId] === "UNMARKED" ? "bg-slate-100 text-slate-700" : "text-muted-foreground hover:bg-slate-50 hover:text-slate-700"}`}
+                      title="Clear mark"
+                    >
+                      <RotateCcw className="h-4 w-4" />
                     </button>
                   </div>
                 </TableCell>

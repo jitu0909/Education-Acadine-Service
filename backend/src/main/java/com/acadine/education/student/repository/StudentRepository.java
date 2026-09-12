@@ -21,6 +21,42 @@ public interface StudentRepository extends TenantAwareRepository<Student> {
 
     Page<Student> findAllByTenantIdAndBatchId(Long tenantId, Long batchId, Pageable pageable);
 
+    @Query("SELECT DISTINCT s FROM Student s WHERE s.tenantId = :tenantId AND s.status = 'ACTIVE' AND s.id IN (" +
+           "SELECT bs.studentId FROM BatchStudent bs WHERE bs.tenantId = :tenantId AND bs.batchId = :batchId " +
+           "AND bs.status = 'ACTIVE')")
+    Page<Student> findAllEnrolledInBatch(@Param("tenantId") Long tenantId,
+                                         @Param("batchId") Long batchId,
+                                         Pageable pageable);
+
+    @Query("SELECT s FROM Student s WHERE s.tenantId = :tenantId AND s.status = 'ACTIVE' AND s.id IN (" +
+           "SELECT bs.studentId FROM BatchStudent bs WHERE bs.tenantId = :tenantId AND bs.batchId = :batchId " +
+           "AND bs.status = 'ACTIVE') ORDER BY s.name ASC")
+    List<Student> findAllActiveEnrolledInBatch(@Param("tenantId") Long tenantId,
+                                               @Param("batchId") Long batchId);
+
+    @Query("SELECT DISTINCT s FROM Student s WHERE s.tenantId = :tenantId AND s.status = 'ACTIVE' AND s.id IN (" +
+           "SELECT bs.studentId FROM BatchStudent bs WHERE bs.tenantId = :tenantId AND bs.batchId IN :batchIds " +
+           "AND bs.status = 'ACTIVE')")
+    Page<Student> findAllEnrolledInBatches(@Param("tenantId") Long tenantId,
+                                           @Param("batchIds") List<Long> batchIds,
+                                           Pageable pageable);
+
+    @Query("SELECT DISTINCT s FROM Student s WHERE s.tenantId = :tenantId AND s.status = 'ACTIVE' AND s.id IN (" +
+           "SELECT bs.studentId FROM BatchStudent bs WHERE bs.tenantId = :tenantId AND bs.batchId = :batchId " +
+           "AND bs.status = 'ACTIVE') AND LOWER(s.name) LIKE LOWER(CONCAT('%', :search, '%'))")
+    Page<Student> searchEnrolledInBatch(@Param("tenantId") Long tenantId,
+                                        @Param("batchId") Long batchId,
+                                        @Param("search") String search,
+                                        Pageable pageable);
+
+    @Query("SELECT DISTINCT s FROM Student s WHERE s.tenantId = :tenantId AND s.status = 'ACTIVE' AND s.id IN (" +
+           "SELECT bs.studentId FROM BatchStudent bs WHERE bs.tenantId = :tenantId AND bs.batchId IN :batchIds " +
+           "AND bs.status = 'ACTIVE') AND LOWER(s.name) LIKE LOWER(CONCAT('%', :search, '%'))")
+    Page<Student> searchEnrolledInBatches(@Param("tenantId") Long tenantId,
+                                            @Param("batchIds") List<Long> batchIds,
+                                            @Param("search") String search,
+                                            Pageable pageable);
+
     @Query("SELECT s FROM Student s WHERE s.tenantId = :tenantId AND " +
            "LOWER(s.name) LIKE LOWER(CONCAT('%', :search, '%'))")
     Page<Student> searchByTenantId(@Param("tenantId") Long tenantId,
@@ -31,6 +67,12 @@ public interface StudentRepository extends TenantAwareRepository<Student> {
 
     java.util.List<Student> findAllByTenantIdAndBatchIdAndStatus(
         Long tenantId, Long batchId, String status);
+
+    Page<Student> findAllByTenantIdAndIdInAndStatus(
+        Long tenantId, List<Long> ids, String status, Pageable pageable);
+
+    List<Student> findAllByTenantIdAndIdInAndStatusOrderByNameAsc(
+        Long tenantId, List<Long> ids, String status);
 
     java.util.List<Student> findAllByTenantIdAndStatus(Long tenantId, String status);
 

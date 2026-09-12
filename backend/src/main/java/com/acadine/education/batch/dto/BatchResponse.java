@@ -5,6 +5,7 @@ import lombok.Data;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.List;
 
 @Data
 @Builder
@@ -23,4 +24,5 @@ public class BatchResponse {
     private String status;
     private int studentCount;
     private Instant createdAt;
+    private List<BatchSubjectTeacherResponse> subjectTeachers;
 }
