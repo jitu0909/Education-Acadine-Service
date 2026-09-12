@@ -4,10 +4,10 @@ import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { InstituteContactCard } from "@/components/dashboard/InstituteContactCard";
 import { AuthLoadingScreen } from "@/components/ui/AppLoadingShell";
 import { Button } from "@/components/ui/Button";
-import { FormAlert } from "@/components/ui/FormAlert";
 import { Input } from "@/components/ui/Input";
 import { StatCard } from "@/components/ui/StatCard";
 import { useAuth } from "@/hooks/useAuth";
+import { useNotify } from "@/hooks/useNotify";
 import { getApiErrorMessage } from "@/lib/validation";
 import { api } from "@/services/api";
 import type { Student, StudentDashboard } from "@/types";
@@ -18,12 +18,11 @@ import { useEffect, useState } from "react";
 export default function MyBatchPage() {
   const { user, loading } = useAuth();
   const router = useRouter();
+  const notify = useNotify();
   const [profile, setProfile] = useState<Student | null>(null);
   const [dashboard, setDashboard] = useState<StudentDashboard | null>(null);
   const [mobile, setMobile] = useState("");
   const [savingMobile, setSavingMobile] = useState(false);
-  const [mobileMessage, setMobileMessage] = useState("");
-  const [mobileVariant, setMobileVariant] = useState<"error" | "success">("success");
 
   useEffect(() => {
     if (!loading && !user) router.replace("/login");
@@ -41,17 +40,14 @@ export default function MyBatchPage() {
   }, [user]);
 
   const handleSaveMobile = async () => {
-    setMobileMessage("");
     setSavingMobile(true);
     try {
       const updated = await api.updateMyProfile({ mobile: mobile.trim() });
       setProfile(updated);
       setMobile(updated.mobile ?? "");
-      setMobileVariant("success");
-      setMobileMessage("Mobile number saved.");
+      notify.success("Mobile number saved");
     } catch (err) {
-      setMobileVariant("error");
-      setMobileMessage(getApiErrorMessage(err, "Failed to save mobile number"));
+      notify.error("Failed to save mobile number", getApiErrorMessage(err, "Failed to save mobile number"));
     } finally {
       setSavingMobile(false);
     }
@@ -147,7 +143,6 @@ export default function MyBatchPage() {
           Add or update your mobile number for institute records.
         </p>
         <div className="mt-4 space-y-3">
-          <FormAlert message={mobileMessage} variant={mobileVariant} />
           <Input
             label="Mobile"
             value={mobile}

@@ -3,7 +3,6 @@
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { AuthLoadingScreen } from "@/components/ui/AppLoadingShell";
 import { Button } from "@/components/ui/Button";
-import { FormAlert } from "@/components/ui/FormAlert";
 import { Input } from "@/components/ui/Input";
 import { Modal, ModalFooter } from "@/components/ui/Modal";
 import { PageHeader, Table, TableCell, TableRow, TableActions, tableActionClass } from "@/components/ui/Table";
@@ -67,7 +66,6 @@ export default function TeachersPage() {
   const [editing, setEditing] = useState<Teacher | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [formErrors, setFormErrors] = useState<FieldErrors>({});
-  const [formMessage, setFormMessage] = useState("");
   const importInputRef = useRef<HTMLInputElement>(null);
   const [form, setForm] = useState({
     name: "",
@@ -100,7 +98,6 @@ export default function TeachersPage() {
   const openCreate = () => {
     setEditing(null);
     setFormErrors({});
-    setFormMessage("");
     setForm({ name: "", email: "", mobile: "", qualification: "", createLogin: false, password: "" });
     setModalOpen(true);
   };
@@ -108,7 +105,6 @@ export default function TeachersPage() {
   const openEdit = (t: Teacher) => {
     setEditing(t);
     setFormErrors({});
-    setFormMessage("");
     setForm({
       name: t.name,
       email: t.email || t.loginEmail || "",
@@ -123,9 +119,8 @@ export default function TeachersPage() {
   const handleSubmit = async () => {
     const clientErrors = validateTeacherForm(form, editing);
     setFormErrors(clientErrors);
-    setFormMessage("");
     if (hasFieldErrors(clientErrors)) {
-      setFormMessage("Please fix the highlighted fields below");
+      notify.warning("Check the form", "Please fix the highlighted fields below.");
       return;
     }
 
@@ -143,9 +138,10 @@ export default function TeachersPage() {
       else await api.createTeacher(payload);
       setModalOpen(false);
       load();
+      notify.success(editing ? "Teacher updated" : "Teacher added");
     } catch (err) {
       setFormErrors(mergeFieldErrors({}, getApiFieldErrors(err)));
-      setFormMessage(getApiErrorMessage(err, "Failed to save teacher"));
+      notify.error("Failed to save teacher", getApiErrorMessage(err, "Failed to save teacher"));
     } finally {
       setSubmitting(false);
     }
@@ -234,7 +230,6 @@ export default function TeachersPage() {
       <Modal open={modalOpen} onClose={() => setModalOpen(false)} title={editing ? "Edit Teacher" : "Add Teacher"}
         footer={<ModalFooter onCancel={() => setModalOpen(false)} onSubmit={handleSubmit} loading={submitting} />}>
         <div className="space-y-4">
-          <FormAlert message={formMessage} />
           <Input
             label="Name *"
             value={form.name}

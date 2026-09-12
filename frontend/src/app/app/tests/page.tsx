@@ -3,7 +3,6 @@
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { AuthLoadingScreen } from "@/components/ui/AppLoadingShell";
 import { Button } from "@/components/ui/Button";
-import { FormAlert } from "@/components/ui/FormAlert";
 import { Input } from "@/components/ui/Input";
 import { Modal, ModalFooter, Select } from "@/components/ui/Modal";
 import { Badge, PageHeader, Table, TableCell, TableRow, tableActionClass } from "@/components/ui/Table";
@@ -95,11 +94,8 @@ export default function TestsPage() {
   const [answerSheetRows, setAnswerSheetRows] = useState<Record<number, string>>({});
   const [submitting, setSubmitting] = useState(false);
   const [createErrors, setCreateErrors] = useState<FieldErrors>({});
-  const [createFormError, setCreateFormError] = useState("");
   const [editErrors, setEditErrors] = useState<FieldErrors>({});
-  const [editFormError, setEditFormError] = useState("");
   const [resultsErrors, setResultsErrors] = useState<FieldErrors>({});
-  const [resultsFormError, setResultsFormError] = useState("");
   const [form, setForm] = useState({
     courseId: "",
     batchId: "",
@@ -156,7 +152,6 @@ export default function TestsPage() {
 
   const openCreateModal = () => {
     setCreateErrors({});
-    setCreateFormError("");
     setForm({ courseId: "", batchId: "", subjectId: "", title: "", topic: "", maxMarks: "", publishNow: false });
     setCreateOpen(true);
   };
@@ -164,7 +159,6 @@ export default function TestsPage() {
   const openEditModal = async (exam: Exam) => {
     setSelectedExam(exam);
     setEditErrors({});
-    setEditFormError("");
     const batch = batches.find((b) => b.id === exam.batchId);
     setEditForm({
       courseId: batch ? String(batch.courseId) : "",
@@ -188,8 +182,10 @@ export default function TestsPage() {
   const handleCreate = async () => {
     const clientErrors = validateCreateExam(form);
     setCreateErrors(clientErrors);
-    setCreateFormError("");
-    if (hasFieldErrors(clientErrors)) return;
+    if (hasFieldErrors(clientErrors)) {
+      notify.warning("Check the form", "Please complete all required test fields.");
+      return;
+    }
 
     setSubmitting(true);
     try {
@@ -207,9 +203,10 @@ export default function TestsPage() {
       setCreateOpen(false);
       setForm({ courseId: "", batchId: "", subjectId: "", title: "", topic: "", maxMarks: "", publishNow: false });
       load();
+      notify.success(form.publishNow ? "Test created and published" : "Test saved as draft");
     } catch (err) {
       setCreateErrors(mergeFieldErrors({}, getApiFieldErrors(err)));
-      setCreateFormError(getApiErrorMessage(err, "Failed to create test"));
+      notify.error("Failed to create test", getApiErrorMessage(err, "Failed to create test"));
     } finally {
       setSubmitting(false);
     }
@@ -219,8 +216,10 @@ export default function TestsPage() {
     if (!selectedExam) return;
     const clientErrors = validateCreateExam(editForm);
     setEditErrors(clientErrors);
-    setEditFormError("");
-    if (hasFieldErrors(clientErrors)) return;
+    if (hasFieldErrors(clientErrors)) {
+      notify.warning("Check the form", "Please complete all required test fields.");
+      return;
+    }
 
     setSubmitting(true);
     try {
@@ -234,9 +233,10 @@ export default function TestsPage() {
       });
       setEditOpen(false);
       load();
+      notify.success("Test updated");
     } catch (err) {
       setEditErrors(mergeFieldErrors({}, getApiFieldErrors(err)));
-      setEditFormError(getApiErrorMessage(err, "Failed to update test"));
+      notify.error("Failed to update test", getApiErrorMessage(err, "Failed to update test"));
     } finally {
       setSubmitting(false);
     }
@@ -245,7 +245,6 @@ export default function TestsPage() {
   const openResults = async (exam: Exam) => {
     setSelectedExam(exam);
     setResultsErrors({});
-    setResultsFormError("");
     setResultsOpen(true);
     try {
       const batchStudents = await api.getStudents(0, undefined, exam.batchId);
@@ -260,7 +259,7 @@ export default function TestsPage() {
       setResultRows(map);
       setAnswerSheetRows(sheetMap);
     } catch (err) {
-      setResultsFormError(getApiErrorMessage(err, "Could not load students for this test"));
+      notify.error("Could not load students", getApiErrorMessage(err, "Could not load students for this test"));
     }
   };
 
@@ -296,8 +295,10 @@ export default function TestsPage() {
 
     const { errors, formError } = validateResults(students, resultRows, selectedExam.maxMarks);
     setResultsErrors(errors);
-    setResultsFormError(formError || "");
-    if (formError || hasFieldErrors(errors)) return;
+    if (formError || hasFieldErrors(errors)) {
+      notify.warning("Check marks", formError || "Please fix invalid mark entries.");
+      return;
+    }
 
     setSubmitting(true);
     try {
@@ -325,7 +326,7 @@ export default function TestsPage() {
       }
     } catch (err) {
       setResultsErrors(mergeFieldErrors({}, getApiFieldErrors(err)));
-      setResultsFormError(getApiErrorMessage(err, "Failed to save results"));
+      notify.error("Failed to save results", getApiErrorMessage(err, "Failed to save results"));
     } finally {
       setSubmitting(false);
     }
@@ -429,7 +430,6 @@ export default function TestsPage() {
         }
       >
         <div className="space-y-4">
-          <FormAlert message={createFormError} />
           <Select
             label="Course *"
             value={form.courseId}
@@ -498,7 +498,6 @@ export default function TestsPage() {
         }
       >
         <div className="space-y-4">
-          <FormAlert message={editFormError} />
           <Select
             label="Course *"
             value={editForm.courseId}
@@ -557,7 +556,6 @@ export default function TestsPage() {
         }
       >
         <div className="max-h-80 space-y-3 overflow-y-auto">
-          <FormAlert message={resultsFormError} />
           {students.length === 0 ? (
             <p className="text-sm text-muted-foreground">No students found in this batch.</p>
           ) : (

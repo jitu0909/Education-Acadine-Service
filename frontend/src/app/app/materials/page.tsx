@@ -126,6 +126,7 @@ export default function MaterialsPage() {
       setModalOpen(false);
       resetForm();
       load();
+      notify.success(editing ? "Material updated" : "Material added");
     } catch (err) {
       notify.error("Failed to save material", getApiErrorMessage(err, "Failed to save material"));
     } finally {

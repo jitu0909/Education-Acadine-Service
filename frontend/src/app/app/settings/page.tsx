@@ -5,9 +5,9 @@ import { AuthLoadingScreen } from "@/components/ui/AppLoadingShell";
 import { Button } from "@/components/ui/Button";
 import { Card, CardContent, CardHeader } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
-import { FormAlert } from "@/components/ui/FormAlert";
 import { PageHeader } from "@/components/ui/Table";
 import { useAuth } from "@/hooks/useAuth";
+import { useNotify } from "@/hooks/useNotify";
 import { useRequireAuth } from "@/hooks/useRequireAuth";
 import {
   FieldErrors,
@@ -25,13 +25,10 @@ import { useEffect, useState } from "react";
 export default function SettingsPage() {
   const { user, loading } = useRequireAuth(["INSTITUTE_ADMIN"]);
   const { user: authUser } = useAuth();
+  const notify = useNotify();
   const [profile, setProfile] = useState<Tenant | null>(null);
   const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState("");
-  const [messageVariant, setMessageVariant] = useState<"error" | "success">("success");
   const [profileErrors, setProfileErrors] = useState<FieldErrors>({});
-  const [userProfileMessage, setUserProfileMessage] = useState("");
-  const [userProfileVariant, setUserProfileVariant] = useState<"error" | "success">("success");
   const [userProfileSaving, setUserProfileSaving] = useState(false);
   const [userProfileForm, setUserProfileForm] = useState({
     firstName: "",
@@ -50,8 +47,6 @@ export default function SettingsPage() {
     serverEmailConfigured: false,
     serverSmsConfigured: false,
   });
-  const [notifMessage, setNotifMessage] = useState("");
-  const [notifVariant, setNotifVariant] = useState<"error" | "success">("success");
   const [form, setForm] = useState({
     name: "",
     email: "",
@@ -100,16 +95,13 @@ export default function SettingsPage() {
   }, [authUser]);
 
   const handleSaveUserProfile = async () => {
-    setUserProfileMessage("");
     const emailError = validateEmail(userProfileForm.email);
     if (emailError) {
-      setUserProfileVariant("error");
-      setUserProfileMessage(emailError);
+      notify.warning("Invalid email", emailError);
       return;
     }
     if (userProfileForm.newPassword && userProfileForm.newPassword !== userProfileForm.confirmPassword) {
-      setUserProfileVariant("error");
-      setUserProfileMessage("New passwords do not match");
+      notify.warning("Passwords do not match", "New password and confirmation must match.");
       return;
     }
     setUserProfileSaving(true);
@@ -121,8 +113,6 @@ export default function SettingsPage() {
         currentPassword: userProfileForm.currentPassword || undefined,
         newPassword: userProfileForm.newPassword || undefined,
       });
-      setUserProfileVariant("success");
-      setUserProfileMessage("Profile updated.");
       setUserProfileForm((prev) => ({
         ...prev,
         firstName: updated.firstName || prev.firstName,
@@ -132,16 +122,15 @@ export default function SettingsPage() {
         newPassword: "",
         confirmPassword: "",
       }));
+      notify.success("Profile updated");
     } catch (err) {
-      setUserProfileVariant("error");
-      setUserProfileMessage(getApiErrorMessage(err, "Failed to update profile"));
+      notify.error("Failed to update profile", getApiErrorMessage(err, "Failed to update profile"));
     } finally {
       setUserProfileSaving(false);
     }
   };
 
   const handleSaveNotifications = async () => {
-    setNotifMessage("");
     try {
       const { serverEmailConfigured, serverSmsConfigured, ...payload } = notifSettings;
       const saved = await api.updateNotificationSettings(payload);
@@ -154,11 +143,12 @@ export default function SettingsPage() {
         serverEmailConfigured: saved.serverEmailConfigured ?? false,
         serverSmsConfigured: saved.serverSmsConfigured ?? false,
       });
-      setNotifVariant("success");
-      setNotifMessage("Notification settings saved.");
+      notify.success("Notification settings saved");
     } catch (err) {
-      setNotifVariant("error");
-      setNotifMessage(getApiErrorMessage(err, "Failed to save notification settings"));
+      notify.error(
+        "Failed to save notification settings",
+        getApiErrorMessage(err, "Failed to save notification settings")
+      );
     }
   };
 
@@ -176,8 +166,10 @@ export default function SettingsPage() {
   const handleSave = async () => {
     const clientErrors = validateProfile();
     setProfileErrors(clientErrors);
-    setMessage("");
-    if (hasFieldErrors(clientErrors)) return;
+    if (hasFieldErrors(clientErrors)) {
+      notify.warning("Check the form", "Please fix the highlighted institute fields.");
+      return;
+    }
 
     setSaving(true);
     try {
@@ -187,12 +179,10 @@ export default function SettingsPage() {
         email: form.email.trim(),
       });
       setProfile(updated);
-      setMessageVariant("success");
-      setMessage("Institute profile saved.");
+      notify.success("Institute profile saved");
     } catch (err) {
       setProfileErrors(mergeFieldErrors({}, getApiFieldErrors(err)));
-      setMessageVariant("error");
-      setMessage(getApiErrorMessage(err, "Failed to save profile"));
+      notify.error("Failed to save profile", getApiErrorMessage(err, "Failed to save profile"));
     } finally {
       setSaving(false);
     }
@@ -214,7 +204,6 @@ export default function SettingsPage() {
           <p className="text-xs text-muted-foreground">Update your admin account details</p>
         </CardHeader>
         <CardContent className="space-y-4">
-          <FormAlert message={userProfileMessage} variant={userProfileVariant} />
           <Input
             label="First Name"
             value={userProfileForm.firstName}
@@ -271,7 +260,6 @@ export default function SettingsPage() {
           <h3 className="text-sm font-bold text-foreground">Profile & branding</h3>
         </CardHeader>
         <CardContent className="space-y-4">
-          <FormAlert message={message} variant={messageVariant} />
           <Input label="Institute Name *" value={form.name}
             onChange={(e) => setForm({ ...form, name: e.target.value })}
             error={profileErrors.name} />
@@ -319,7 +307,6 @@ export default function SettingsPage() {
           )}
         </CardHeader>
         <CardContent className="space-y-3">
-          <FormAlert message={notifMessage} variant={notifVariant} />
           {[
             { key: "smsEnabled", label: "Send SMS to parent mobile (results + absent)" },
             { key: "absentSmsEnabled", label: "Include absent alerts in SMS" },

@@ -22,7 +22,6 @@ export default function InstitutesPage() {
   const [plans, setPlans] = useState<Plan[]>([]);
   const [modalOpen, setModalOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState("");
   const [form, setForm] = useState({
     name: "", code: "", email: "", phone: "", planId: "",
     adminEmail: "", adminPassword: "", adminFirstName: "", adminLastName: "",
@@ -39,7 +38,7 @@ export default function InstitutesPage() {
       })
       .catch((err) => {
         console.error(err);
-        setError("Failed to load plans. Restart the backend and try again.");
+        notify.error("Failed to load plans", "Restart the backend and try again.");
       });
   };
 
@@ -49,9 +48,8 @@ export default function InstitutesPage() {
 
   const handleCreate = async () => {
     setSubmitting(true);
-    setError("");
     if (!form.planId) {
-      setError("Please select a subscription plan.");
+      notify.warning("Select a plan", "Please select a subscription plan.");
       setSubmitting(false);
       return;
     }
@@ -60,8 +58,9 @@ export default function InstitutesPage() {
       setModalOpen(false);
       setForm({ name: "", code: "", email: "", phone: "", planId: "", adminEmail: "", adminPassword: "", adminFirstName: "", adminLastName: "" });
       load();
+      notify.success("Institute created");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to create institute");
+      notify.error("Failed to create institute", err instanceof Error ? err.message : "Failed to create institute");
     } finally {
       setSubmitting(false);
     }
@@ -139,7 +138,6 @@ export default function InstitutesPage() {
           <Input label="Admin Email" type="email" value={form.adminEmail} onChange={(e) => setForm({ ...form, adminEmail: e.target.value })} />
           <Input label="Admin Password" type="password" value={form.adminPassword} onChange={(e) => setForm({ ...form, adminPassword: e.target.value })} />
           <Input label="Admin First Name" value={form.adminFirstName} onChange={(e) => setForm({ ...form, adminFirstName: e.target.value })} />
-          {error && <p className="text-sm text-red-600">{error}</p>}
         </div>
       </Modal>
     </DashboardLayout>

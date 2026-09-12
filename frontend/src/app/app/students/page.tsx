@@ -3,7 +3,6 @@
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { AuthLoadingScreen } from "@/components/ui/AppLoadingShell";
 import { Button } from "@/components/ui/Button";
-import { FormAlert } from "@/components/ui/FormAlert";
 import { Input } from "@/components/ui/Input";
 import { Modal, ModalFooter, Select } from "@/components/ui/Modal";
 import { PageHeader, Table, TableCell, TableRow, TableActions, tableActionClass, Badge } from "@/components/ui/Table";
@@ -119,9 +118,7 @@ export default function StudentsPage() {
   const [editing, setEditing] = useState<Student | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [formErrors, setFormErrors] = useState<FieldErrors>({});
-  const [formMessage, setFormMessage] = useState("");
   const [parentErrors, setParentErrors] = useState<FieldErrors>({});
-  const [parentMessage, setParentMessage] = useState("");
   const importInputRef = useRef<HTMLInputElement>(null);
   const [form, setForm] = useState({
     name: "",
@@ -171,7 +168,6 @@ export default function StudentsPage() {
   const openCreate = () => {
     setEditing(null);
     setFormErrors({});
-    setFormMessage("");
     setForm({
       name: "", mobile: "", parentMobile: "", parentEmail: "", batchId: "", admissionDate: "",
       email: "", createLogin: false, password: "",
@@ -182,7 +178,6 @@ export default function StudentsPage() {
   const openEdit = (s: Student) => {
     setEditing(s);
     setFormErrors({});
-    setFormMessage("");
     setForm({
       name: s.name,
       mobile: s.mobile || "",
@@ -200,9 +195,8 @@ export default function StudentsPage() {
   const handleSubmit = async () => {
     const clientErrors = validateStudentForm(form, editing);
     setFormErrors(clientErrors);
-    setFormMessage("");
     if (hasFieldErrors(clientErrors)) {
-      setFormMessage("Please fix the highlighted fields below");
+      notify.warning("Check the form", "Please fix the highlighted fields below.");
       return;
     }
 
@@ -223,9 +217,10 @@ export default function StudentsPage() {
       else await api.createStudent(payload);
       setModalOpen(false);
       load();
+      notify.success(editing ? "Student updated" : "Student added");
     } catch (err) {
       setFormErrors(mergeFieldErrors({}, getApiFieldErrors(err)));
-      setFormMessage(getApiErrorMessage(err, "Failed to save student"));
+      notify.error("Failed to save student", getApiErrorMessage(err, "Failed to save student"));
     } finally {
       setSubmitting(false);
     }
@@ -282,7 +277,6 @@ export default function StudentsPage() {
   const openParentLogin = async (s: Student) => {
     setParentStudent(s);
     setParentErrors({});
-    setParentMessage("");
     const hasLogin = !!s.hasParentLogin;
     setParentHasLogin(hasLogin);
     setParentForm(
@@ -308,7 +302,7 @@ export default function StudentsPage() {
         });
       }
     } catch (err) {
-      setParentMessage(getApiErrorMessage(err, "Could not load parent login"));
+      notify.error("Could not load parent login", getApiErrorMessage(err, "Could not load parent login"));
     }
   };
 
@@ -317,9 +311,8 @@ export default function StudentsPage() {
 
     const clientErrors = validateParentForm(parentForm, parentHasLogin);
     setParentErrors(clientErrors);
-    setParentMessage("");
     if (hasFieldErrors(clientErrors)) {
-      setParentMessage(firstFieldError(clientErrors) || "Please fix the highlighted fields below");
+      notify.warning("Check the form", firstFieldError(clientErrors) || "Please fix the highlighted fields below.");
       return;
     }
 
@@ -338,9 +331,10 @@ export default function StudentsPage() {
       }
       setParentModalOpen(false);
       load();
+      notify.success(parentHasLogin ? "Parent login updated" : "Parent login created");
     } catch (err) {
       setParentErrors(mergeFieldErrors({}, getApiFieldErrors(err)));
-      setParentMessage(getApiErrorMessage(err, "Failed to save parent login"));
+      notify.error("Failed to save parent login", getApiErrorMessage(err, "Failed to save parent login"));
     } finally {
       setSubmitting(false);
     }
@@ -473,7 +467,6 @@ export default function StudentsPage() {
         footer={<ModalFooter onCancel={() => setModalOpen(false)} onSubmit={handleSubmit} loading={submitting} />}
       >
         <div className="space-y-4">
-          <FormAlert message={formMessage} />
           <Input
             label="Name *"
             value={form.name}
@@ -599,7 +592,6 @@ export default function StudentsPage() {
         }
       >
         <div className="space-y-4">
-          <FormAlert message={parentMessage} />
           <Input
             label="Parent email *"
             type="email"

@@ -3,7 +3,6 @@
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { AuthLoadingScreen } from "@/components/ui/AppLoadingShell";
 import { Button } from "@/components/ui/Button";
-import { FormAlert } from "@/components/ui/FormAlert";
 import { Input } from "@/components/ui/Input";
 import { Modal, ModalFooter } from "@/components/ui/Modal";
 import { PageHeader, Table, TableCell, TableRow, TableActions, tableActionClass } from "@/components/ui/Table";
@@ -28,8 +27,6 @@ export default function CoursesPage() {
   const [editingCourse, setEditingCourse] = useState<Course | null>(null);
   const [editingSubject, setEditingSubject] = useState<Subject | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [courseFormMessage, setCourseFormMessage] = useState("");
-  const [subjectFormMessage, setSubjectFormMessage] = useState("");
   const [courseForm, setCourseForm] = useState({ name: "", description: "" });
   const [subjectForm, setSubjectForm] = useState({ name: "", description: "" });
 
@@ -47,7 +44,6 @@ export default function CoursesPage() {
     if (!course) return;
     if (!selectedCourse) setSelectedCourse(course);
     setEditingSubject(null);
-    setSubjectFormMessage("");
     setSubjectForm({ name: "", description: "" });
     setSubjectModal(true);
   };
@@ -97,18 +93,18 @@ export default function CoursesPage() {
 
   const handleCourseSubmit = async () => {
     if (!courseForm.name.trim()) {
-      setCourseFormMessage("Course name is required");
+      notify.warning("Course name is required");
       return;
     }
-    setCourseFormMessage("");
     setSubmitting(true);
     try {
       if (editingCourse) await api.updateCourse(editingCourse.id, courseForm);
       else await api.createCourse(courseForm);
       setCourseModal(false);
       load();
+      notify.success(editingCourse ? "Course updated" : "Course added");
     } catch (err) {
-      setCourseFormMessage(err instanceof Error ? err.message : "Failed to save course");
+      notify.error("Failed to save course", err instanceof Error ? err.message : "Failed to save course");
     } finally {
       setSubmitting(false);
     }
@@ -118,10 +114,9 @@ export default function CoursesPage() {
     const course = selectedCourse ?? courses[0];
     if (!course) return;
     if (!subjectForm.name.trim()) {
-      setSubjectFormMessage("Subject name is required");
+      notify.warning("Subject name is required");
       return;
     }
-    setSubjectFormMessage("");
     setSubmitting(true);
     try {
       if (editingSubject) {
@@ -133,8 +128,9 @@ export default function CoursesPage() {
       setSelectedCourse(course);
       loadSubjects(course.id);
       load();
+      notify.success(editingSubject ? "Subject updated" : "Subject added");
     } catch (err) {
-      setSubjectFormMessage(err instanceof Error ? err.message : "Failed to save subject");
+      notify.error("Failed to save subject", err instanceof Error ? err.message : "Failed to save subject");
     } finally {
       setSubmitting(false);
     }
@@ -199,7 +195,6 @@ export default function CoursesPage() {
               size="sm"
               onClick={() => {
                 setEditingCourse(null);
-                setCourseFormMessage("");
                 setCourseForm({ name: "", description: "" });
                 setCourseModal(true);
               }}
@@ -230,7 +225,7 @@ export default function CoursesPage() {
                       <BookOpen className="h-4 w-4" />
                     </button>
                     <button
-                      onClick={() => { setEditingCourse(c); setCourseFormMessage(""); setCourseForm({ name: c.name, description: c.description || "" }); setCourseModal(true); }}
+                      onClick={() => { setEditingCourse(c); setCourseForm({ name: c.name, description: c.description || "" }); setCourseModal(true); }}
                       className={tableActionClass("primary")}
                       title="Edit course"
                     >
@@ -281,7 +276,7 @@ export default function CoursesPage() {
                 <TableCell>
                   <TableActions>
                     <button
-                      onClick={() => { setEditingSubject(s); setSubjectFormMessage(""); setSubjectForm({ name: s.name, description: s.description || "" }); setSubjectModal(true); }}
+                      onClick={() => { setEditingSubject(s); setSubjectForm({ name: s.name, description: s.description || "" }); setSubjectModal(true); }}
                       className={tableActionClass("primary")}
                       title="Edit subject"
                     >
@@ -305,7 +300,6 @@ export default function CoursesPage() {
       <Modal open={courseModal} onClose={() => setCourseModal(false)} title={editingCourse ? "Edit Course" : "Add Course"}
         footer={<ModalFooter onCancel={() => setCourseModal(false)} onSubmit={handleCourseSubmit} loading={submitting} />}>
         <div className="space-y-4">
-          <FormAlert message={courseFormMessage} />
           <Input label="Course Name *" value={courseForm.name} onChange={(e) => setCourseForm({ ...courseForm, name: e.target.value })} />
           <Input label="Description" value={courseForm.description} onChange={(e) => setCourseForm({ ...courseForm, description: e.target.value })} />
         </div>
@@ -314,7 +308,6 @@ export default function CoursesPage() {
       <Modal open={subjectModal} onClose={() => setSubjectModal(false)} title={editingSubject ? "Edit Subject" : "Add Subject"}
         footer={<ModalFooter onCancel={() => setSubjectModal(false)} onSubmit={handleSubjectSubmit} loading={submitting} />}>
         <div className="space-y-4">
-          <FormAlert message={subjectFormMessage} />
           <Input label="Subject Name *" value={subjectForm.name} onChange={(e) => setSubjectForm({ ...subjectForm, name: e.target.value })} />
           <Input label="Description" value={subjectForm.description} onChange={(e) => setSubjectForm({ ...subjectForm, description: e.target.value })} />
         </div>
