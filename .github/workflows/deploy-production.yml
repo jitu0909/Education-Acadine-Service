@@ -6,6 +6,7 @@ name: Deploy Production
 on:
   push:
     branches: [main]
+  workflow_dispatch:
 
 concurrency:
   group: production-deploy
@@ -17,6 +18,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
+      - name: Verify Vercel secrets
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        run: |
+          missing=0
+          if [ -z "$VERCEL_TOKEN" ]; then echo "::error::Missing GitHub secret VERCEL_TOKEN (create at https://vercel.com/account/tokens)"; missing=1; fi
+          if [ -z "$VERCEL_ORG_ID" ]; then echo "::error::Missing GitHub secret VERCEL_ORG_ID (Vercel team/user Settings)"; missing=1; fi
+          if [ -z "$VERCEL_PROJECT_ID" ]; then echo "::error::Missing GitHub secret VERCEL_PROJECT_ID (Vercel project Settings → General)"; missing=1; fi
+          if [ "$missing" -eq 1 ]; then exit 1; fi
 
       - name: Deploy to Vercel
         uses: amondnet/vercel-action@v25
