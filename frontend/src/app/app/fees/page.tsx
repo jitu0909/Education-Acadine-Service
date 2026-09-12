@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/Input";
 import { Modal, ModalFooter, Select } from "@/components/ui/Modal";
 import { Badge, PageHeader, Table, TableCell, TableRow } from "@/components/ui/Table";
 import { useAuth } from "@/hooks/useAuth";
+import { useNotify } from "@/hooks/useNotify";
 import { api } from "@/services/api";
 import type { FeePayment, RecurringFeePlan, Student, StudentFee } from "@/types";
 import { CalendarClock, IndianRupee, Pencil, Plus, RefreshCw } from "lucide-react";
@@ -21,6 +22,7 @@ function statusVariant(status: string) {
 
 export default function FeesPage() {
   const { user, loading } = useAuth();
+  const notify = useNotify();
   const router = useRouter();
   const isAdmin = user?.role === "INSTITUTE_ADMIN";
   const [fees, setFees] = useState<StudentFee[]>([]);
@@ -53,7 +55,7 @@ export default function FeesPage() {
   });
   const [recurringForm, setRecurringForm] = useState({
     applyToAllStudents: true,
-    studentId: "",
+    selectedStudentIds: [] as number[],
     title: "",
     amount: "",
     dueDayOfMonth: "5",
@@ -86,12 +88,21 @@ export default function FeesPage() {
   const openRecurring = () => {
     setRecurringForm({
       applyToAllStudents: true,
-      studentId: "",
+      selectedStudentIds: [],
       title: "Monthly tuition",
       amount: "",
       dueDayOfMonth: "5",
     });
     setRecurringOpen(true);
+  };
+
+  const toggleRecurringStudent = (studentId: number) => {
+    setRecurringForm((prev) => ({
+      ...prev,
+      selectedStudentIds: prev.selectedStudentIds.includes(studentId)
+        ? prev.selectedStudentIds.filter((id) => id !== studentId)
+        : [...prev.selectedStudentIds, studentId],
+    }));
   };
 
   const openEdit = (fee: StudentFee) => {
@@ -121,7 +132,7 @@ export default function FeesPage() {
       const rows = await api.getFeePayments(fee.id);
       setPayments(rows);
     } catch (err) {
-      alert(err instanceof Error ? err.message : "Failed to load payments");
+      notify.error("Failed to load payments", err instanceof Error ? err.message : "Failed to load payments");
       setPayments([]);
     }
   };
@@ -137,8 +148,9 @@ export default function FeesPage() {
       });
       setAssignOpen(false);
       load();
+      notify.success("Fee assigned");
     } catch (err) {
-      alert(err instanceof Error ? err.message : "Failed to assign fee");
+      notify.error("Failed to assign fee", err instanceof Error ? err.message : "Failed to assign fee");
     } finally {
       setSubmitting(false);
     }
@@ -156,8 +168,9 @@ export default function FeesPage() {
       });
       setEditOpen(false);
       load();
+      notify.success("Fee updated");
     } catch (err) {
-      alert(err instanceof Error ? err.message : "Failed to update fee");
+      notify.error("Failed to update fee", err instanceof Error ? err.message : "Failed to update fee");
     } finally {
       setSubmitting(false);
     }
@@ -174,14 +187,20 @@ export default function FeesPage() {
       });
       setPayOpen(false);
       load();
+      notify.success("Payment recorded");
     } catch (err) {
-      alert(err instanceof Error ? err.message : "Failed to record payment");
+      notify.error("Failed to record payment", err instanceof Error ? err.message : "Failed to record payment");
     } finally {
       setSubmitting(false);
     }
   };
 
   const handleRecurring = async () => {
+    if (!recurringForm.applyToAllStudents && recurringForm.selectedStudentIds.length === 0) {
+      notify.error("Select students", "Choose at least one student for this recurring plan");
+      return;
+    }
+
     setSubmitting(true);
     try {
       await api.createRecurringFeePlan({
@@ -189,14 +208,16 @@ export default function FeesPage() {
         amount: Number(recurringForm.amount),
         dueDayOfMonth: Number(recurringForm.dueDayOfMonth),
         applyToAllStudents: recurringForm.applyToAllStudents,
-        studentId: recurringForm.applyToAllStudents
-          ? null
-          : Number(recurringForm.studentId),
+        studentIds: recurringForm.applyToAllStudents ? null : recurringForm.selectedStudentIds,
       });
       setRecurringOpen(false);
       loadRecurringPlans();
+      notify.success("Recurring plan saved");
     } catch (err) {
-      alert(err instanceof Error ? err.message : "Failed to save recurring plan");
+      notify.error(
+        "Failed to save recurring plan",
+        err instanceof Error ? err.message : "Failed to save recurring plan"
+      );
     } finally {
       setSubmitting(false);
     }
@@ -206,7 +227,8 @@ export default function FeesPage() {
     setGeneratingMonthly(true);
     try {
       const result = await api.generateMonthlyFees();
-      alert(
+      notify.success(
+        result.feesCreated > 0 ? "Monthly fees generated" : "No new fees this month",
         result.feesCreated > 0
           ? `Generated ${result.feesCreated} fee(s) for ${result.period}.`
           : `No new fees for ${result.period} — plans may already be generated this month.`
@@ -214,7 +236,10 @@ export default function FeesPage() {
       load();
       loadRecurringPlans();
     } catch (err) {
-      alert(err instanceof Error ? err.message : "Failed to generate monthly fees");
+      notify.error(
+        "Failed to generate monthly fees",
+        err instanceof Error ? err.message : "Failed to generate monthly fees"
+      );
     } finally {
       setGeneratingMonthly(false);
     }
@@ -483,26 +508,46 @@ export default function FeesPage() {
             <div className="space-y-4">
               <Select
                 label="Apply to"
-                value={recurringForm.applyToAllStudents ? "all" : "one"}
+                value={recurringForm.applyToAllStudents ? "all" : "selected"}
                 onChange={(v) =>
                   setRecurringForm({
                     ...recurringForm,
                     applyToAllStudents: v === "all",
+                    selectedStudentIds: v === "all" ? [] : recurringForm.selectedStudentIds,
                   })
                 }
                 options={[
                   { value: "all", label: "All active students" },
-                  { value: "one", label: "One student" },
+                  { value: "selected", label: "Selected students" },
                 ]}
               />
               {!recurringForm.applyToAllStudents && (
-                <Select
-                  label="Student"
-                  value={recurringForm.studentId}
-                  onChange={(v) => setRecurringForm({ ...recurringForm, studentId: v })}
-                  options={students.map((s) => ({ value: String(s.id), label: s.name }))}
-                  placeholder="Select student"
-                />
+                <div>
+                  <p className="mb-2 text-sm font-medium">Students</p>
+                  <div className="max-h-48 space-y-2 overflow-y-auto rounded-md border border-border p-2">
+                    {students.map((s) => (
+                      <label
+                        key={s.id}
+                        className="flex items-center gap-3 rounded-md px-2 py-1.5 hover:bg-accent/50"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={recurringForm.selectedStudentIds.includes(s.id)}
+                          onChange={() => toggleRecurringStudent(s.id)}
+                        />
+                        <span className="text-sm">{s.name}</span>
+                      </label>
+                    ))}
+                    {students.length === 0 && (
+                      <p className="text-sm text-muted-foreground">No students yet. Add students first.</p>
+                    )}
+                  </div>
+                  {recurringForm.selectedStudentIds.length > 0 && (
+                    <p className="mt-2 text-xs text-muted-foreground">
+                      {recurringForm.selectedStudentIds.length} student(s) selected
+                    </p>
+                  )}
+                </div>
               )}
               <Input
                 label="Fee Title"

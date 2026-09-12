@@ -7,6 +7,9 @@ import { Input } from "@/components/ui/Input";
 import { Modal, ModalFooter, Select } from "@/components/ui/Modal";
 import { PageHeader, Table, TableCell, TableRow, tableActionClass } from "@/components/ui/Table";
 import { useAuth } from "@/hooks/useAuth";
+import { useConfirm } from "@/hooks/useConfirm";
+import { useNotify } from "@/hooks/useNotify";
+import { getApiErrorMessage } from "@/lib/validation";
 import { api } from "@/services/api";
 import type { Batch, Course, StudyMaterial, Subject } from "@/types";
 import { normalizeStoredFileUrl, openAuthenticatedFile } from "@/lib/file-url";
@@ -17,6 +20,8 @@ import { useEffect, useState } from "react";
 export default function MaterialsPage() {
   const { user, loading } = useAuth();
   const router = useRouter();
+  const { confirm } = useConfirm();
+  const notify = useNotify();
   const [materials, setMaterials] = useState<StudyMaterial[]>([]);
   const [courses, setCourses] = useState<Course[]>([]);
   const [subjects, setSubjects] = useState<Subject[]>([]);
@@ -91,7 +96,7 @@ export default function MaterialsPage() {
       const uploaded = await api.uploadFile(file);
       setForm((prev) => ({ ...prev, fileUrl: normalizeStoredFileUrl(uploaded.url) }));
     } catch (err) {
-      alert(err instanceof Error ? err.message : "Upload failed");
+      notify.error("Upload failed", getApiErrorMessage(err, "Upload failed"));
     } finally {
       setUploading(false);
     }
@@ -99,11 +104,11 @@ export default function MaterialsPage() {
 
   const handleSubmit = async () => {
     if (!form.title.trim()) {
-      alert("Title is required");
+      notify.warning("Title is required");
       return;
     }
     if (!form.fileUrl.trim()) {
-      alert("Upload a PDF/image or paste a file URL");
+      notify.warning("Upload a PDF/image or paste a file URL");
       return;
     }
     setSubmitting(true);
@@ -122,16 +127,23 @@ export default function MaterialsPage() {
       resetForm();
       load();
     } catch (err) {
-      alert(err instanceof Error ? err.message : "Failed to save material");
+      notify.error("Failed to save material", getApiErrorMessage(err, "Failed to save material"));
     } finally {
       setSubmitting(false);
     }
   };
 
   const handleDelete = async (id: number) => {
-    if (!confirm("Delete this material?")) return;
+    const ok = await confirm({
+      title: "Delete material?",
+      description: "This study material will be removed permanently.",
+      confirmLabel: "Delete",
+      tone: "danger",
+    });
+    if (!ok) return;
     await api.deleteMaterial(id);
     load();
+    notify.success("Material deleted");
   };
 
   if (loading || !user) return <AuthLoadingScreen />;
@@ -179,7 +191,7 @@ export default function MaterialsPage() {
                 type="button"
                 onClick={() =>
                   openAuthenticatedFile(m.fileUrl).catch((err) =>
-                    alert(err instanceof Error ? err.message : "Could not open file")
+                    notify.error("Could not open file", err instanceof Error ? err.message : "Could not open file")
                   )
                 }
                 className="inline-flex items-center gap-1 font-medium text-primary hover:underline"

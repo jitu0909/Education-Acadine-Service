@@ -101,6 +101,12 @@ export default function SettingsPage() {
 
   const handleSaveUserProfile = async () => {
     setUserProfileMessage("");
+    const emailError = validateEmail(userProfileForm.email);
+    if (emailError) {
+      setUserProfileVariant("error");
+      setUserProfileMessage(emailError);
+      return;
+    }
     if (userProfileForm.newPassword && userProfileForm.newPassword !== userProfileForm.confirmPassword) {
       setUserProfileVariant("error");
       setUserProfileMessage("New passwords do not match");
@@ -108,9 +114,10 @@ export default function SettingsPage() {
     }
     setUserProfileSaving(true);
     try {
-      await api.updateProfile({
+      const updated = await api.updateProfile({
         firstName: userProfileForm.firstName.trim(),
         lastName: userProfileForm.lastName.trim(),
+        email: userProfileForm.email.trim(),
         currentPassword: userProfileForm.currentPassword || undefined,
         newPassword: userProfileForm.newPassword || undefined,
       });
@@ -118,6 +125,9 @@ export default function SettingsPage() {
       setUserProfileMessage("Profile updated.");
       setUserProfileForm((prev) => ({
         ...prev,
+        firstName: updated.firstName || prev.firstName,
+        lastName: updated.lastName || prev.lastName,
+        email: updated.email || prev.email,
         currentPassword: "",
         newPassword: "",
         confirmPassword: "",
@@ -215,13 +225,28 @@ export default function SettingsPage() {
             value={userProfileForm.lastName}
             onChange={(e) => setUserProfileForm({ ...userProfileForm, lastName: e.target.value })}
           />
-          <Input label="Email" type="email" value={userProfileForm.email} readOnly disabled />
+          <Input
+            label="Login Email"
+            type="email"
+            value={userProfileForm.email}
+            onChange={(e) => setUserProfileForm({ ...userProfileForm, email: e.target.value })}
+          />
           <Input
             label="Current Password"
+            type="text"
+            value="••••••••"
+            readOnly
+            disabled
+          />
+          <p className="text-xs text-muted-foreground">
+            Your password is hidden for security. Enter your current password below only when changing it.
+          </p>
+          <Input
+            label="Current Password (required to change password)"
             type="password"
             value={userProfileForm.currentPassword}
             onChange={(e) => setUserProfileForm({ ...userProfileForm, currentPassword: e.target.value })}
-            placeholder="Required to change password"
+            placeholder="Enter current password to set a new one"
           />
           <Input
             label="New Password"

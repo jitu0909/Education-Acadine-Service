@@ -7,6 +7,8 @@ import { Input } from "@/components/ui/Input";
 import { Modal, ModalFooter, Select } from "@/components/ui/Modal";
 import { Badge, PageHeader, Table, TableCell, TableRow } from "@/components/ui/Table";
 import { useAuth } from "@/hooks/useAuth";
+import { useConfirm } from "@/hooks/useConfirm";
+import { useNotify } from "@/hooks/useNotify";
 import { api } from "@/services/api";
 import type { Assignment, AssignmentSubmission, Batch } from "@/types";
 import { Eye, Plus, Send, Trash2 } from "lucide-react";
@@ -23,6 +25,8 @@ function statusVariant(status: string) {
 export default function AssignmentsPage() {
   const { user, loading } = useAuth();
   const router = useRouter();
+  const { confirm } = useConfirm();
+  const notify = useNotify();
   const isAdminOrTeacher =
     user?.role === "INSTITUTE_ADMIN" || user?.role === "TEACHER";
   const isStudent = user?.role === "STUDENT";
@@ -92,7 +96,7 @@ export default function AssignmentsPage() {
       setCreateOpen(false);
       load();
     } catch (err) {
-      alert(err instanceof Error ? err.message : "Failed to create assignment");
+      notify.error("Failed to create assignment", err instanceof Error ? err.message : "Failed to create assignment");
     } finally {
       setSubmitting(false);
     }
@@ -103,17 +107,24 @@ export default function AssignmentsPage() {
       await api.publishAssignment(assignment.id);
       load();
     } catch (err) {
-      alert(err instanceof Error ? err.message : "Failed to publish");
+      notify.error("Failed to publish", err instanceof Error ? err.message : "Failed to publish");
     }
   };
 
   const handleDelete = async (assignment: Assignment) => {
-    if (!confirm(`Delete "${assignment.title}"?`)) return;
+    const ok = await confirm({
+      title: "Delete assignment?",
+      description: `"${assignment.title}" will be removed permanently.`,
+      confirmLabel: "Delete",
+      tone: "danger",
+    });
+    if (!ok) return;
     try {
       await api.deleteAssignment(assignment.id);
       load();
+      notify.success("Assignment deleted");
     } catch (err) {
-      alert(err instanceof Error ? err.message : "Failed to delete");
+      notify.error("Failed to delete", err instanceof Error ? err.message : "Failed to delete");
     }
   };
 
@@ -134,7 +145,7 @@ export default function AssignmentsPage() {
       setSubmitOpen(false);
       load();
     } catch (err) {
-      alert(err instanceof Error ? err.message : "Failed to submit");
+      notify.error("Failed to submit", err instanceof Error ? err.message : "Failed to submit");
     } finally {
       setSubmitting(false);
     }
@@ -147,7 +158,7 @@ export default function AssignmentsPage() {
       const data = await api.getAssignmentSubmissions(assignment.id);
       setSubmissions(data);
     } catch (err) {
-      alert(err instanceof Error ? err.message : "Failed to load submissions");
+      notify.error("Failed to load submissions", err instanceof Error ? err.message : "Failed to load submissions");
     }
   };
 
@@ -173,7 +184,7 @@ export default function AssignmentsPage() {
       setSubmissions(data);
       load();
     } catch (err) {
-      alert(err instanceof Error ? err.message : "Failed to evaluate");
+      notify.error("Failed to evaluate", err instanceof Error ? err.message : "Failed to evaluate");
     } finally {
       setSubmitting(false);
     }

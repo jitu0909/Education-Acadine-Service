@@ -19,5 +19,7 @@ public interface AssignmentSubmissionRepository extends TenantAwareRepository<As
     Optional<AssignmentSubmission> findByTenantIdAndAssignmentIdAndStudentId(
         Long tenantId, Long assignmentId, Long studentId);
 
+    List<AssignmentSubmission> findAllByTenantIdAndStudentId(Long tenantId, Long studentId);
+
     long countByTenantIdAndAssignmentId(Long tenantId, Long assignmentId);
 }

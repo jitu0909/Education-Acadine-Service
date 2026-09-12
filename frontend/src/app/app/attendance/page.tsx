@@ -6,13 +6,30 @@ import { AuthLoadingScreen } from "@/components/ui/AppLoadingShell";
 import { Select } from "@/components/ui/Modal";
 import { Badge, PageHeader, Table, TableCell, TableRow } from "@/components/ui/Table";
 import { useAuth } from "@/hooks/useAuth";
+import { useNotify } from "@/hooks/useNotify";
 import { api } from "@/services/api";
 import type { Batch, BatchAttendance, StudentAttendanceHistory } from "@/types";
 import { Check, Save, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
-const today = () => new Date().toISOString().split("T")[0];
+const localToday = () => {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+};
+
+/** Earliest selectable date: only when batch has an explicit start date (ED-017). */
+function batchEarliestDate(batch?: Batch | null): string | undefined {
+  if (!batch?.startDate) return undefined;
+  return batch.startDate;
+}
+
+function clampDate(value: string, min?: string, max?: string): string {
+  let next = value;
+  if (min && next < min) next = min;
+  if (max && next > max) next = max;
+  return next;
+}
 
 const currentMonth = () => {
   const now = new Date();
@@ -24,7 +41,7 @@ function monthRange(month: string): { from: string; to: string } {
   const from = `${month}-01`;
   const lastDay = new Date(year, monthNum, 0).getDate();
   const monthEnd = `${month}-${String(lastDay).padStart(2, "0")}`;
-  const todayStr = today();
+  const todayStr = localToday();
   return { from, to: monthEnd > todayStr ? todayStr : monthEnd };
 }
 
@@ -40,7 +57,7 @@ function buildMonthRecords(month: string, records: { date: string; status: strin
   const byDate = new Map(records.map((record) => [record.date, record.status]));
   const [year, monthNum] = month.split("-").map(Number);
   const lastDay = new Date(year, monthNum, 0).getDate();
-  const todayStr = today();
+  const todayStr = localToday();
   const rows: { date: string; status: string }[] = [];
 
   for (let day = 1; day <= lastDay; day += 1) {
@@ -67,10 +84,11 @@ function statusVariant(status: string | undefined) {
 export default function AttendancePage() {
   const { user, loading } = useAuth();
   const router = useRouter();
+  const notify = useNotify();
   const isStudent = user?.role === "STUDENT";
   const [batches, setBatches] = useState<Batch[]>([]);
   const [batchId, setBatchId] = useState("");
-  const [date, setDate] = useState(today());
+  const [date, setDate] = useState(localToday());
   const [attendance, setAttendance] = useState<BatchAttendance | null>(null);
   const [myAttendance, setMyAttendance] = useState<StudentAttendanceHistory | null>(null);
   const [selectedMonth, setSelectedMonth] = useState(currentMonth());
@@ -114,8 +132,8 @@ export default function AttendancePage() {
     };
   }, [selectedBatchKey, myAttendance, activeSection]);
 
-  const dateMin = selectedBatch?.startDate || undefined;
-  const dateMax = today();
+  const dateMin = batchId ? batchEarliestDate(selectedBatch) : undefined;
+  const dateMax = localToday();
 
   useEffect(() => {
     if (!loading && !user) router.replace("/login");
@@ -145,13 +163,20 @@ export default function AttendancePage() {
   }, [user, isStudent, selectedMonth]);
 
   useEffect(() => {
-    if (!selectedBatch?.startDate || !date) return;
-    if (date < selectedBatch.startDate) {
-      setDate(selectedBatch.startDate);
-    } else if (date > dateMax) {
-      setDate(dateMax);
-    }
-  }, [selectedBatch?.startDate, date, dateMax]);
+    if (!batchId) return;
+    setDate((current) => clampDate(current, dateMin, dateMax));
+  }, [batchId, dateMin, dateMax]);
+
+  const handleBatchChange = (nextBatchId: string) => {
+    setBatchId(nextBatchId);
+    const batch = batches.find((b) => String(b.id) === nextBatchId);
+    const min = batchEarliestDate(batch);
+    setDate((current) => clampDate(current, min, dateMax));
+  };
+
+  const handleDateChange = (nextDate: string) => {
+    setDate(clampDate(nextDate, dateMin, dateMax));
+  };
 
   const loadAttendance = async (bId: string, d: string) => {
     if (!bId || !d) return;
@@ -165,8 +190,10 @@ export default function AttendancePage() {
       });
       setStatuses(map);
     } catch (err) {
-      console.error(err);
+      const message = err instanceof Error ? err.message : "Failed to load attendance";
+      notify.error("Invalid attendance date", message);
       setAttendance(null);
+      setStatuses({});
     } finally {
       setLoadingData(false);
     }
@@ -204,7 +231,7 @@ export default function AttendancePage() {
       }));
 
     if (records.length === 0) {
-      alert("Mark at least one student before saving.");
+      notify.warning("Mark at least one student before saving.");
       return;
     }
 
@@ -217,8 +244,9 @@ export default function AttendancePage() {
         map[r.studentId] = r.status;
       });
       setStatuses(map);
+      notify.success("Attendance saved");
     } catch (err) {
-      alert(err instanceof Error ? err.message : "Failed to save");
+      notify.error("Failed to save attendance", err instanceof Error ? err.message : "Failed to save");
     } finally {
       setSaving(false);
     }
@@ -348,7 +376,7 @@ export default function AttendancePage() {
         <Select
           label="Batch"
           value={batchId}
-          onChange={setBatchId}
+          onChange={handleBatchChange}
           options={batches.map((b) => ({ value: String(b.id), label: b.name }))}
           placeholder="Select batch"
         />
@@ -361,9 +389,22 @@ export default function AttendancePage() {
             value={date}
             min={dateMin}
             max={dateMax}
-            onChange={(e) => setDate(e.target.value)}
-            className="flex h-11 w-full rounded-md border border-input bg-card px-3 text-base focus:outline-none focus:ring-2 focus:ring-ring sm:h-9 sm:text-sm"
+            disabled={!batchId}
+            onChange={(e) => handleDateChange(e.target.value)}
+            className="flex h-11 w-full rounded-md border border-input bg-card px-3 text-base focus:outline-none focus:ring-2 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-60 sm:h-9 sm:text-sm"
           />
+          {!batchId ? (
+            <p className="text-xs text-muted-foreground">Select a batch first, then choose a date.</p>
+          ) : dateMin ? (
+            <p className="text-xs text-muted-foreground">
+              Allowed dates: {new Date(`${dateMin}T00:00:00`).toLocaleDateString()} to today
+            </p>
+          ) : (
+            <p className="text-xs text-muted-foreground">
+              You can mark or edit attendance for any past date up to today. Set a batch start date in
+              Batches to block dates before the batch began.
+            </p>
+          )}
         </div>
         {attendance && (
           <div className="flex items-end gap-2 pb-0.5">

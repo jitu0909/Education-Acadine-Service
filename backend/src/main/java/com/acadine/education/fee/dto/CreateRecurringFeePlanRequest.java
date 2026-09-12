@@ -8,6 +8,7 @@ import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 @Data
 public class CreateRecurringFeePlanRequest {
@@ -27,6 +28,9 @@ public class CreateRecurringFeePlanRequest {
     /** When true, creates a plan for every active student. */
     private boolean applyToAllStudents = true;
 
-    /** Used when applyToAllStudents is false. */
+    /** Used when applyToAllStudents is false (single student — legacy). */
     private Long studentId;
+
+    /** Used when applyToAllStudents is false (multiple students). */
+    private List<Long> studentIds;
 }

@@ -22,4 +22,6 @@ public interface AttendanceRepository extends TenantAwareRepository<Attendance> 
 
     List<Attendance> findAllByTenantIdAndStudentIdAndDateBetweenOrderByDateDesc(
         Long tenantId, Long studentId, LocalDate from, LocalDate to);
+
+    List<Attendance> findAllByTenantIdAndStudentId(Long tenantId, Long studentId);
 }

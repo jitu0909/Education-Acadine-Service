@@ -135,6 +135,7 @@ export interface Batch {
   classEndTime?: string;
   status: string;
   studentCount: number;
+  createdAt?: string;
 }
 
 export interface AdminDashboard {

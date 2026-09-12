@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/Input";
 import { Modal, ModalFooter } from "@/components/ui/Modal";
 import { Badge, PageHeader, Table, TableCell, TableRow } from "@/components/ui/Table";
 import { useRequireAuth } from "@/hooks/useRequireAuth";
+import { useNotify } from "@/hooks/useNotify";
 import { api } from "@/services/api";
 import type { Plan } from "@/types";
 import { Plus } from "lucide-react";
@@ -14,6 +15,7 @@ import { useEffect, useState } from "react";
 
 export default function PlansPage() {
   const { user, loading } = useRequireAuth(["SUPER_ADMIN"]);
+  const notify = useNotify();
   const [plans, setPlans] = useState<Plan[]>([]);
   const [modalOpen, setModalOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -40,8 +42,9 @@ export default function PlansPage() {
       setModalOpen(false);
       setForm({ name: "", price: "", billingCycle: "MONTHLY", maxStudents: "100", maxTeachers: "10" });
       load();
+      notify.success("Plan created");
     } catch (err) {
-      alert(err instanceof Error ? err.message : "Failed to create plan");
+      notify.error("Failed to create plan", err instanceof Error ? err.message : "Failed to create plan");
     } finally {
       setSubmitting(false);
     }

@@ -44,6 +44,7 @@ public class AttendanceService {
         Batch batch = batchRepository.findByIdAndTenantId(batchId, tenantId)
             .orElseThrow(() -> new ResourceNotFoundException("Batch", batchId));
         batchAccessService.assertCanAccessBatch(principal, batch);
+        validateAttendanceDate(batch, date);
 
         List<Student> students = studentRepository
             .findAllByTenantIdAndBatchIdAndStatus(tenantId, batchId, "ACTIVE");
@@ -91,14 +92,7 @@ public class AttendanceService {
         Batch batch = batchRepository.findByIdAndTenantId(batchId, tenantId)
             .orElseThrow(() -> new ResourceNotFoundException("Batch", batchId));
         batchAccessService.assertCanAccessBatch(principal, batch);
-
-        if (request.getDate().isAfter(LocalDate.now())) {
-            throw new IllegalArgumentException("Attendance cannot be marked for future dates");
-        }
-        if (batch.getStartDate() != null && request.getDate().isBefore(batch.getStartDate())) {
-            throw new IllegalArgumentException(
-                "Attendance cannot be marked before batch start date (" + batch.getStartDate() + ")");
-        }
+        validateAttendanceDate(batch, request.getDate());
 
         for (SaveAttendanceRequest.AttendanceEntry entry : request.getRecords()) {
             Student student = studentRepository.findByIdAndTenantId(entry.getStudentId(), tenantId)
@@ -124,5 +118,16 @@ public class AttendanceService {
         }
 
         return getBatchAttendance(principal, batchId, request.getDate());
+    }
+
+    private void validateAttendanceDate(Batch batch, LocalDate date) {
+        if (date.isAfter(LocalDate.now())) {
+            throw new IllegalArgumentException("Attendance cannot be marked for future dates");
+        }
+        LocalDate earliest = batch.getStartDate();
+        if (earliest != null && date.isBefore(earliest)) {
+            throw new IllegalArgumentException(
+                "Attendance cannot be marked before batch start date (" + earliest + ")");
+        }
     }
 }

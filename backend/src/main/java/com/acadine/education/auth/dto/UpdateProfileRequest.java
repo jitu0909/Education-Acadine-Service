@@ -1,5 +1,6 @@
 package com.acadine.education.auth.dto;
 
+import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
 
@@ -11,6 +12,10 @@ public class UpdateProfileRequest {
 
     @Size(max = 100)
     private String lastName;
+
+    @Email(message = "Enter a valid email address")
+    @Size(max = 255)
+    private String email;
 
     private String currentPassword;
     private String newPassword;

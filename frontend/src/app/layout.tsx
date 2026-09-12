@@ -1,6 +1,7 @@
 import { Inter, Plus_Jakarta_Sans } from "next/font/google";
 import type { Metadata, Viewport } from "next";
 import { AuthProvider } from "@/hooks/useAuth";
+import { ConfirmProvider } from "@/hooks/useConfirm";
 import { ToastProvider } from "@/hooks/useToast";
 import { BRAND } from "@/lib/brand";
 import "./globals.css";
@@ -44,7 +45,9 @@ export default function RootLayout({
     <html lang="en" className={`${sans.variable} ${display.variable}`}>
       <body className="min-h-[100dvh] overflow-x-hidden font-sans antialiased">
         <AuthProvider>
-          <ToastProvider>{children}</ToastProvider>
+          <ToastProvider>
+            <ConfirmProvider>{children}</ConfirmProvider>
+          </ToastProvider>
         </AuthProvider>
       </body>
     </html>

@@ -7,8 +7,10 @@ import { Input } from "@/components/ui/Input";
 import { Modal, ModalFooter, Select } from "@/components/ui/Modal";
 import { PageHeader, Table, TableCell, TableRow, tableActionClass } from "@/components/ui/Table";
 import { useAuth } from "@/hooks/useAuth";
+import { useConfirm } from "@/hooks/useConfirm";
+import { useNotify } from "@/hooks/useNotify";
 import { api } from "@/services/api";
-import { fromTimeInputValue, toTimeInputValue } from "@/lib/time-format";
+import { fromTimeInputValue, toTimeInputValue, validateClassTimeRange } from "@/lib/time-format";
 import type { Batch, Course, Student, Teacher } from "@/types";
 import { Pencil, Plus, Trash2, UserPlus } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -17,6 +19,8 @@ import { useEffect, useState } from "react";
 export default function BatchesPage() {
   const { user, loading } = useAuth();
   const router = useRouter();
+  const { confirm } = useConfirm();
+  const notify = useNotify();
   const [batches, setBatches] = useState<Batch[]>([]);
   const [courses, setCourses] = useState<Course[]>([]);
   const [teachers, setTeachers] = useState<Teacher[]>([]);
@@ -55,8 +59,18 @@ export default function BatchesPage() {
   }, [user]);
 
   const openCreate = () => {
+    const now = new Date();
+    const monthStart = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-01`;
     setEditing(null);
-    setForm({ name: "", courseId: "", teacherId: "", startDate: "", endDate: "", classStartTime: "", classEndTime: "" });
+    setForm({
+      name: "",
+      courseId: "",
+      teacherId: "",
+      startDate: monthStart,
+      endDate: "",
+      classStartTime: "",
+      classEndTime: "",
+    });
     setModalOpen(true);
   };
 
@@ -75,6 +89,12 @@ export default function BatchesPage() {
   };
 
   const handleSubmit = async () => {
+    const timeError = validateClassTimeRange(form.classStartTime, form.classEndTime);
+    if (timeError) {
+      notify.error("Invalid class times", timeError);
+      return;
+    }
+
     setSubmitting(true);
     try {
       const payload = {
@@ -91,7 +111,7 @@ export default function BatchesPage() {
       setModalOpen(false);
       load();
     } catch (err) {
-      alert(err instanceof Error ? err.message : "Failed");
+      notify.error("Failed to save batch", err instanceof Error ? err.message : "Failed");
     } finally {
       setSubmitting(false);
     }
@@ -111,9 +131,26 @@ export default function BatchesPage() {
       setAssignModal(false);
       load();
     } catch (err) {
-      alert(err instanceof Error ? err.message : "Failed");
+      notify.error("Failed to assign students", err instanceof Error ? err.message : "Failed");
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleDeactivateBatch = async (batch: Batch) => {
+    const ok = await confirm({
+      title: "Deactivate batch?",
+      description: `"${batch.name}" will be hidden from active lists. Student enrollments are kept.`,
+      confirmLabel: "Deactivate",
+      tone: "danger",
+    });
+    if (!ok) return;
+    try {
+      await api.deleteBatch(batch.id);
+      load();
+      notify.success("Batch deactivated");
+    } catch (err) {
+      notify.error("Failed to deactivate batch", err instanceof Error ? err.message : "Failed");
     }
   };
 
@@ -171,16 +208,7 @@ export default function BatchesPage() {
                     <Pencil className="h-4 w-4" />
                   </button>
                   <button
-                    onClick={async () => {
-                      if (
-                        confirm(
-                          `Deactivate batch "${b.name}"? It will be hidden from active lists. Student enrollments are kept.`
-                        )
-                      ) {
-                        await api.deleteBatch(b.id);
-                        load();
-                      }
-                    }}
+                    onClick={() => handleDeactivateBatch(b)}
                     className={tableActionClass("danger")}
                     title="Deactivate batch"
                   >
@@ -248,6 +276,7 @@ export default function BatchesPage() {
                 label="Class End Time"
                 type="time"
                 value={form.classEndTime}
+                min={form.classStartTime || undefined}
                 onChange={(e) => setForm({ ...form, classEndTime: e.target.value })}
               />
             </div>

@@ -62,6 +62,8 @@ public class BatchService {
                 .orElseThrow(() -> new ResourceNotFoundException("Teacher", request.getTeacherId()));
         }
 
+        assertValidClassTimes(request.getClassStartTime(), request.getClassEndTime());
+
         Batch batch = new Batch();
         batch.setCourseId(request.getCourseId());
         batch.setTeacherId(request.getTeacherId());
@@ -78,10 +80,11 @@ public class BatchService {
     public BatchResponse update(Long id, CreateBatchRequest request) {
         Long tenantId = batchRepository.requireTenantId();
         Batch batch = batchRepository.getByIdForCurrentTenant(id);
+        assertValidClassTimes(request.getClassStartTime(), request.getClassEndTime());
         batch.setCourseId(request.getCourseId());
         batch.setTeacherId(request.getTeacherId());
         batch.setName(request.getName());
-        batch.setStartDate(request.getStartDate());
+        batch.setStartDate(request.getStartDate() != null ? request.getStartDate() : batch.getStartDate());
         batch.setEndDate(request.getEndDate());
         batch.setClassStartTime(request.getClassStartTime());
         batch.setClassEndTime(request.getClassEndTime());
@@ -137,5 +140,46 @@ public class BatchService {
             .studentCount(studentCount)
             .createdAt(batch.getCreatedAt())
             .build();
+    }
+
+    private void assertValidClassTimes(String start, String end) {
+        if (start == null || start.isBlank() || end == null || end.isBlank()) {
+            return;
+        }
+        int startMinutes = parseClassTimeToMinutes(start);
+        int endMinutes = parseClassTimeToMinutes(end);
+        if (endMinutes <= startMinutes) {
+            throw new IllegalArgumentException("Class end time must be after start time");
+        }
+    }
+
+    private int parseClassTimeToMinutes(String display) {
+        String trimmed = display.trim();
+        var withMeridiem = java.util.regex.Pattern
+            .compile("^(\\d{1,2}):(\\d{2})(?::\\d{2})?\\s*(AM|PM)$", java.util.regex.Pattern.CASE_INSENSITIVE)
+            .matcher(trimmed);
+        if (withMeridiem.matches()) {
+            int hours = Integer.parseInt(withMeridiem.group(1));
+            int minutes = Integer.parseInt(withMeridiem.group(2));
+            String meridiem = withMeridiem.group(3).toUpperCase(java.util.Locale.ENGLISH);
+            if ("PM".equals(meridiem) && hours < 12) {
+                hours += 12;
+            }
+            if ("AM".equals(meridiem) && hours == 12) {
+                hours = 0;
+            }
+            return hours * 60 + minutes;
+        }
+
+        var twentyFourHour = java.util.regex.Pattern
+            .compile("^(\\d{1,2}):(\\d{2})(?::\\d{2})?$")
+            .matcher(trimmed);
+        if (twentyFourHour.matches()) {
+            int hours = Integer.parseInt(twentyFourHour.group(1));
+            int minutes = Integer.parseInt(twentyFourHour.group(2));
+            return hours * 60 + minutes;
+        }
+
+        throw new IllegalArgumentException("Invalid class time format");
     }
 }

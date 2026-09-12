@@ -14,4 +14,6 @@ public interface RecurringFeePlanRepository extends TenantAwareRepository<Recurr
 
     List<RecurringFeePlan> findAllByTenantIdAndStatusOrderByCreatedAtDesc(
             Long tenantId, String status);
+
+    List<RecurringFeePlan> findAllByTenantIdAndStudentId(Long tenantId, Long studentId);
 }

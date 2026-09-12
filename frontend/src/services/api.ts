@@ -59,11 +59,13 @@ class ApiClient {
 
   private async request<T>(path: string, options: RequestInit = {}): Promise<T> {
     const token = this.getToken();
-    const headers: HeadersInit = {
-      "Content-Type": "application/json",
+    const headers: Record<string, string> = {
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...options.headers,
+      ...(options.headers as Record<string, string> | undefined),
     };
+    if (options.body != null && options.body !== "") {
+      headers["Content-Type"] = headers["Content-Type"] ?? "application/json";
+    }
 
     const response = await fetch(`${API_BASE}${path}`, { ...options, headers });
     let data: ApiResponse<T>;

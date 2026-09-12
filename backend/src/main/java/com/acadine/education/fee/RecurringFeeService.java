@@ -131,16 +131,29 @@ public class RecurringFeeService {
             return students;
         }
 
-        if (request.getStudentId() == null) {
-            throw new IllegalArgumentException("Student is required when not applying to all students");
+        if (request.getStudentIds() != null && !request.getStudentIds().isEmpty()) {
+            List<Student> students = new ArrayList<>();
+            for (Long studentId : request.getStudentIds()) {
+                Student student = studentRepository.findByIdAndTenantId(studentId, tenantId)
+                    .orElseThrow(() -> new ResourceNotFoundException("Student", studentId));
+                if (!"ACTIVE".equals(student.getStatus())) {
+                    throw new IllegalArgumentException("Student must be active");
+                }
+                students.add(student);
+            }
+            return students;
         }
 
-        Student student = studentRepository.findByIdAndTenantId(request.getStudentId(), tenantId)
-            .orElseThrow(() -> new ResourceNotFoundException("Student", request.getStudentId()));
-        if (!"ACTIVE".equals(student.getStatus())) {
-            throw new IllegalArgumentException("Student must be active");
+        if (request.getStudentId() != null) {
+            Student student = studentRepository.findByIdAndTenantId(request.getStudentId(), tenantId)
+                .orElseThrow(() -> new ResourceNotFoundException("Student", request.getStudentId()));
+            if (!"ACTIVE".equals(student.getStatus())) {
+                throw new IllegalArgumentException("Student must be active");
+            }
+            return List.of(student);
         }
-        return List.of(student);
+
+        throw new IllegalArgumentException("Select at least one student when not applying to all students");
     }
 
     private LocalDate resolveDueDate(YearMonth period, int dueDayOfMonth) {

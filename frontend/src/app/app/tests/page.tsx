@@ -6,8 +6,10 @@ import { Button } from "@/components/ui/Button";
 import { FormAlert } from "@/components/ui/FormAlert";
 import { Input } from "@/components/ui/Input";
 import { Modal, ModalFooter, Select } from "@/components/ui/Modal";
-import { Badge, PageHeader, Table, TableCell, TableRow } from "@/components/ui/Table";
+import { Badge, PageHeader, Table, TableCell, TableRow, tableActionClass } from "@/components/ui/Table";
 import { useAuth } from "@/hooks/useAuth";
+import { useConfirm } from "@/hooks/useConfirm";
+import { useNotify } from "@/hooks/useNotify";
 import {
   FieldErrors,
   getApiErrorMessage,
@@ -20,7 +22,7 @@ import {
 import { publicReportShareUrl } from "@/lib/report-url";
 import { api } from "@/services/api";
 import type { Batch, Course, Exam, Student, Subject } from "@/types";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { CheckCircle2, ClipboardList, Pencil, Plus, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
@@ -76,6 +78,8 @@ function validateResults(
 
 export default function TestsPage() {
   const { user, loading } = useAuth();
+  const { confirm } = useConfirm();
+  const notify = useNotify();
   const router = useRouter();
   const isAdminOrTeacher = user?.role === "INSTITUTE_ADMIN" || user?.role === "TEACHER";
   const [exams, setExams] = useState<Exam[]>([]);
@@ -260,13 +264,30 @@ export default function TestsPage() {
     }
   };
 
+  const handlePublish = async (exam: Exam) => {
+    try {
+      await api.publishExam(exam.id);
+      load();
+      notify.success("Test published");
+    } catch (err) {
+      notify.error("Failed to publish test", getApiErrorMessage(err, "Failed to publish test"));
+    }
+  };
+
   const handleDelete = async (exam: Exam) => {
-    if (!window.confirm(`Delete "${exam.title}"? This also removes uploaded marks.`)) return;
+    const ok = await confirm({
+      title: "Delete test?",
+      description: `"${exam.title}" and all uploaded marks will be removed permanently.`,
+      confirmLabel: "Delete",
+      tone: "danger",
+    });
+    if (!ok) return;
     try {
       await api.deleteExam(exam.id);
       load();
+      notify.success("Test deleted");
     } catch (err) {
-      alert(getApiErrorMessage(err, "Failed to delete test"));
+      notify.error("Failed to delete test", getApiErrorMessage(err, "Failed to delete test"));
     }
   };
 
@@ -295,7 +316,12 @@ export default function TestsPage() {
       setResultsOpen(false);
       load();
       if (links) {
-        alert(`Results saved. Parent links sent via SMS/WhatsApp when enabled.\n\n${links}`);
+        notify.success(
+          "Results saved",
+          `Parent links sent via SMS/WhatsApp when enabled.\n\n${links}`
+        );
+      } else {
+        notify.success("Results saved");
       }
     } catch (err) {
       setResultsErrors(mergeFieldErrors({}, getApiFieldErrors(err)));
@@ -347,23 +373,41 @@ export default function TestsPage() {
               </Badge>
             </TableCell>
             <TableCell>
-              <div className="flex flex-wrap gap-2">
-                <Button size="sm" variant="secondary" onClick={() => openEditModal(exam)}>
-                  <Pencil className="mr-1 h-3 w-3" />
-                  Edit
-                </Button>
+              <div className="flex flex-nowrap items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => openEditModal(exam)}
+                  className={tableActionClass("primary")}
+                  title="Edit test"
+                >
+                  <Pencil className="h-4 w-4" />
+                </button>
                 {exam.status === "DRAFT" && (
-                  <Button size="sm" variant="secondary" onClick={() => api.publishExam(exam.id).then(load)}>
-                    Publish
-                  </Button>
+                  <button
+                    type="button"
+                    onClick={() => handlePublish(exam)}
+                    className={tableActionClass("primary")}
+                    title="Publish test"
+                  >
+                    <CheckCircle2 className="h-4 w-4" />
+                  </button>
                 )}
-                <Button size="sm" onClick={() => openResults(exam)}>
-                  Upload Marks
-                </Button>
-                <Button size="sm" variant="secondary" onClick={() => handleDelete(exam)}>
-                  <Trash2 className="mr-1 h-3 w-3" />
-                  Delete
-                </Button>
+                <button
+                  type="button"
+                  onClick={() => openResults(exam)}
+                  className={tableActionClass("primary")}
+                  title="Upload marks"
+                >
+                  <ClipboardList className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleDelete(exam)}
+                  className={tableActionClass("danger")}
+                  title="Delete test"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
               </div>
             </TableCell>
           </TableRow>

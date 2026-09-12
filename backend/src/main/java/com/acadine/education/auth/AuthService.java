@@ -6,6 +6,7 @@ import com.acadine.education.auth.dto.LoginRequest;
 import com.acadine.education.auth.dto.MessageResponse;
 import com.acadine.education.auth.dto.ResetPasswordRequest;
 import com.acadine.education.auth.dto.UpdateProfileRequest;
+import com.acadine.education.common.exception.ConflictException;
 import com.acadine.education.common.security.UserPrincipal;
 import com.acadine.education.notification.EmailProvider;
 import com.acadine.education.tenant.entity.Tenant;
@@ -134,6 +135,15 @@ public class AuthService {
         if (request.getLastName() != null) {
             user.setLastName(request.getLastName().trim());
         }
+        if (request.getEmail() != null && !request.getEmail().isBlank()) {
+            String normalizedEmail = request.getEmail().trim().toLowerCase();
+            if (!normalizedEmail.equalsIgnoreCase(user.getEmail())
+                && user.getTenantId() != null
+                && userRepository.existsByEmailIgnoreCaseAndTenantId(normalizedEmail, user.getTenantId())) {
+                throw new ConflictException("Email already exists: " + request.getEmail().trim());
+            }
+            user.setEmail(normalizedEmail);
+        }
         if (request.getNewPassword() != null && !request.getNewPassword().isBlank()) {
             if (request.getCurrentPassword() == null
                 || !passwordEncoder.matches(request.getCurrentPassword(), user.getPasswordHash())) {
@@ -146,7 +156,16 @@ public class AuthService {
             refreshTokenRepository.deleteByUserId(user.getId());
         }
         userRepository.save(user);
-        return getCurrentUser(principal);
+        return toUserInfo(user, principal, tenantNameFor(user));
+    }
+
+    private String tenantNameFor(User user) {
+        if (user.getTenantId() == null) {
+            return null;
+        }
+        return tenantRepository.findById(user.getTenantId())
+            .map(Tenant::getName)
+            .orElse(null);
     }
 
     private AuthResponse.UserInfo toUserInfo(UserPrincipal principal, String tenantName) {
@@ -157,6 +176,22 @@ public class AuthService {
             .lastName(principal.getLastName())
             .role(principal.getRole().name())
             .tenantId(principal.getTenantId())
+            .tenantName(tenantName)
+            .teacherId(principal.getTeacherId())
+            .studentId(principal.getStudentId())
+            .batchId(principal.getBatchId())
+            .linkedStudentIds(principal.getLinkedStudentIds())
+            .build();
+    }
+
+    private AuthResponse.UserInfo toUserInfo(User user, UserPrincipal principal, String tenantName) {
+        return AuthResponse.UserInfo.builder()
+            .id(user.getId())
+            .email(user.getEmail())
+            .firstName(user.getFirstName())
+            .lastName(user.getLastName())
+            .role(principal.getRole().name())
+            .tenantId(user.getTenantId())
             .tenantName(tenantName)
             .teacherId(principal.getTeacherId())
             .studentId(principal.getStudentId())

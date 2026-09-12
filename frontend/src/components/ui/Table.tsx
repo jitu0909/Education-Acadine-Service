@@ -118,12 +118,16 @@ export function Table({
 export function TableRow({
   children,
   className,
+  onClick,
 }: {
   children: ReactNode;
   className?: string;
+  onClick?: React.MouseEventHandler<HTMLTableRowElement>;
 }) {
   return (
-    <tr className={cn("transition-colors hover:bg-sky-50/40", className)}>{children}</tr>
+    <tr className={cn("transition-colors hover:bg-sky-50/40", className)} onClick={onClick}>
+      {children}
+    </tr>
   );
 }
 

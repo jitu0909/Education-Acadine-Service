@@ -1,19 +1,19 @@
 package com.acadine.education.material;
 
-import org.springframework.beans.factory.annotation.Value;
+import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 @Configuration
+@RequiredArgsConstructor
 public class FileStorageConfig implements WebMvcConfigurer {
 
-    @Value("${app.storage.local-path:uploads}")
-    private String uploadPath;
+    private final LocalFileStorageService localFileStorageService;
 
     @Override
     public void addResourceHandlers(ResourceHandlerRegistry registry) {
-        registry.addResourceHandler("/api/v1/files/*")
-            .addResourceLocations("file:" + uploadPath + "/");
+        registry.addResourceHandler("/api/v1/files/**")
+            .addResourceLocations(localFileStorageService.resourceLocationUri());
     }
 }

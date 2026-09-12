@@ -7,6 +7,8 @@ import { Input } from "@/components/ui/Input";
 import { Modal, ModalFooter, Select } from "@/components/ui/Modal";
 import { Badge, PageHeader, Table, TableCell, TableRow } from "@/components/ui/Table";
 import { useRequireAuth } from "@/hooks/useRequireAuth";
+import { useConfirm } from "@/hooks/useConfirm";
+import { useNotify } from "@/hooks/useNotify";
 import { api } from "@/services/api";
 import type { Plan, Tenant } from "@/types";
 import { Plus } from "lucide-react";
@@ -14,6 +16,8 @@ import { useEffect, useState } from "react";
 
 export default function InstitutesPage() {
   const { user, loading } = useRequireAuth(["SUPER_ADMIN"]);
+  const { confirm } = useConfirm();
+  const notify = useNotify();
   const [tenants, setTenants] = useState<Tenant[]>([]);
   const [plans, setPlans] = useState<Plan[]>([]);
   const [modalOpen, setModalOpen] = useState(false);
@@ -65,9 +69,24 @@ export default function InstitutesPage() {
 
   const toggleStatus = async (tenant: Tenant) => {
     const next = tenant.status === "ACTIVE" ? "INACTIVE" : "ACTIVE";
-    if (!confirm(`${next === "ACTIVE" ? "Activate" : "Deactivate"} ${tenant.name}?`)) return;
-    await api.updateTenantStatus(tenant.id, next);
-    load();
+    const action = next === "ACTIVE" ? "Activate" : "Deactivate";
+    const ok = await confirm({
+      title: `${action} institute?`,
+      description: `${action} ${tenant.name}?`,
+      confirmLabel: action,
+      tone: next === "INACTIVE" ? "danger" : "default",
+    });
+    if (!ok) return;
+    try {
+      await api.updateTenantStatus(tenant.id, next);
+      load();
+      notify.success(`Institute ${next === "ACTIVE" ? "activated" : "deactivated"}`);
+    } catch (err) {
+      notify.error(
+        `Failed to ${action.toLowerCase()} institute`,
+        err instanceof Error ? err.message : `Failed to ${action.toLowerCase()} institute`
+      );
+    }
   };
 
   if (loading || !user) return <AuthLoadingScreen />;

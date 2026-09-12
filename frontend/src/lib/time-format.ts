@@ -44,3 +44,27 @@ export function fromTimeInputValue(value: string | undefined | null): string {
 
   return `${String(hours12).padStart(2, "0")}:${minutes} ${meridiem}`;
 }
+
+function timeInputToMinutes(value: string): number | null {
+  if (!value?.trim()) return null;
+  const [hourPart, minutePart] = value.split(":");
+  if (!hourPart || !minutePart) return null;
+  const hours = parseInt(hourPart, 10);
+  const minutes = parseInt(minutePart, 10);
+  if (Number.isNaN(hours) || Number.isNaN(minutes)) return null;
+  return hours * 60 + minutes;
+}
+
+/** Returns an error message when end is not after start; null when valid or either time is empty. */
+export function validateClassTimeRange(
+  start: string | undefined | null,
+  end: string | undefined | null
+): string | null {
+  const startMinutes = timeInputToMinutes(start ?? "");
+  const endMinutes = timeInputToMinutes(end ?? "");
+  if (startMinutes == null || endMinutes == null) return null;
+  if (endMinutes <= startMinutes) {
+    return "Class end time must be after start time";
+  }
+  return null;
+}

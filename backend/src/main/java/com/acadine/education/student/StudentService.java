@@ -1,5 +1,7 @@
 package com.acadine.education.student;
 
+import com.acadine.education.assignment.repository.AssignmentSubmissionRepository;
+import com.acadine.education.assessment.repository.ExamResultRepository;
 import com.acadine.education.attendance.entity.Attendance;
 import com.acadine.education.attendance.repository.AttendanceRepository;
 import com.acadine.education.batch.BatchEnrollmentService;
@@ -15,6 +17,10 @@ import com.acadine.education.common.security.ParentAccessService;
 import com.acadine.education.common.security.UserPrincipal;
 import com.acadine.education.course.entity.Course;
 import com.acadine.education.course.repository.CourseRepository;
+import com.acadine.education.fee.entity.Fee;
+import com.acadine.education.fee.repository.FeeRepository;
+import com.acadine.education.fee.repository.RecurringFeePlanRepository;
+import com.acadine.education.payment.repository.PaymentRepository;
 import com.acadine.education.student.dto.CreateStudentRequest;
 import com.acadine.education.student.dto.StudentAttendanceHistoryResponse;
 import com.acadine.education.student.dto.StudentResponse;
@@ -60,6 +66,11 @@ public class StudentService {
     private final AttendanceRepository attendanceRepository;
     private final ParentStudentLinkRepository parentStudentLinkRepository;
     private final RefreshTokenRepository refreshTokenRepository;
+    private final AssignmentSubmissionRepository assignmentSubmissionRepository;
+    private final ExamResultRepository examResultRepository;
+    private final FeeRepository feeRepository;
+    private final PaymentRepository paymentRepository;
+    private final RecurringFeePlanRepository recurringFeePlanRepository;
 
     public PageResponse<StudentResponse> list(
             UserPrincipal principal, int page, int size, Long batchId, String search) {
@@ -271,8 +282,8 @@ public class StudentService {
 
         Student student = new Student();
         student.setName(request.getName());
-        student.setMobile(request.getMobile());
-        student.setParentMobile(request.getParentMobile());
+        student.setMobile(normalizeOptionalMobile(request.getMobile(), "Mobile"));
+        student.setParentMobile(normalizeRequiredMobile(request.getParentMobile(), "Parent mobile"));
         student.setParentEmail(normalizeEmail(request.getParentEmail()));
         student.setAdmissionDate(request.getAdmissionDate());
         student.setStatus("ACTIVE");
@@ -315,8 +326,8 @@ public class StudentService {
         assertParentContact(request);
         Student student = studentRepository.getByIdForCurrentTenant(id);
         student.setName(request.getName());
-        student.setMobile(request.getMobile());
-        student.setParentMobile(request.getParentMobile());
+        student.setMobile(normalizeOptionalMobile(request.getMobile(), "Mobile"));
+        student.setParentMobile(normalizeRequiredMobile(request.getParentMobile(), "Parent mobile"));
         student.setParentEmail(normalizeEmail(request.getParentEmail()));
         student.setAdmissionDate(request.getAdmissionDate());
         studentRepository.save(student);
@@ -335,6 +346,13 @@ public class StudentService {
     public void deactivate(Long id) {
         Long tenantId = studentRepository.requireTenantId();
         Student student = studentRepository.getByIdForCurrentTenant(id);
+        if ("INACTIVE".equals(student.getStatus())) {
+            throw new IllegalArgumentException("Student is already deactivated");
+        }
+        if (student.getBatchId() != null) {
+            batchEnrollmentService.syncStudentBatch(tenantId, id, null);
+            student = studentRepository.getByIdForCurrentTenant(id);
+        }
         student.setStatus("INACTIVE");
         studentRepository.save(student);
         deactivateLinkedUser(student.getUserId());
@@ -345,15 +363,33 @@ public class StudentService {
     public void permanentDelete(Long id) {
         Long tenantId = studentRepository.requireTenantId();
         Student student = studentRepository.getByIdForCurrentTenant(id);
-        if (student.getBatchId() != null) {
-            batchEnrollmentService.syncStudentBatch(tenantId, id, null);
-        }
+        purgeStudentRecords(tenantId, id);
         parentStudentLinkRepository.findAllByTenantIdAndStudentId(tenantId, id)
             .forEach(link -> deactivateLinkedUser(link.getParentUserId()));
         parentStudentLinkRepository.deleteAll(
             parentStudentLinkRepository.findAllByTenantIdAndStudentId(tenantId, id));
-        deactivateLinkedUser(student.getUserId());
+        Long loginUserId = student.getUserId();
         studentRepository.delete(student);
+        deleteLinkedUser(loginUserId);
+    }
+
+    private void purgeStudentRecords(Long tenantId, Long studentId) {
+        assignmentSubmissionRepository.findAllByTenantIdAndStudentId(tenantId, studentId)
+            .forEach(assignmentSubmissionRepository::delete);
+        examResultRepository.findAllByTenantIdAndStudentIdOrderByCreatedAtDesc(tenantId, studentId)
+            .forEach(examResultRepository::delete);
+        for (Fee fee : feeRepository.findAllByTenantIdAndStudentIdOrderByCreatedAtDesc(tenantId, studentId)) {
+            paymentRepository.findAllByTenantIdAndFeeIdOrderByPaidAtDesc(tenantId, fee.getId())
+                .forEach(paymentRepository::delete);
+            feeRepository.delete(fee);
+        }
+        recurringFeePlanRepository.findAllByTenantIdAndStudentId(tenantId, studentId)
+            .forEach(recurringFeePlanRepository::delete);
+        attendanceRepository.findAllByTenantIdAndStudentId(tenantId, studentId)
+            .forEach(attendanceRepository::delete);
+        batchStudentRepository.findAllByTenantIdAndStudentId(tenantId, studentId)
+            .forEach(batchStudentRepository::delete);
+        batchEnrollmentService.syncStudentBatch(tenantId, studentId, null);
     }
 
     /** @deprecated use {@link #deactivate(Long)} */
@@ -371,6 +407,14 @@ public class StudentService {
             userRepository.save(user);
             refreshTokenRepository.deleteByUserId(user.getId());
         });
+    }
+
+    private void deleteLinkedUser(Long userId) {
+        if (userId == null) {
+            return;
+        }
+        refreshTokenRepository.deleteByUserId(userId);
+        userRepository.deleteById(userId);
     }
 
     private void syncParentAccessForStudent(Long tenantId, Long studentId) {
@@ -442,14 +486,32 @@ public class StudentService {
                 student.setUserId(user.getId());
                 studentRepository.save(student);
             }
-        } else if (student.getUserId() != null && request.getPassword() != null
-            && !request.getPassword().isBlank()) {
-            if (request.getPassword().length() < 6) {
-                throw new ConflictException("Password must be at least 6 characters");
-            }
+        } else if (student.getUserId() != null) {
             User user = userRepository.findById(student.getUserId()).orElseThrow();
-            user.setPasswordHash(passwordEncoder.encode(request.getPassword()));
-            userRepository.save(user);
+            boolean updated = false;
+
+            if (request.getEmail() != null && !request.getEmail().isBlank()) {
+                String normalizedEmail = normalizeEmail(request.getEmail());
+                if (!normalizedEmail.equalsIgnoreCase(user.getEmail())) {
+                    if (userRepository.existsByEmailIgnoreCaseAndTenantId(normalizedEmail, tenantId)) {
+                        throw new ConflictException("Email already exists: " + request.getEmail());
+                    }
+                    user.setEmail(normalizedEmail);
+                    updated = true;
+                }
+            }
+
+            if (request.getPassword() != null && !request.getPassword().isBlank()) {
+                if (request.getPassword().length() < 6) {
+                    throw new ConflictException("Password must be at least 6 characters");
+                }
+                user.setPasswordHash(passwordEncoder.encode(request.getPassword()));
+                updated = true;
+            }
+
+            if (updated) {
+                userRepository.save(user);
+            }
         }
     }
 
@@ -525,6 +587,34 @@ public class StudentService {
             return null;
         }
         return email.trim().toLowerCase();
+    }
+
+    private String normalizeOptionalMobile(String mobile, String label) {
+        if (mobile == null || mobile.isBlank()) {
+            return null;
+        }
+        return normalizeTenDigitMobile(mobile, label);
+    }
+
+    private String normalizeRequiredMobile(String mobile, String label) {
+        if (mobile == null || mobile.isBlank()) {
+            throw new ConflictException(label + " is required for SMS alerts");
+        }
+        return normalizeTenDigitMobile(mobile, label);
+    }
+
+    private String normalizeTenDigitMobile(String mobile, String label) {
+        String digits = mobile.replaceAll("\\D", "");
+        if (digits.length() == 12 && digits.startsWith("91")) {
+            digits = digits.substring(2);
+        }
+        if (digits.length() == 11 && digits.startsWith("0")) {
+            digits = digits.substring(1);
+        }
+        if (digits.length() != 10) {
+            throw new ConflictException(label + " must be a 10-digit number");
+        }
+        return digits;
     }
 
     private void assertParentContact(CreateStudentRequest request) {

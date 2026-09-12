@@ -7,6 +7,8 @@ import { Input } from "@/components/ui/Input";
 import { Modal, ModalFooter, Select } from "@/components/ui/Modal";
 import { Badge, PageHeader } from "@/components/ui/Table";
 import { useAuth } from "@/hooks/useAuth";
+import { useConfirm } from "@/hooks/useConfirm";
+import { useNotify } from "@/hooks/useNotify";
 import { api } from "@/services/api";
 import type { Batch, Course, Notice } from "@/types";
 import { Megaphone, Pencil, Plus, Trash2 } from "lucide-react";
@@ -15,6 +17,8 @@ import { useEffect, useState } from "react";
 
 export default function NoticesPage() {
   const { user, loading } = useAuth();
+  const { confirm } = useConfirm();
+  const notify = useNotify();
   const router = useRouter();
   const [notices, setNotices] = useState<Notice[]>([]);
   const [batches, setBatches] = useState<Batch[]>([]);
@@ -101,7 +105,7 @@ export default function NoticesPage() {
 
   const handleSubmit = async () => {
     if (form.audience === "batch" && (!form.courseId || !form.batchId)) {
-      alert("Select a course and batch, or choose All students.");
+      notify.warning("Select a course and batch, or choose All students.");
       return;
     }
     setSubmitting(true);
@@ -123,8 +127,9 @@ export default function NoticesPage() {
       }
       setModalOpen(false);
       load();
+      notify.success(editing ? "Notice updated" : "Notice created");
     } catch (err) {
-      alert(err instanceof Error ? err.message : "Failed to save");
+      notify.error("Failed to save notice", err instanceof Error ? err.message : "Failed to save");
     } finally {
       setSubmitting(false);
     }
@@ -136,9 +141,20 @@ export default function NoticesPage() {
   };
 
   const handleDelete = async (id: number) => {
-    if (!confirm("Delete this notice?")) return;
-    await api.deleteNotice(id);
-    load();
+    const ok = await confirm({
+      title: "Delete notice?",
+      description: "This notice will be removed permanently.",
+      confirmLabel: "Delete",
+      tone: "danger",
+    });
+    if (!ok) return;
+    try {
+      await api.deleteNotice(id);
+      load();
+      notify.success("Notice deleted");
+    } catch (err) {
+      notify.error("Failed to delete notice", err instanceof Error ? err.message : "Failed to delete notice");
+    }
   };
 
   if (loading || !user) return <AuthLoadingScreen />;

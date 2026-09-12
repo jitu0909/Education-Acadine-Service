@@ -7,6 +7,8 @@ import { FormAlert } from "@/components/ui/FormAlert";
 import { Input } from "@/components/ui/Input";
 import { Modal, ModalFooter } from "@/components/ui/Modal";
 import { PageHeader, Table, TableCell, TableRow, TableActions, tableActionClass } from "@/components/ui/Table";
+import { useConfirm } from "@/hooks/useConfirm";
+import { useNotify } from "@/hooks/useNotify";
 import { useRequireAuth } from "@/hooks/useRequireAuth";
 import { api } from "@/services/api";
 import type { Course, Subject } from "@/types";
@@ -16,6 +18,8 @@ import { useEffect, useState } from "react";
 
 export default function CoursesPage() {
   const { user, loading } = useRequireAuth(["INSTITUTE_ADMIN"]);
+  const { confirm } = useConfirm();
+  const notify = useNotify();
   const [courses, setCourses] = useState<Course[]>([]);
   const [subjects, setSubjects] = useState<Subject[]>([]);
   const [selectedCourse, setSelectedCourse] = useState<Course | null>(null);
@@ -136,6 +140,33 @@ export default function CoursesPage() {
     }
   };
 
+  const handleDeactivateCourse = async (course: Course) => {
+    const ok = await confirm({
+      title: "Deactivate course?",
+      description: `"${course.name}" and all ${course.subjectCount} subject(s) under it will be deactivated.`,
+      confirmLabel: "Deactivate",
+      tone: "danger",
+    });
+    if (!ok) return;
+    await api.deleteCourse(course.id);
+    load();
+    notify.success("Course deactivated");
+  };
+
+  const handleDeactivateSubject = async (subject: Subject) => {
+    const ok = await confirm({
+      title: "Deactivate subject?",
+      description: `"${subject.name}" will be hidden from active lists.`,
+      confirmLabel: "Deactivate",
+      tone: "danger",
+    });
+    if (!ok) return;
+    await api.deleteSubject(subject.id);
+    if (selectedCourse) loadSubjects(selectedCourse.id);
+    load();
+    notify.success("Subject deactivated");
+  };
+
   if (loading || !user) return <AuthLoadingScreen />;
 
   const activeCourse = selectedCourse ?? courses[0] ?? null;
@@ -198,21 +229,17 @@ export default function CoursesPage() {
                     <button onClick={() => openSubjects(c)} className={tableActionClass("primary")} title="Manage subjects">
                       <BookOpen className="h-4 w-4" />
                     </button>
-                    <button onClick={() => { setEditingCourse(c); setCourseFormMessage(""); setCourseForm({ name: c.name, description: c.description || "" }); setCourseModal(true); }} className={tableActionClass("primary")}>
+                    <button
+                      onClick={() => { setEditingCourse(c); setCourseFormMessage(""); setCourseForm({ name: c.name, description: c.description || "" }); setCourseModal(true); }}
+                      className={tableActionClass("primary")}
+                      title="Edit course"
+                    >
                       <Pencil className="h-4 w-4" />
                     </button>
                     <button
-                      onClick={async () => {
-                        if (
-                          confirm(
-                            `Deactivate course "${c.name}"? All ${c.subjectCount} subject(s) under this course will also be deactivated.`
-                          )
-                        ) {
-                          await api.deleteCourse(c.id);
-                          load();
-                        }
-                      }}
+                      onClick={() => handleDeactivateCourse(c)}
                       className={tableActionClass("danger")}
+                      title="Deactivate course"
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
@@ -253,10 +280,18 @@ export default function CoursesPage() {
                 <TableCell className="max-w-[200px] truncate">{s.description || "—"}</TableCell>
                 <TableCell>
                   <TableActions>
-                    <button onClick={() => { setEditingSubject(s); setSubjectFormMessage(""); setSubjectForm({ name: s.name, description: s.description || "" }); setSubjectModal(true); }} className={tableActionClass("primary")}>
+                    <button
+                      onClick={() => { setEditingSubject(s); setSubjectFormMessage(""); setSubjectForm({ name: s.name, description: s.description || "" }); setSubjectModal(true); }}
+                      className={tableActionClass("primary")}
+                      title="Edit subject"
+                    >
                       <Pencil className="h-4 w-4" />
                     </button>
-                    <button onClick={async () => { if (confirm("Deactivate?")) { await api.deleteSubject(s.id); if (selectedCourse) loadSubjects(selectedCourse.id); load(); } }} className={tableActionClass("danger")}>
+                    <button
+                      onClick={() => handleDeactivateSubject(s)}
+                      className={tableActionClass("danger")}
+                      title="Deactivate subject"
+                    >
                       <Trash2 className="h-4 w-4" />
                     </button>
                   </TableActions>

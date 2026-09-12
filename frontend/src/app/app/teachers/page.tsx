@@ -7,6 +7,8 @@ import { FormAlert } from "@/components/ui/FormAlert";
 import { Input } from "@/components/ui/Input";
 import { Modal, ModalFooter } from "@/components/ui/Modal";
 import { PageHeader, Table, TableCell, TableRow, TableActions, tableActionClass } from "@/components/ui/Table";
+import { useConfirm } from "@/hooks/useConfirm";
+import { useNotify } from "@/hooks/useNotify";
 import { useRequireAuth } from "@/hooks/useRequireAuth";
 import {
   FieldErrors,
@@ -58,6 +60,8 @@ function validateTeacherForm(
 
 export default function TeachersPage() {
   const { user, loading } = useRequireAuth(["INSTITUTE_ADMIN"]);
+  const { confirm } = useConfirm();
+  const notify = useNotify();
   const [teachers, setTeachers] = useState<Teacher[]>([]);
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Teacher | null>(null);
@@ -83,10 +87,13 @@ export default function TeachersPage() {
       const result = await api.importTeachers(file);
       const detail =
         result.errors.length > 0 ? `\n\n${result.errors.slice(0, 5).join("\n")}` : "";
-      alert(`Imported ${result.importedCount} teacher(s). Skipped ${result.skippedCount}.${detail}`);
+      notify.success(
+        "Import complete",
+        `Imported ${result.importedCount} teacher(s). Skipped ${result.skippedCount}.${detail}`
+      );
       load();
     } catch (err) {
-      alert(getApiErrorMessage(err, "Teacher import failed"));
+      notify.error("Teacher import failed", getApiErrorMessage(err, "Teacher import failed"));
     }
   };
 
@@ -144,6 +151,23 @@ export default function TeachersPage() {
     }
   };
 
+  const handleDeactivateTeacher = async (teacher: Teacher) => {
+    const ok = await confirm({
+      title: "Deactivate teacher?",
+      description: `"${teacher.name}" will be hidden from active lists and login access will be blocked.`,
+      confirmLabel: "Deactivate",
+      tone: "danger",
+    });
+    if (!ok) return;
+    try {
+      await api.deleteTeacher(teacher.id);
+      load();
+      notify.success("Teacher deactivated");
+    } catch (err) {
+      notify.error("Failed to deactivate teacher", getApiErrorMessage(err, "Failed to deactivate teacher"));
+    }
+  };
+
   if (loading || !user) return <AuthLoadingScreen />;
 
   const showLoginFields = !editing || (editing && !editing.hasLogin);
@@ -195,12 +219,7 @@ export default function TeachersPage() {
                   <Pencil className="h-4 w-4" />
                 </button>
                 <button
-                  onClick={async () => {
-                    if (confirm(`Deactivate teacher "${t.name}"? Login access will be blocked.`)) {
-                      await api.deleteTeacher(t.id);
-                      load();
-                    }
-                  }}
+                  onClick={() => handleDeactivateTeacher(t)}
                   className={tableActionClass("danger")}
                   title="Deactivate teacher"
                 >

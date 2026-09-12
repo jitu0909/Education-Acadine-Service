@@ -61,13 +61,29 @@ export function validateNumberInRange(
   return null;
 }
 
+export function normalizeMobileDigits(value: string): string {
+  let digits = value.replace(/\D/g, "");
+  if (digits.length === 12 && digits.startsWith("91")) {
+    digits = digits.slice(2);
+  }
+  if (digits.length === 11 && digits.startsWith("0")) {
+    digits = digits.slice(1);
+  }
+  return digits;
+}
+
 export function validateMobile(value: string, label = "Mobile"): string | null {
   if (isBlank(value)) return null;
-  const digits = value.replace(/\D/g, "");
-  if (digits.length < 10 || digits.length > 15) {
-    return `${label} must be 10–15 digits`;
+  const digits = normalizeMobileDigits(value);
+  if (digits.length !== 10) {
+    return `${label} must be a 10-digit number`;
   }
   return null;
+}
+
+export function formatMobileForApi(value: string): string | null {
+  if (isBlank(value)) return null;
+  return normalizeMobileDigits(value);
 }
 
 export function hasFieldErrors(errors: FieldErrors): boolean {

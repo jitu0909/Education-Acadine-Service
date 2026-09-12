@@ -6,7 +6,9 @@ import { Button } from "@/components/ui/Button";
 import { FormAlert } from "@/components/ui/FormAlert";
 import { Input } from "@/components/ui/Input";
 import { Modal, ModalFooter, Select } from "@/components/ui/Modal";
-import { PageHeader, Table, TableCell, TableRow, TableActions, tableActionClass } from "@/components/ui/Table";
+import { PageHeader, Table, TableCell, TableRow, TableActions, tableActionClass, Badge } from "@/components/ui/Table";
+import { useConfirm } from "@/hooks/useConfirm";
+import { useNotify } from "@/hooks/useNotify";
 import { useRequireAuth } from "@/hooks/useRequireAuth";
 import {
   FieldErrors,
@@ -18,11 +20,12 @@ import {
   validateEmail,
   validateMinLength,
   validateMobile,
+  formatMobileForApi,
   validateRequired,
 } from "@/lib/validation";
 import { api } from "@/services/api";
 import type { Batch, Student } from "@/types";
-import { Pencil, Plus, Trash2, Upload, Users } from "lucide-react";
+import { Pencil, Plus, Upload, UserX, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useEffect, useRef, useState } from "react";
 
@@ -68,9 +71,13 @@ function validateStudentForm(
     }
   }
 
-  if (editing?.hasLogin && form.password.trim()) {
-    const passwordError = validateMinLength(form.password, 6, "Password");
-    if (passwordError) errors.password = passwordError;
+  if (editing?.hasLogin) {
+    const emailError = validateEmail(form.email);
+    if (emailError) errors.email = emailError;
+    if (form.password.trim()) {
+      const passwordError = validateMinLength(form.password, 6, "Password");
+      if (passwordError) errors.password = passwordError;
+    }
   }
 
   return errors;
@@ -92,6 +99,8 @@ function validateParentForm(
 
 export default function StudentsPage() {
   const { user, loading } = useRequireAuth(["INSTITUTE_ADMIN"]);
+  const { confirm } = useConfirm();
+  const notify = useNotify();
   const [students, setStudents] = useState<Student[]>([]);
   const [batches, setBatches] = useState<Batch[]>([]);
   const [search, setSearch] = useState("");
@@ -149,10 +158,13 @@ export default function StudentsPage() {
       const result = await api.importStudents(file);
       const detail =
         result.errors.length > 0 ? `\n\n${result.errors.slice(0, 5).join("\n")}` : "";
-      alert(`Imported ${result.importedCount} student(s). Skipped ${result.skippedCount}.${detail}`);
+      notify.success(
+        "Import complete",
+        `Imported ${result.importedCount} student(s). Skipped ${result.skippedCount}.${detail}`
+      );
       load();
     } catch (err) {
-      alert(getApiErrorMessage(err, "Student import failed"));
+      notify.error("Student import failed", getApiErrorMessage(err, "Student import failed"));
     }
   };
 
@@ -198,8 +210,8 @@ export default function StudentsPage() {
     try {
       const payload = {
         name: form.name.trim(),
-        mobile: form.mobile.trim() || null,
-        parentMobile: form.parentMobile.trim() || null,
+        mobile: formatMobileForApi(form.mobile),
+        parentMobile: formatMobileForApi(form.parentMobile),
         parentEmail: form.parentEmail.trim() || null,
         batchId: form.batchId ? Number(form.batchId) : null,
         admissionDate: form.admissionDate || null,
@@ -219,33 +231,51 @@ export default function StudentsPage() {
     }
   };
 
-  const handleDeactivate = async (id: number) => {
-    if (
-      !confirm(
-        "Deactivate this student? Student and linked parent portal access will be blocked. Records are kept."
-      )
-    )
+  const handleDeactivate = async (student: Student) => {
+    if (student.status === "INACTIVE") {
+      notify.warning("Already deactivated", "This student is already inactive.");
       return;
+    }
+    const ok = await confirm({
+      title: "Deactivate student?",
+      description:
+        `"${student.name}" and linked portal logins will be blocked. Records are kept — status will show as Inactive.`,
+      confirmLabel: "Deactivate",
+      tone: "danger",
+    });
+    if (!ok) return;
     try {
-      await api.deactivateStudent(id);
+      await api.deactivateStudent(student.id);
+      setStudents((prev) =>
+        prev.map((s) =>
+          s.id === student.id
+            ? { ...s, status: "INACTIVE", batchId: undefined, batchName: undefined }
+            : s
+        )
+      );
       load();
+      notify.success("Student deactivated", `${student.name} is now inactive and removed from their batch.`);
     } catch (err) {
-      alert(getApiErrorMessage(err, "Failed to deactivate student"));
+      notify.error("Failed to deactivate student", getApiErrorMessage(err, "Failed to deactivate student"));
     }
   };
 
   const handlePermanentDelete = async (id: number, name: string) => {
-    const confirmed = confirm(
-      `PERMANENT DELETE: "${name}" and all related records will be removed forever. This cannot be undone.\n\nAre you absolutely sure?`
-    );
-    if (!confirmed) return;
-    const typed = prompt('Type DELETE to confirm permanent deletion:');
-    if (typed !== "DELETE") return;
+    const ok = await confirm({
+      title: "Permanently delete student?",
+      description: `"${name}" and all related records will be removed forever. This cannot be undone.`,
+      confirmLabel: "Delete permanently",
+      tone: "danger",
+      confirmText: "DELETE",
+      confirmTextLabel: 'Type DELETE to confirm permanent deletion',
+    });
+    if (!ok) return;
     try {
       await api.permanentDeleteStudent(id);
       load();
+      notify.success("Student deleted permanently");
     } catch (err) {
-      alert(getApiErrorMessage(err, "Failed to delete student"));
+      notify.error("Failed to delete student", getApiErrorMessage(err, "Failed to delete student"));
     }
   };
 
@@ -366,21 +396,35 @@ export default function StudentsPage() {
       </div>
 
       <Table
-        headers={["Name", "Mobile", "Batch", "Login", "Actions"]}
+        headers={["Name", "Mobile", "Batch", "Status", "Login", "Actions"]}
         isEmpty={students.length === 0}
       >
         {students.map((s) => (
-          <TableRow key={s.id}>
+          <TableRow
+            key={s.id}
+            className={cn(s.status === "INACTIVE" && "bg-slate-50/80 opacity-80")}
+          >
             <TableCell className="font-medium">{s.name}</TableCell>
             <TableCell>{s.mobile || "—"}</TableCell>
             <TableCell>{s.batchName || "—"}</TableCell>
+            <TableCell>
+              <Badge variant={s.status === "ACTIVE" ? "success" : "default"}>
+                {s.status === "ACTIVE" ? "Active" : "Inactive"}
+              </Badge>
+            </TableCell>
             <TableCell>{s.hasLogin ? s.loginEmail : "—"}</TableCell>
             <TableCell>
               <TableActions>
-                <button onClick={() => openEdit(s)} className={tableActionClass("primary")} title="Edit student">
+                <button
+                  type="button"
+                  onClick={() => openEdit(s)}
+                  className={tableActionClass("primary")}
+                  title="Edit student"
+                >
                   <Pencil className="h-4 w-4" />
                 </button>
                 <button
+                  type="button"
                   onClick={() => openParentLogin(s)}
                   className={cn(
                     tableActionClass("primary"),
@@ -391,14 +435,18 @@ export default function StudentsPage() {
                 >
                   <Users className="h-4 w-4" />
                 </button>
+                {s.status === "ACTIVE" && (
+                  <button
+                    type="button"
+                    onClick={() => handleDeactivate(s)}
+                    className={tableActionClass("danger")}
+                    title="Deactivate student"
+                  >
+                    <UserX className="h-4 w-4" />
+                  </button>
+                )}
                 <button
-                  onClick={() => handleDeactivate(s.id)}
-                  className={tableActionClass("danger")}
-                  title="Deactivate student"
-                >
-                  <Trash2 className="h-4 w-4" />
-                </button>
-                <button
+                  type="button"
                   onClick={() => handlePermanentDelete(s.id, s.name)}
                   className={cn(tableActionClass("danger"), "text-[10px]")}
                   title="Permanently delete student"
@@ -436,6 +484,7 @@ export default function StudentsPage() {
             label="Mobile"
             value={form.mobile}
             onChange={(e) => setForm({ ...form, mobile: e.target.value })}
+            placeholder="10-digit mobile number"
             error={formErrors.mobile}
           />
           <Input
@@ -465,13 +514,35 @@ export default function StudentsPage() {
             value={form.admissionDate}
             onChange={(e) => setForm({ ...form, admissionDate: e.target.value })}
           />
+          {editing && (
+            <Input
+              label="Student ID"
+              value={String(editing.id)}
+              readOnly
+              disabled
+            />
+          )}
           {editing?.hasLogin && (
             <>
-              <p className="text-sm text-muted-foreground">
-                Portal login: {editing.loginEmail}
+              <Input
+                label="Login email *"
+                type="email"
+                value={form.email}
+                onChange={(e) => setForm({ ...form, email: e.target.value })}
+                error={formErrors.email}
+              />
+              <Input
+                label="Current password"
+                type="text"
+                value="••••••••"
+                readOnly
+                disabled
+              />
+              <p className="text-xs text-muted-foreground">
+                Password is hidden for security. Use the field below only if you want to set a new one.
               </p>
               <Input
-                label="Reset password"
+                label="New password"
                 type="password"
                 value={form.password}
                 onChange={(e) => setForm({ ...form, password: e.target.value })}

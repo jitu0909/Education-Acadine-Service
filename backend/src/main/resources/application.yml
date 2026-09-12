@@ -17,6 +17,11 @@ spring:
           starttls:
             enable: true
 
+  servlet:
+    multipart:
+      max-file-size: 25MB
+      max-request-size: 25MB
+
 server:
   port: ${PORT:8080}
 
@@ -51,6 +56,7 @@ app:
     port: ${REDIS_PORT:6379}
   storage:
     type: local
+    local-path: ${STORAGE_LOCAL_PATH:uploads}
     s3:
       bucket: ${S3_BUCKET:}
       region: ${S3_REGION:ap-south-1}
