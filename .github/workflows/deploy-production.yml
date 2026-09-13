@@ -33,12 +33,35 @@ jobs:
 
       - name: Deploy to Vercel
         uses: amondnet/vercel-action@v25
+        id: vercel-deploy
         with:
           vercel-token: ${{ secrets.VERCEL_TOKEN }}
           vercel-org-id: ${{ secrets.VERCEL_ORG_ID }}
           vercel-project-id: ${{ secrets.VERCEL_PROJECT_ID }}
           working-directory: ./frontend
-          vercel-args: "--prod"
+          vercel-args: "--prod --force"
+          alias-domains: |
+            edvexa.vercel.app
+
+      - name: Verify production bundle
+        run: |
+          sleep 15
+          HTML=$(curl -fsSL "https://edvexa.vercel.app/app/students")
+          if echo "$HTML" | grep -q "page-08006a8037796c64"; then
+            echo "::warning::edvexa.vercel.app may still be serving an old students bundle."
+          fi
+          CHUNK=$(echo "$HTML" | grep -o 'students/page-[^"]*\.js' | head -1)
+          if [ -z "$CHUNK" ]; then
+            echo "::warning::Could not find students page chunk in HTML."
+            exit 0
+          fi
+          JS=$(curl -fsSL "https://edvexa.vercel.app/_next/static/chunks/app/app/${CHUNK}")
+          if echo "$JS" | grep -q "Reactivate"; then
+            echo "Production students bundle includes Reactivate button."
+          else
+            echo "::error::Production students bundle is missing Reactivate — domain may not point to this deployment."
+            exit 1
+          fi
 
   trigger-render:
     name: Render (backend)
