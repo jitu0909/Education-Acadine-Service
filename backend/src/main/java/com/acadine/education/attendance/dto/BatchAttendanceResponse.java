@@ -12,6 +12,8 @@ public class BatchAttendanceResponse {
 
     private Long batchId;
     private String batchName;
+    private Long subjectId;
+    private String subjectName;
     private LocalDate date;
     private List<AttendanceRecordResponse> records;
     private int presentCount;

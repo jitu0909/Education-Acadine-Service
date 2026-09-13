@@ -53,22 +53,6 @@ function formatMonthLabel(month: string) {
   });
 }
 
-function buildMonthRecords(month: string, records: { date: string; status: string }[]) {
-  const byDate = new Map(records.map((record) => [record.date, record.status]));
-  const [year, monthNum] = month.split("-").map(Number);
-  const lastDay = new Date(year, monthNum, 0).getDate();
-  const todayStr = localToday();
-  const rows: { date: string; status: string }[] = [];
-
-  for (let day = 1; day <= lastDay; day += 1) {
-    const date = `${month}-${String(day).padStart(2, "0")}`;
-    if (date > todayStr) break;
-    rows.push({ date, status: byDate.get(date) ?? "NOT_MARKED" });
-  }
-
-  return rows.reverse();
-}
-
 function statusLabel(status: string | undefined) {
   if (!status || status === "UNMARKED" || status === "NOT_MARKED") return "Not marked";
   return status;
@@ -90,6 +74,8 @@ export default function AttendancePage() {
   const [batches, setBatches] = useState<Batch[]>([]);
   const [courseId, setCourseId] = useState("");
   const [batchId, setBatchId] = useState("");
+  const [subjectId, setSubjectId] = useState("");
+  const [subjectOptions, setSubjectOptions] = useState<{ value: string; label: string }[]>([]);
   const [date, setDate] = useState(localToday());
   const [attendance, setAttendance] = useState<BatchAttendance | null>(null);
   const [myAttendance, setMyAttendance] = useState<StudentAttendanceHistory | null>(null);
@@ -149,7 +135,11 @@ export default function AttendancePage() {
   }, [sectionsForCourse, selectedBatchKey]);
 
   const monthRecords = useMemo(() => {
-    let sourceRecords: { date: string; status: string }[];
+    let sourceRecords: {
+      date: string;
+      status: string;
+      subjectName?: string;
+    }[];
     if (selectedBatchKey === "all") {
       const allowedBatchIds = new Set(
         sectionsForCourse.map((section) => section.batchId).filter(Boolean)
@@ -160,7 +150,10 @@ export default function AttendancePage() {
     } else {
       sourceRecords = activeSection?.records ?? [];
     }
-    return buildMonthRecords(selectedMonth, sourceRecords);
+    const todayStr = localToday();
+    return sourceRecords
+      .filter((record) => record.date.startsWith(selectedMonth) && record.date <= todayStr)
+      .sort((a, b) => b.date.localeCompare(a.date) || (a.subjectName ?? "").localeCompare(b.subjectName ?? ""));
   }, [selectedMonth, myAttendance?.records, activeSection?.records, selectedBatchKey, sectionsForCourse]);
 
   const summaryCounts = useMemo(() => {
@@ -232,29 +225,69 @@ export default function AttendancePage() {
     setDate((current) => clampDate(current, dateMin, dateMax));
   }, [batchId, dateMin, dateMax]);
 
+  useEffect(() => {
+    if (isStudent || !batchId) {
+      setSubjectOptions([]);
+      setSubjectId("");
+      return;
+    }
+    api
+      .getAttendanceSubjects(Number(batchId))
+      .then((subjects) => {
+        const options = subjects.map((subject) => ({
+          value: String(subject.id),
+          label: subject.name,
+        }));
+        setSubjectOptions(options);
+        setSubjectId((current) => {
+          if (current && options.some((option) => option.value === current)) return current;
+          return options.length === 1 ? options[0].value : "";
+        });
+      })
+      .catch((err) => {
+        setSubjectOptions([]);
+        setSubjectId("");
+        notify.error(
+          "Could not load subjects",
+          err instanceof Error ? err.message : "Add subjects under Courses or assign subject teachers in Batches."
+        );
+      });
+  }, [batchId, isStudent, notify]);
+
   const handleCourseChange = (nextCourseId: string) => {
     setCourseId(nextCourseId);
     setBatchId("");
+    setSubjectId("");
+    setSubjectOptions([]);
     setAttendance(null);
     setStatuses({});
   };
 
   const handleBatchChange = (nextBatchId: string) => {
     setBatchId(nextBatchId);
+    setSubjectId("");
+    setAttendance(null);
+    setStatuses({});
     const batch = batches.find((b) => String(b.id) === nextBatchId);
     const min = batchEarliestDate(batch);
     setDate((current) => clampDate(current, min, dateMax));
+  };
+
+  const handleSubjectChange = (nextSubjectId: string) => {
+    setSubjectId(nextSubjectId);
+    setAttendance(null);
+    setStatuses({});
   };
 
   const handleDateChange = (nextDate: string) => {
     setDate(clampDate(nextDate, dateMin, dateMax));
   };
 
-  const loadAttendance = async (bId: string, d: string) => {
-    if (!bId || !d) return;
+  const loadAttendance = async (bId: string, sId: string, d: string) => {
+    if (!bId || !sId || !d) return;
     setLoadingData(true);
     try {
-      const data = await api.getBatchAttendance(Number(bId), d);
+      const data = await api.getBatchAttendance(Number(bId), Number(sId), d);
       setAttendance(data);
       const map: Record<number, string> = {};
       data.records.forEach((r) => {
@@ -263,7 +296,7 @@ export default function AttendancePage() {
       setStatuses(map);
     } catch (err) {
       const message = err instanceof Error ? err.message : "Failed to load attendance";
-      notify.error("Invalid attendance date", message);
+      notify.error("Could not load attendance", message);
       setAttendance(null);
       setStatuses({});
     } finally {
@@ -272,9 +305,9 @@ export default function AttendancePage() {
   };
 
   useEffect(() => {
-    if (isStudent || !batchId || !date) return;
-    loadAttendance(batchId, date);
-  }, [batchId, date, isStudent]);
+    if (isStudent || !batchId || !subjectId || !date) return;
+    loadAttendance(batchId, subjectId, date);
+  }, [batchId, subjectId, date, isStudent]);
 
   const setStatus = (studentId: number, status: string) => {
     setStatuses((prev) => ({ ...prev, [studentId]: status }));
@@ -290,7 +323,7 @@ export default function AttendancePage() {
   };
 
   const handleSave = async () => {
-    if (!batchId || !attendance) return;
+    if (!batchId || !subjectId || !attendance) return;
 
     const records = attendance.records.map((r) => ({
       studentId: r.studentId,
@@ -308,7 +341,12 @@ export default function AttendancePage() {
 
     setSaving(true);
     try {
-      const saved = await api.saveBatchAttendance(Number(batchId), date, records);
+      const saved = await api.saveBatchAttendance(
+        Number(batchId),
+        Number(subjectId),
+        date,
+        records
+      );
       setAttendance(saved);
       const map: Record<number, string> = {};
       saved.records.forEach((r) => {
@@ -417,12 +455,12 @@ export default function AttendancePage() {
         )}
 
         <Table
-          headers={["Date", "Status"]}
+          headers={["Date", "Subject", "Status"]}
           isEmpty={!loadingData && monthRecords.length === 0}
           emptyMessage={loadingData ? "Loading..." : "No attendance days in this month yet"}
         >
           {monthRecords.map((record) => (
-            <TableRow key={`${record.date}-${record.status}`}>
+            <TableRow key={`${record.date}-${record.subjectName ?? "general"}-${record.status}`}>
               <TableCell className="font-medium">
                 {new Date(`${record.date}T00:00:00`).toLocaleDateString(undefined, {
                   weekday: "short",
@@ -431,6 +469,7 @@ export default function AttendancePage() {
                   year: "numeric",
                 })}
               </TableCell>
+              <TableCell>{record.subjectName || "—"}</TableCell>
               <TableCell>
                 <Badge variant={statusVariant(record.status)}>{statusLabel(record.status)}</Badge>
               </TableCell>
@@ -446,7 +485,7 @@ export default function AttendancePage() {
       <PageHeader
         iconKey="attendance"
         title="Attendance"
-        description="Select course and batch, then mark daily attendance for enrolled students"
+        description="Select course, batch, and subject, then mark daily attendance for enrolled students"
         action={
           attendance && (
             <Button onClick={handleSave} disabled={saving}>
@@ -457,7 +496,7 @@ export default function AttendancePage() {
         }
       />
 
-      <div className="filter-bar mb-4 grid gap-3 md:grid-cols-2 lg:grid-cols-4">
+      <div className="filter-bar mb-4 grid gap-3 md:grid-cols-2 lg:grid-cols-5">
         <Select
           label="Course"
           value={courseId}
@@ -472,6 +511,13 @@ export default function AttendancePage() {
           options={batchesForCourse.map((b) => ({ value: String(b.id), label: b.name }))}
           placeholder={courseId ? "Select batch" : "Select course first"}
         />
+        <Select
+          label="Subject"
+          value={subjectId}
+          onChange={handleSubjectChange}
+          options={subjectOptions}
+          placeholder={batchId ? "Select subject" : "Select batch first"}
+        />
         <div className="space-y-1.5">
           <label className="block text-xs font-semibold uppercase tracking-wide text-muted-foreground">
             Date
@@ -481,7 +527,7 @@ export default function AttendancePage() {
             value={date}
             min={dateMin}
             max={dateMax}
-            disabled={!batchId}
+            disabled={!batchId || !subjectId}
             onChange={(e) => handleDateChange(e.target.value)}
             className="flex h-11 w-full rounded-md border border-input bg-card px-3 text-base focus:outline-none focus:ring-2 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-60 sm:h-9 sm:text-sm"
           />
@@ -492,28 +538,38 @@ export default function AttendancePage() {
               No batches for this course yet. Create one under Batches, then return here.
             </p>
           ) : !batchId ? (
-            <p className="text-xs text-muted-foreground">Select a batch, then choose a date.</p>
+            <p className="text-xs text-muted-foreground">Select a batch, then choose a subject.</p>
+          ) : subjectOptions.length === 0 ? (
+            <p className="text-xs text-amber-700">
+              No subjects for this batch. Add subjects under Courses or assign subject teachers in Batches.
+            </p>
+          ) : !subjectId ? (
+            <p className="text-xs text-muted-foreground">Select a subject, then choose a date.</p>
           ) : dateMin ? (
             <p className="text-xs text-muted-foreground">
               Allowed dates: {new Date(`${dateMin}T00:00:00`).toLocaleDateString()} to today
             </p>
           ) : (
             <p className="text-xs text-muted-foreground">
-              You can mark or edit attendance for any past date up to today. Set a batch start date in
-              Batches to block dates before the batch began.
+              Mark attendance per subject for each day up to today.
             </p>
           )}
         </div>
         {attendance && (
-          <div className="flex items-end gap-2 pb-0.5">
-            <Badge variant="success">{attendance.presentCount} Present</Badge>
-            <Badge variant="default">{attendance.lateCount ?? 0} Late</Badge>
-            <Badge variant="warning">{attendance.absentCount} Absent</Badge>
+          <div className="flex flex-col justify-end gap-2 pb-0.5">
+            <p className="text-xs font-medium text-foreground">
+              {attendance.subjectName ?? "Subject"} · {attendance.batchName}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <Badge variant="success">{attendance.presentCount} Present</Badge>
+              <Badge variant="default">{attendance.lateCount ?? 0} Late</Badge>
+              <Badge variant="warning">{attendance.absentCount} Absent</Badge>
+            </div>
           </div>
         )}
       </div>
 
-      {batchId && (
+      {batchId && subjectId && (
         <>
           <div className="mb-4 flex gap-2">
             <Button size="sm" variant="secondary" onClick={() => markAll("PRESENT")}>

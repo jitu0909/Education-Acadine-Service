@@ -26,6 +26,7 @@ import com.acadine.education.student.dto.StudentAttendanceHistoryResponse;
 import com.acadine.education.student.dto.StudentResponse;
 import com.acadine.education.student.dto.UpdateMyStudentProfileRequest;
 import com.acadine.education.student.entity.Student;
+import com.acadine.education.subject.repository.SubjectRepository;
 import com.acadine.education.student.repository.StudentRepository;
 import com.acadine.education.parent.entity.ParentStudentLink;
 import com.acadine.education.parent.repository.ParentStudentLinkRepository;
@@ -48,6 +49,7 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.stream.Collectors;
 
 @Service
@@ -58,6 +60,7 @@ public class StudentService {
     private final BatchRepository batchRepository;
     private final BatchStudentRepository batchStudentRepository;
     private final CourseRepository courseRepository;
+    private final SubjectRepository subjectRepository;
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final BatchEnrollmentService batchEnrollmentService;
@@ -212,6 +215,14 @@ public class StudentService {
         Map<Long, List<Attendance>> byBatch = attendance.stream()
             .collect(Collectors.groupingBy(Attendance::getBatchId, LinkedHashMap::new, Collectors.toList()));
 
+        Map<Long, String> subjectNames = new LinkedHashMap<>();
+        attendance.stream()
+            .map(Attendance::getSubjectId)
+            .filter(Objects::nonNull)
+            .distinct()
+            .forEach(subjectId -> subjectRepository.findByIdAndTenantId(subjectId, tenantId)
+                .ifPresent(subject -> subjectNames.put(subjectId, subject.getName())));
+
         List<StudentAttendanceHistoryResponse.BatchAttendanceSection> batchSections = new ArrayList<>();
         List<Long> sectionBatchIds = new ArrayList<>(enrolledBatchIds);
         byBatch.keySet().stream()
@@ -227,6 +238,8 @@ public class StudentService {
                     .status(a.getStatus())
                     .batchId(a.getBatchId())
                     .batchName(batchNames.get(a.getBatchId()))
+                    .subjectId(a.getSubjectId())
+                    .subjectName(subjectNames.get(a.getSubjectId()))
                     .build())
                 .toList();
 
@@ -253,6 +266,8 @@ public class StudentService {
                 .status(a.getStatus())
                 .batchId(a.getBatchId())
                 .batchName(batchNames.get(a.getBatchId()))
+                .subjectId(a.getSubjectId())
+                .subjectName(subjectNames.get(a.getSubjectId()))
                 .build())
             .toList();
 

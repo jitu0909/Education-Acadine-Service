@@ -109,21 +109,30 @@ public class NotificationService {
 
     @Transactional
     public void notifyStudentAbsent(Student student, Batch batch, LocalDate date, Long tenantId) {
+        notifyStudentAbsent(student, batch, null, date, tenantId);
+    }
+
+    @Transactional
+    public void notifyStudentAbsent(
+            Student student, Batch batch, String subjectName, LocalDate date, Long tenantId) {
         TenantNotificationSettings settings = getOrCreateSettings(tenantId);
         Tenant tenant = tenantRepository.findById(tenantId).orElse(null);
         String instituteName = tenant != null ? tenant.getName() : "Institute";
         String batchTime = formatBatchTime(batch);
         String dateLabel = date.format(DATE_FMT);
+        String subjectLabel = subjectName != null && !subjectName.isBlank()
+            ? " for " + subjectName
+            : "";
         String smsMessage = String.format(
-            "%s was absent on %s at %s (batch %s). - %s",
-            student.getName(), dateLabel, instituteName, batchTime, instituteName);
+            "%s was absent on %s%s at %s (batch %s). - %s",
+            student.getName(), dateLabel, subjectLabel, instituteName, batchTime, instituteName);
 
         List<ParentStudentLink> links = parentStudentLinkRepository
             .findAllByTenantIdAndStudentId(tenantId, student.getId());
 
         String inAppMessage = String.format(
-            "%s was absent today at %s for the batch that starts at %s.%n%nThank you,%n%s",
-            student.getName(), instituteName, batchTime, instituteName);
+            "%s was absent today at %s%s for the batch that starts at %s.%n%nThank you,%n%s",
+            student.getName(), instituteName, subjectLabel, batchTime, instituteName);
         for (ParentStudentLink link : links) {
             createInApp(link.getParentUserId(), tenantId,
                 "Attendance alert", inAppMessage, "ATTENDANCE_ABSENT", "ATTENDANCE", student.getId());

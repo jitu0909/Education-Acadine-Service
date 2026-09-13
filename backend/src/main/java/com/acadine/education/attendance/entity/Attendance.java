@@ -18,6 +18,9 @@ public class Attendance extends BaseTenantEntity {
     @Column(name = "batch_id", nullable = false)
     private Long batchId;
 
+    @Column(name = "subject_id", nullable = false)
+    private Long subjectId;
+
     @Column(name = "student_id", nullable = false)
     private Long studentId;
 

@@ -14,6 +14,12 @@ public interface AttendanceRepository extends TenantAwareRepository<Attendance> 
         return "Attendance";
     }
 
+    List<Attendance> findAllByTenantIdAndBatchIdAndSubjectIdAndDate(
+        Long tenantId, Long batchId, Long subjectId, LocalDate date);
+
+    Optional<Attendance> findByTenantIdAndBatchIdAndSubjectIdAndStudentIdAndDate(
+        Long tenantId, Long batchId, Long subjectId, Long studentId, LocalDate date);
+
     List<Attendance> findAllByTenantIdAndBatchIdAndDate(
         Long tenantId, Long batchId, LocalDate date);
 

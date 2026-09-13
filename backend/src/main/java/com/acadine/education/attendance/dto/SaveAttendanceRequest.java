@@ -13,6 +13,9 @@ public class SaveAttendanceRequest {
     @NotNull(message = "Date is required")
     private LocalDate date;
 
+    @NotNull(message = "Subject is required")
+    private Long subjectId;
+
     @NotNull(message = "Records are required")
     private List<AttendanceEntry> records;
 

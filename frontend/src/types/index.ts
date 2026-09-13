@@ -215,7 +215,7 @@ export interface StudentDashboard {
 export interface StudentAttendanceHistory {
   batchId?: number;
   batchName?: string;
-  records: { date: string; status: string; batchId?: number; batchName?: string }[];
+  records: { date: string; status: string; batchId?: number; batchName?: string; subjectId?: number; subjectName?: string }[];
   presentCount: number;
   absentCount: number;
   lateCount: number;
@@ -224,7 +224,7 @@ export interface StudentAttendanceHistory {
     batchName?: string;
     courseId?: number;
     courseName?: string;
-    records: { date: string; status: string; batchId?: number; batchName?: string }[];
+    records: { date: string; status: string; batchId?: number; batchName?: string; subjectId?: number; subjectName?: string }[];
     presentCount: number;
     absentCount: number;
     lateCount: number;
@@ -254,11 +254,18 @@ export interface AttendanceRecord {
 export interface BatchAttendance {
   batchId: number;
   batchName: string;
+  subjectId: number;
+  subjectName: string;
   date: string;
   records: AttendanceRecord[];
   presentCount: number;
   absentCount: number;
   lateCount: number;
+}
+
+export interface AttendanceSubject {
+  id: number;
+  name: string;
 }
 
 export interface Notice {

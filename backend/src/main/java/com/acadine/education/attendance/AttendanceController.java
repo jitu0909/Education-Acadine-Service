@@ -1,5 +1,6 @@
 package com.acadine.education.attendance;
 
+import com.acadine.education.attendance.dto.AttendanceSubjectResponse;
 import com.acadine.education.attendance.dto.BatchAttendanceResponse;
 import com.acadine.education.attendance.dto.SaveAttendanceRequest;
 import com.acadine.education.common.dto.ApiResponse;
@@ -19,6 +20,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.LocalDate;
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/v1/batches/{batchId}/attendance")
@@ -27,14 +29,24 @@ public class AttendanceController {
 
     private final AttendanceService attendanceService;
 
+    @GetMapping("/subjects")
+    @PreAuthorize("hasAnyRole('INSTITUTE_ADMIN', 'TEACHER')")
+    public ResponseEntity<ApiResponse<List<AttendanceSubjectResponse>>> listSubjects(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @PathVariable Long batchId) {
+        return ResponseEntity.ok(ApiResponse.ok(
+            attendanceService.listAttendanceSubjects(principal, batchId)));
+    }
+
     @GetMapping
     @PreAuthorize("hasAnyRole('INSTITUTE_ADMIN', 'TEACHER')")
     public ResponseEntity<ApiResponse<BatchAttendanceResponse>> getAttendance(
             @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable Long batchId,
+            @RequestParam Long subjectId,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
         return ResponseEntity.ok(ApiResponse.ok(
-            attendanceService.getBatchAttendance(principal, batchId, date)));
+            attendanceService.getBatchAttendance(principal, batchId, subjectId, date)));
     }
 
     @PostMapping

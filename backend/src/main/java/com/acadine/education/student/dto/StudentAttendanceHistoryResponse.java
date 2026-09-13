@@ -39,5 +39,7 @@ public class StudentAttendanceHistoryResponse {
         private String status;
         private Long batchId;
         private String batchName;
+        private Long subjectId;
+        private String subjectName;
     }
 }

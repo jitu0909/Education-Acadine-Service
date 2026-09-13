@@ -13,6 +13,7 @@ import type {
   AuthResponse,
   Batch,
   BatchAttendance,
+  AttendanceSubject,
   Course,
   FeePayment,
   GenerateMonthlyFeesResult,
@@ -368,20 +369,25 @@ class ApiClient {
   }
 
   // Attendance
-  getBatchAttendance(batchId: number, date: string) {
+  getAttendanceSubjects(batchId: number) {
+    return this.request<AttendanceSubject[]>(`/api/v1/batches/${batchId}/attendance/subjects`);
+  }
+
+  getBatchAttendance(batchId: number, subjectId: number, date: string) {
     return this.request<BatchAttendance>(
-      `/api/v1/batches/${batchId}/attendance?date=${date}`
+      `/api/v1/batches/${batchId}/attendance?subjectId=${subjectId}&date=${date}`
     );
   }
 
   saveBatchAttendance(
     batchId: number,
+    subjectId: number,
     date: string,
     records: { studentId: number; status: string }[]
   ) {
     return this.request<BatchAttendance>(`/api/v1/batches/${batchId}/attendance`, {
       method: "POST",
-      body: JSON.stringify({ date, records }),
+      body: JSON.stringify({ date, subjectId, records }),
     });
   }
 
