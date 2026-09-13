@@ -5,10 +5,9 @@ import com.acadine.education.attendance.dto.BatchAttendanceResponse;
 import com.acadine.education.attendance.dto.SaveAttendanceRequest;
 import com.acadine.education.attendance.entity.Attendance;
 import com.acadine.education.attendance.repository.AttendanceRepository;
+import com.acadine.education.batch.BatchEnrollmentService;
 import com.acadine.education.batch.entity.Batch;
-import com.acadine.education.batch.entity.BatchStudent;
 import com.acadine.education.batch.repository.BatchRepository;
-import com.acadine.education.batch.repository.BatchStudentRepository;
 import com.acadine.education.common.exception.ResourceNotFoundException;
 import com.acadine.education.common.security.BatchAccessService;
 import com.acadine.education.common.security.UserPrincipal;
@@ -32,7 +31,7 @@ public class AttendanceService {
 
     private final AttendanceRepository attendanceRepository;
     private final BatchRepository batchRepository;
-    private final BatchStudentRepository batchStudentRepository;
+    private final BatchEnrollmentService batchEnrollmentService;
     private final StudentRepository studentRepository;
     private final BatchAccessService batchAccessService;
     private final NotificationService notificationService;
@@ -99,10 +98,9 @@ public class AttendanceService {
         for (SaveAttendanceRequest.AttendanceEntry entry : request.getRecords()) {
             Student student = studentRepository.findByIdAndTenantId(entry.getStudentId(), tenantId)
                 .orElseThrow(() -> new ResourceNotFoundException("Student", entry.getStudentId()));
-            boolean enrolled = batchStudentRepository
-                .findByTenantIdAndBatchIdAndStudentId(tenantId, batchId, entry.getStudentId())
-                .filter(bs -> "ACTIVE".equals(bs.getStatus()))
-                .isPresent();
+            boolean enrolled = batchEnrollmentService
+                .activeStudentIdsInBatch(tenantId, batchId)
+                .contains(entry.getStudentId());
             if (!enrolled) {
                 throw new IllegalArgumentException(
                     student.getName() + " is not enrolled in this batch");
@@ -142,11 +140,7 @@ public class AttendanceService {
     }
 
     private List<Student> loadActiveStudentsEnrolledInBatch(Long tenantId, Long batchId) {
-        List<Long> studentIds = batchStudentRepository.findAllByTenantIdAndBatchId(tenantId, batchId).stream()
-            .filter(bs -> "ACTIVE".equals(bs.getStatus()))
-            .map(BatchStudent::getStudentId)
-            .distinct()
-            .toList();
+        List<Long> studentIds = batchEnrollmentService.activeStudentIdsInBatch(tenantId, batchId);
         if (studentIds.isEmpty()) {
             return List.of();
         }

@@ -162,12 +162,15 @@ export default function BatchesPage() {
     }
   };
 
+  const activeStudents = students.filter((s) => s.status === "ACTIVE");
+
   const isEnrolledInBatch = (student: Student, batchId: number) =>
-    student.enrolledBatchIds?.includes(batchId) ?? student.batchId === batchId;
+    student.status === "ACTIVE" &&
+    (student.enrolledBatchIds?.includes(batchId) ?? student.batchId === batchId);
 
   const openAssign = (batch: Batch) => {
     setSelectedBatch(batch);
-    setSelectedStudentIds(students.filter((s) => isEnrolledInBatch(s, batch.id)).map((s) => s.id));
+    setSelectedStudentIds(activeStudents.filter((s) => isEnrolledInBatch(s, batch.id)).map((s) => s.id));
     setAssignModal(true);
   };
 
@@ -376,7 +379,7 @@ export default function BatchesPage() {
               institute — for example, morning Chemistry and afternoon Physics.
             </p>
             <div className="max-h-64 space-y-2 overflow-y-auto">
-              {students.map((s) => {
+              {activeStudents.map((s) => {
                 const inThisBatch = selectedBatch ? isEnrolledInBatch(s, selectedBatch.id) : false;
                 const otherBatchNames = (s.enrolledBatchIds ?? (s.batchId ? [s.batchId] : []))
                   .filter((id) => id !== selectedBatch?.id)
@@ -404,8 +407,8 @@ export default function BatchesPage() {
                 </label>
               );
               })}
-              {students.length === 0 && (
-                <p className="text-sm text-muted-foreground">No students yet. Add students first.</p>
+              {activeStudents.length === 0 && (
+                <p className="text-sm text-muted-foreground">No active students yet. Add or reactivate students first.</p>
               )}
             </div>
           </Modal>

@@ -5,6 +5,7 @@ import com.acadine.education.assessment.repository.ExamRepository;
 import com.acadine.education.assessment.repository.ExamResultRepository;
 import com.acadine.education.attendance.entity.Attendance;
 import com.acadine.education.attendance.repository.AttendanceRepository;
+import com.acadine.education.batch.BatchEnrollmentService;
 import com.acadine.education.batch.entity.Batch;
 import com.acadine.education.batch.entity.BatchStudent;
 import com.acadine.education.batch.repository.BatchRepository;
@@ -46,6 +47,7 @@ public class DashboardService {
     private final SubjectRepository subjectRepository;
     private final BatchRepository batchRepository;
     private final BatchStudentRepository batchStudentRepository;
+    private final BatchEnrollmentService batchEnrollmentService;
     private final AttendanceRepository attendanceRepository;
     private final ExamRepository examRepository;
     private final ExamResultRepository examResultRepository;
@@ -78,9 +80,10 @@ public class DashboardService {
             : batchRepository.findAllByTenantIdAndTeacherIdAndStatus(tenantId, teacherId, "ACTIVE");
 
         List<Long> batchIds = batches.stream().map(Batch::getId).toList();
-        long studentCount = batchIds.isEmpty()
-            ? 0
-            : studentRepository.countByTenantIdAndBatchIdInAndStatus(tenantId, batchIds, "ACTIVE");
+        long studentCount = batchIds.stream()
+            .flatMap(batchId -> batchEnrollmentService.activeStudentIdsInBatch(tenantId, batchId).stream())
+            .distinct()
+            .count();
 
         LocalDate today = LocalDate.now();
         long todayPresentCount = 0;
@@ -92,10 +95,8 @@ public class DashboardService {
                     .filter(a -> "PRESENT".equals(a.getStatus()))
                     .count();
 
-                int batchStudentCount = (int) batchStudentRepository
-                    .findAllByTenantIdAndBatchId(tenantId, batch.getId()).stream()
-                    .filter(bs -> "ACTIVE".equals(bs.getStatus()))
-                    .count();
+                int batchStudentCount = batchEnrollmentService.countActiveStudentsInBatch(
+                    tenantId, batch.getId());
 
                 String courseName = courseRepository.findByIdAndTenantId(batch.getCourseId(), tenantId)
                     .map(Course::getName)

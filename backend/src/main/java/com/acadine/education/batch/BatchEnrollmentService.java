@@ -37,6 +37,10 @@ public class BatchEnrollmentService {
         if (batchId != null) {
             batchRepository.findByIdAndTenantId(batchId, tenantId)
                 .orElseThrow(() -> new ResourceNotFoundException("Batch", batchId));
+            if ("INACTIVE".equals(student.getStatus())) {
+                throw new IllegalArgumentException(
+                    "Cannot enroll inactive student. Reactivate the student first.");
+            }
         }
 
         if (batchId == null) {
@@ -57,8 +61,12 @@ public class BatchEnrollmentService {
 
     @Transactional
     public void addStudentToBatch(Long tenantId, Long studentId, Long batchId) {
-        studentRepository.findByIdAndTenantId(studentId, tenantId)
+        Student student = studentRepository.findByIdAndTenantId(studentId, tenantId)
             .orElseThrow(() -> new ResourceNotFoundException("Student", studentId));
+        if ("INACTIVE".equals(student.getStatus())) {
+            throw new IllegalArgumentException(
+                "Cannot enroll inactive student. Reactivate the student first.");
+        }
         batchRepository.findByIdAndTenantId(batchId, tenantId)
             .orElseThrow(() -> new ResourceNotFoundException("Batch", batchId));
 
@@ -74,7 +82,6 @@ public class BatchEnrollmentService {
         }
         batchStudentRepository.save(enrollment);
 
-        Student student = studentRepository.getByIdForCurrentTenant(studentId);
         if (student.getBatchId() == null) {
             student.setBatchId(batchId);
             studentRepository.save(student);
@@ -121,5 +128,21 @@ public class BatchEnrollmentService {
         for (Long studentId : targetIds) {
             addStudentToBatch(tenantId, studentId, batchId);
         }
+    }
+
+    /** Active enrollments where the student record is also ACTIVE. */
+    public List<Long> activeStudentIdsInBatch(Long tenantId, Long batchId) {
+        return batchStudentRepository.findAllByTenantIdAndBatchId(tenantId, batchId).stream()
+            .filter(bs -> "ACTIVE".equals(bs.getStatus()))
+            .map(BatchStudent::getStudentId)
+            .distinct()
+            .filter(studentId -> studentRepository.findByIdAndTenantId(studentId, tenantId)
+                .map(student -> "ACTIVE".equals(student.getStatus()))
+                .orElse(false))
+            .toList();
+    }
+
+    public int countActiveStudentsInBatch(Long tenantId, Long batchId) {
+        return activeStudentIdsInBatch(tenantId, batchId).size();
     }
 }

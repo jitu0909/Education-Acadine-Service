@@ -349,10 +349,8 @@ public class StudentService {
         if ("INACTIVE".equals(student.getStatus())) {
             throw new IllegalArgumentException("Student is already deactivated");
         }
-        if (student.getBatchId() != null) {
-            batchEnrollmentService.syncStudentBatch(tenantId, id, null);
-            student = studentRepository.getByIdForCurrentTenant(id);
-        }
+        batchEnrollmentService.syncStudentBatch(tenantId, id, null);
+        student = studentRepository.getByIdForCurrentTenant(id);
         student.setStatus("INACTIVE");
         studentRepository.save(student);
         deactivateLinkedUser(student.getUserId());
@@ -602,11 +600,7 @@ public class StudentService {
     }
 
     private List<Long> enrolledStudentIdsForBatch(Long tenantId, Long batchId) {
-        return batchStudentRepository.findAllByTenantIdAndBatchId(tenantId, batchId).stream()
-            .filter(bs -> "ACTIVE".equals(bs.getStatus()))
-            .map(BatchStudent::getStudentId)
-            .distinct()
-            .toList();
+        return batchEnrollmentService.activeStudentIdsInBatch(tenantId, batchId);
     }
 
     private Page<Student> slicePage(List<Student> students, PageRequest pageable) {
@@ -628,15 +622,19 @@ public class StudentService {
             .map(BatchStudent::getBatchId)
             .distinct()
             .collect(Collectors.toCollection(ArrayList::new));
-        if (student.getBatchId() != null && !enrolledBatchIds.contains(student.getBatchId())) {
+        if ("ACTIVE".equals(student.getStatus())
+            && student.getBatchId() != null
+            && !enrolledBatchIds.contains(student.getBatchId())) {
             enrolledBatchIds.add(0, student.getBatchId());
         }
-        List<String> enrolledBatchNames = enrolledBatchIds.stream()
-            .map(batchId -> batchRepository.findByIdAndTenantId(batchId, student.getTenantId())
-                .map(Batch::getName)
-                .orElse(null))
-            .toList();
-        if (student.getBatchId() != null) {
+        List<String> enrolledBatchNames = "ACTIVE".equals(student.getStatus())
+            ? enrolledBatchIds.stream()
+                .map(batchId -> batchRepository.findByIdAndTenantId(batchId, student.getTenantId())
+                    .map(Batch::getName)
+                    .orElse(null))
+                .toList()
+            : List.of();
+        if (student.getBatchId() != null && "ACTIVE".equals(student.getStatus())) {
             batchName = batchRepository.findByIdAndTenantId(student.getBatchId(), student.getTenantId())
                 .map(Batch::getName)
                 .orElse(null);
@@ -667,9 +665,9 @@ public class StudentService {
             .mobile(student.getMobile())
             .parentMobile(student.getParentMobile())
             .parentEmail(student.getParentEmail())
-            .batchId(student.getBatchId())
+            .batchId("ACTIVE".equals(student.getStatus()) ? student.getBatchId() : null)
             .batchName(batchName)
-            .enrolledBatchIds(enrolledBatchIds)
+            .enrolledBatchIds("ACTIVE".equals(student.getStatus()) ? enrolledBatchIds : List.of())
             .enrolledBatchNames(enrolledBatchNames)
             .admissionDate(student.getAdmissionDate())
             .status(student.getStatus())

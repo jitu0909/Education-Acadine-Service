@@ -141,10 +141,7 @@ public class BatchService {
             teacherName = teacherRepository.findByIdAndTenantId(batch.getTeacherId(), tenantId)
                 .map(Teacher::getName).orElse(null);
         }
-        int studentCount = (int) batchStudentRepository
-            .findAllByTenantIdAndBatchId(tenantId, batch.getId()).stream()
-            .filter(bs -> "ACTIVE".equals(bs.getStatus()))
-            .count();
+        int studentCount = batchEnrollmentService.countActiveStudentsInBatch(tenantId, batch.getId());
 
         return BatchResponse.builder()
             .id(batch.getId())

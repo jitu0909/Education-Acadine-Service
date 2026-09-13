@@ -244,7 +244,14 @@ export default function StudentsPage() {
       setStudents((prev) =>
         prev.map((s) =>
           s.id === student.id
-            ? { ...s, status: "INACTIVE", batchId: undefined, batchName: undefined }
+            ? {
+                ...s,
+                status: "INACTIVE",
+                batchId: undefined,
+                batchName: undefined,
+                enrolledBatchIds: [],
+                enrolledBatchNames: [],
+              }
             : s
         )
       );
