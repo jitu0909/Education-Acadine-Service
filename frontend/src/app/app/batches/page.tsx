@@ -248,8 +248,10 @@ export default function BatchesPage() {
             <TableCell className="font-medium">{b.name}</TableCell>
             <TableCell>{b.courseName || "—"}</TableCell>
             {isAdmin && (
-              <TableCell className="max-w-xs truncate" title={formatSubjectTeachers(b)}>
-                {formatSubjectTeachers(b)}
+              <TableCell className="max-w-xs">
+                <span className="block truncate" title={formatSubjectTeachers(b)}>
+                  {formatSubjectTeachers(b)}
+                </span>
               </TableCell>
             )}
             <TableCell>{b.studentCount}</TableCell>
