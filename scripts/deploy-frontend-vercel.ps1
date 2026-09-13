@@ -22,7 +22,7 @@ if (-not $env:VERCEL_TOKEN) {
 
 Set-Location $root
 Write-Host "Building and deploying frontend to Vercel production..." -ForegroundColor Cyan
-Write-Host "(Vercel project Root Directory is 'frontend' — deploy from repo root, not frontend/)" -ForegroundColor DarkGray
+Write-Host "(Vercel project Root Directory is frontend - deploy from repo root, not frontend/)" -ForegroundColor DarkGray
 npx vercel deploy --prod --yes --token $env:VERCEL_TOKEN
 Write-Host "Done. If edvexa.vercel.app still shows old UI, run:" -ForegroundColor Green
 Write-Host "  npx vercel alias set <deployment-url> edvexa.vercel.app --token `$env:VERCEL_TOKEN" -ForegroundColor DarkGray
