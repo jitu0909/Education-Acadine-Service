@@ -473,11 +473,12 @@ export default function StudentsPage() {
                     onClick={() => handleActivate(s)}
                     className={cn(
                       tableActionClass("primary"),
-                      "border-emerald-200 bg-emerald-50 text-emerald-700 hover:border-emerald-300 hover:bg-emerald-100"
+                      "border-emerald-200 bg-emerald-50 px-2 text-[10px] font-semibold text-emerald-700 hover:border-emerald-300 hover:bg-emerald-100"
                     )}
                     title="Reactivate student"
                   >
                     <UserCheck className="h-4 w-4" />
+                    Reactivate
                   </button>
                 )}
                 <button
