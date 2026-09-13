@@ -320,7 +320,7 @@ export default function InstituteDashboard() {
                       <p className="text-muted-foreground">{studentStats.courseDescription}</p>
                     )}
                     {studentStats?.teacherName && (
-                      <p className="text-muted-foreground">Teacher: {studentStats.teacherName}</p>
+                      <p className="text-muted-foreground">Teachers: {studentStats.teacherName}</p>
                     )}
                     {(studentStats?.batches?.length ?? 0) > 1 && (
                       <div className="mt-3 space-y-2">

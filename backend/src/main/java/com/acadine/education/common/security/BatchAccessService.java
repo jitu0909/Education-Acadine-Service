@@ -36,9 +36,6 @@ public class BatchAccessService {
             if (principal.getTeacherId() == null) {
                 throw new AccessDeniedException("You do not have access to this batch");
             }
-            if (principal.getTeacherId().equals(batch.getTeacherId())) {
-                return;
-            }
             Long tenantId = batchRepository.requireTenantId();
             boolean assignedToSubject = batchSubjectTeacherRepository
                 .findAllByTenantIdAndBatchIdAndStatus(tenantId, batch.getId(), "ACTIVE")
@@ -64,12 +61,7 @@ public class BatchAccessService {
             return List.of();
         }
         Long tenantId = batchRepository.requireTenantId();
-        Set<Long> batchIds = new LinkedHashSet<>(
-            batchRepository.findAllByTenantIdAndTeacherIdAndStatus(
-                    tenantId, principal.getTeacherId(), "ACTIVE")
-                .stream()
-                .map(Batch::getId)
-                .toList());
+        Set<Long> batchIds = new LinkedHashSet<>();
         batchSubjectTeacherRepository
             .findAllByTenantIdAndTeacherIdAndStatus(tenantId, principal.getTeacherId(), "ACTIVE")
             .stream()

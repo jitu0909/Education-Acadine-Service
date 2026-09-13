@@ -60,7 +60,7 @@ export default function MyBatchPage() {
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Batch" value={dashboard?.batchName ?? "—"} icon={Layers} theme="violet" />
         <StatCard label="Course" value={dashboard?.courseName ?? "—"} icon={BookOpen} theme="blue" />
-        <StatCard label="Teacher" value={dashboard?.teacherName ?? "—"} icon={GraduationCap} theme="indigo" />
+        <StatCard label="Teachers" value={dashboard?.teacherName ?? "—"} icon={GraduationCap} theme="indigo" />
         <StatCard
           label="Classmates"
           value={dashboard?.classmateCount ?? 0}
@@ -118,7 +118,7 @@ export default function MyBatchPage() {
                   <p className="mt-1 text-muted-foreground">Course: {batch.courseName}</p>
                 ) : null}
                 {batch.teacherName ? (
-                  <p className="text-muted-foreground">Teacher: {batch.teacherName}</p>
+                  <p className="text-muted-foreground">Teachers: {batch.teacherName}</p>
                 ) : null}
               </li>
             ))}

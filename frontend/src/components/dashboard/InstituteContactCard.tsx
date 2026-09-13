@@ -40,7 +40,7 @@ export function InstituteContactCard({
         <div className="min-w-0 flex-1">
           <h3 className="font-display text-base font-bold">Need to reach someone?</h3>
           <p className="mt-1 text-sm text-muted-foreground">
-            Contact your institute admin or batch teacher using the details below.
+            Contact your institute admin or subject teachers using the details below.
           </p>
         </div>
       </div>
@@ -78,7 +78,7 @@ export function InstituteContactCard({
             {teacherName ? (
               <div className="border-t border-border pt-3">
                 <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                  Batch teacher
+                  Subject teachers
                 </p>
                 <p className="mt-1 font-medium text-foreground">{teacherName}</p>
                 {teacherMobile ? (

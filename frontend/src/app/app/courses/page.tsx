@@ -180,10 +180,10 @@ export default function CoursesPage() {
         <ol className="mt-2 list-decimal space-y-1 pl-5">
           <li>Create a <strong>course</strong> for your program (e.g. 12th Science).</li>
           <li>Add <strong>subjects</strong> under that course (Physics, Chemistry, Maths).</li>
-          <li>Create a <strong>batch</strong> from Batches using the course, then assign a teacher and students.</li>
+          <li>Create a <strong>batch</strong> from Batches using the course, assign subject teachers, then enroll students.</li>
         </ol>
         <p className="mt-2 text-xs">
-          Subjects always belong to a course. Batches run one course with one main teacher and a schedule.
+          Subjects always belong to a course. Each batch runs one course with subject-wise teachers and a schedule.
         </p>
       </div>
 

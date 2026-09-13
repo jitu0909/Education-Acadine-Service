@@ -8,8 +8,11 @@ import com.acadine.education.attendance.repository.AttendanceRepository;
 import com.acadine.education.batch.BatchEnrollmentService;
 import com.acadine.education.batch.entity.Batch;
 import com.acadine.education.batch.entity.BatchStudent;
+import com.acadine.education.batch.entity.BatchSubjectTeacher;
 import com.acadine.education.batch.repository.BatchRepository;
 import com.acadine.education.batch.repository.BatchStudentRepository;
+import com.acadine.education.batch.repository.BatchSubjectTeacherRepository;
+import com.acadine.education.common.security.BatchAccessService;
 import com.acadine.education.common.security.UserPrincipal;
 import com.acadine.education.course.entity.Course;
 import com.acadine.education.course.repository.CourseRepository;
@@ -34,6 +37,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
@@ -47,7 +51,9 @@ public class DashboardService {
     private final SubjectRepository subjectRepository;
     private final BatchRepository batchRepository;
     private final BatchStudentRepository batchStudentRepository;
+    private final BatchSubjectTeacherRepository batchSubjectTeacherRepository;
     private final BatchEnrollmentService batchEnrollmentService;
+    private final BatchAccessService batchAccessService;
     private final AttendanceRepository attendanceRepository;
     private final ExamRepository examRepository;
     private final ExamResultRepository examResultRepository;
@@ -74,12 +80,13 @@ public class DashboardService {
 
     public TeacherDashboardResponse getTeacherDashboard(UserPrincipal principal) {
         Long tenantId = studentRepository.requireTenantId();
-        Long teacherId = principal.getTeacherId();
-        List<Batch> batches = teacherId == null
-            ? List.of()
-            : batchRepository.findAllByTenantIdAndTeacherIdAndStatus(tenantId, teacherId, "ACTIVE");
+        List<Long> batchIds = batchAccessService.teacherBatchIds(principal);
+        List<Batch> batches = batchIds.stream()
+            .map(batchId -> batchRepository.findByIdAndTenantId(batchId, tenantId))
+            .flatMap(java.util.Optional::stream)
+            .filter(batch -> "ACTIVE".equals(batch.getStatus()))
+            .toList();
 
-        List<Long> batchIds = batches.stream().map(Batch::getId).toList();
         long studentCount = batchIds.stream()
             .flatMap(batchId -> batchEnrollmentService.activeStudentIdsInBatch(tenantId, batchId).stream())
             .distinct()
@@ -178,15 +185,10 @@ public class DashboardService {
                     .map(this::toSubjectSummary)
                     .toList();
             }
-            if (batch.getTeacherId() != null) {
-                Teacher teacher = teacherRepository.findByIdAndTenantId(batch.getTeacherId(), tenantId)
-                    .orElse(null);
-                if (teacher != null) {
-                    teacherName = teacher.getName();
-                    teacherEmail = teacher.getEmail();
-                    teacherMobile = teacher.getMobile();
-                }
-            }
+            TeacherContact contact = resolveBatchTeacherContact(tenantId, batch.getId());
+            teacherName = contact.names();
+            teacherEmail = contact.email();
+            teacherMobile = contact.mobile();
         }
 
         List<Long> enrolledBatchIds = enrolledBatches.stream()
@@ -287,12 +289,7 @@ public class DashboardService {
         String courseName = courseRepository.findByIdAndTenantId(batch.getCourseId(), tenantId)
             .map(Course::getName)
             .orElse(null);
-        String teacherName = null;
-        if (batch.getTeacherId() != null) {
-            teacherName = teacherRepository.findByIdAndTenantId(batch.getTeacherId(), tenantId)
-                .map(Teacher::getName)
-                .orElse(null);
-        }
+        String teacherName = resolveBatchTeacherContact(tenantId, batch.getId()).names();
         return StudentDashboardResponse.EnrolledBatchSummary.builder()
             .id(batch.getId())
             .name(batch.getName())
@@ -377,4 +374,35 @@ public class DashboardService {
             .map(id -> toEnrolledBatchSummary(id, tenantId, id.equals(effectivePrimary)))
             .toList();
     }
+
+    private TeacherContact resolveBatchTeacherContact(Long tenantId, Long batchId) {
+        Set<Long> seenTeacherIds = new LinkedHashSet<>();
+        List<String> names = new ArrayList<>();
+        String email = null;
+        String mobile = null;
+
+        for (BatchSubjectTeacher assignment : batchSubjectTeacherRepository
+                .findAllByTenantIdAndBatchIdAndStatus(tenantId, batchId, "ACTIVE")) {
+            if (assignment.getTeacherId() == null || !seenTeacherIds.add(assignment.getTeacherId())) {
+                continue;
+            }
+            Teacher teacher = teacherRepository.findByIdAndTenantId(assignment.getTeacherId(), tenantId)
+                .orElse(null);
+            if (teacher == null) {
+                continue;
+            }
+            names.add(teacher.getName());
+            if (email == null && teacher.getEmail() != null && !teacher.getEmail().isBlank()) {
+                email = teacher.getEmail();
+            }
+            if (mobile == null && teacher.getMobile() != null && !teacher.getMobile().isBlank()) {
+                mobile = teacher.getMobile();
+            }
+        }
+
+        String joinedNames = names.isEmpty() ? null : String.join(", ", names);
+        return new TeacherContact(joinedNames, email, mobile);
+    }
+
+    private record TeacherContact(String names, String email, String mobile) {}
 }

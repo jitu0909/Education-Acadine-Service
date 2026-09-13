@@ -2,7 +2,9 @@ package com.acadine.education.common.config;
 
 import com.acadine.education.batch.BatchEnrollmentService;
 import com.acadine.education.batch.entity.Batch;
+import com.acadine.education.batch.entity.BatchSubjectTeacher;
 import com.acadine.education.batch.repository.BatchRepository;
+import com.acadine.education.batch.repository.BatchSubjectTeacherRepository;
 import com.acadine.education.common.context.TenantContext;
 import com.acadine.education.course.entity.Course;
 import com.acadine.education.course.repository.CourseRepository;
@@ -51,6 +53,7 @@ public class DevDemoDataInitializer implements CommandLineRunner {
     private final TeacherRepository teacherRepository;
     private final StudentRepository studentRepository;
     private final BatchRepository batchRepository;
+    private final BatchSubjectTeacherRepository batchSubjectTeacherRepository;
     private final BatchEnrollmentService batchEnrollmentService;
     private final ParentStudentLinkRepository parentStudentLinkRepository;
     private final TenantNotificationSettingsRepository notificationSettingsRepository;
@@ -88,9 +91,9 @@ public class DevDemoDataInitializer implements CommandLineRunner {
             course.setStatus("ACTIVE");
             course = courseRepository.save(course);
 
-            saveSubject(course.getId(), "Physics", "Mechanics, optics, and modern physics");
-            saveSubject(course.getId(), "Chemistry", "Organic and inorganic chemistry");
-            saveSubject(course.getId(), "Mathematics", "Calculus and algebra for board exams");
+            Subject physics = saveSubject(course.getId(), "Physics", "Mechanics, optics, and modern physics");
+            Subject chemistry = saveSubject(course.getId(), "Chemistry", "Organic and inorganic chemistry");
+            Subject mathematics = saveSubject(course.getId(), "Mathematics", "Calculus and algebra for board exams");
 
             User teacherUser = saveUser(tenantId, "teacher@edvexa.com", "teacher123", "Rahul", "Sir",
                 UserRole.TEACHER);
@@ -109,11 +112,10 @@ public class DevDemoDataInitializer implements CommandLineRunner {
             teacherNoLogin.setMobile("+91 90000 44444");
             teacherNoLogin.setQualification("M.Sc Chemistry");
             teacherNoLogin.setStatus("ACTIVE");
-            teacherRepository.save(teacherNoLogin);
+            teacherNoLogin = teacherRepository.save(teacherNoLogin);
 
             Batch batch = new Batch();
             batch.setCourseId(course.getId());
-            batch.setTeacherId(teacher.getId());
             batch.setName("12th Science — Morning");
             batch.setClassStartTime("08:00 AM");
             batch.setClassEndTime("09:00 AM");
@@ -121,6 +123,10 @@ public class DevDemoDataInitializer implements CommandLineRunner {
             batch.setEndDate(LocalDate.now().plusMonths(10));
             batch.setStatus("ACTIVE");
             batch = batchRepository.save(batch);
+
+            saveBatchSubjectTeacher(batch.getId(), physics.getId(), teacher.getId());
+            saveBatchSubjectTeacher(batch.getId(), chemistry.getId(), teacherNoLogin.getId());
+            saveBatchSubjectTeacher(batch.getId(), mathematics.getId(), teacher.getId());
 
             User studentUser = saveUser(tenantId, "student@edvexa.com", "student123", "Demo", "Student",
                 UserRole.STUDENT);
@@ -186,5 +192,14 @@ public class DevDemoDataInitializer implements CommandLineRunner {
         subject.setDescription(description);
         subject.setStatus("ACTIVE");
         return subjectRepository.save(subject);
+    }
+
+    private void saveBatchSubjectTeacher(Long batchId, Long subjectId, Long teacherId) {
+        BatchSubjectTeacher row = new BatchSubjectTeacher();
+        row.setBatchId(batchId);
+        row.setSubjectId(subjectId);
+        row.setTeacherId(teacherId);
+        row.setStatus("ACTIVE");
+        batchSubjectTeacherRepository.save(row);
     }
 }

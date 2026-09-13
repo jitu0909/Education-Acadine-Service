@@ -78,9 +78,7 @@ public class AttendanceService {
                 .filter(subject -> assignedSubjectIds.contains(subject.getId()))
                 .toList();
 
-        if (principal.getRole() == UserRole.TEACHER
-            && principal.getTeacherId() != null
-            && !principal.getTeacherId().equals(batch.getTeacherId())) {
+        if (principal.getRole() == UserRole.TEACHER && principal.getTeacherId() != null) {
             Set<Long> teacherSubjectIds = assignments.stream()
                 .filter(row -> principal.getTeacherId().equals(row.getTeacherId()))
                 .map(BatchSubjectTeacher::getSubjectId)

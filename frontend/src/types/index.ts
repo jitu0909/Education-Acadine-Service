@@ -135,8 +135,6 @@ export interface Batch {
   id: number;
   courseId: number;
   courseName?: string;
-  teacherId?: number;
-  teacherName?: string;
   name: string;
   startDate?: string;
   endDate?: string;

@@ -36,12 +36,19 @@ export default function BatchesPage() {
   const [form, setForm] = useState({
     name: "",
     courseId: "",
-    teacherId: "",
     startDate: "",
     endDate: "",
     classStartTime: "",
     classEndTime: "",
   });
+
+  const formatSubjectTeachers = (batch: Batch) => {
+    const rows = batch.subjectTeachers?.filter((row) => row.teacherName) ?? [];
+    if (rows.length === 0) return "—";
+    return rows
+      .map((row) => `${row.subjectName ?? "Subject"}: ${row.teacherName}`)
+      .join(" · ");
+  };
 
   useEffect(() => {
     if (!loading && !user) router.replace("/login");
@@ -99,7 +106,6 @@ export default function BatchesPage() {
     setForm({
       name: "",
       courseId: "",
-      teacherId: "",
       startDate: monthStart,
       endDate: "",
       classStartTime: "",
@@ -113,7 +119,6 @@ export default function BatchesPage() {
     setForm({
       name: b.name,
       courseId: String(b.courseId),
-      teacherId: b.teacherId ? String(b.teacherId) : "",
       startDate: b.startDate || "",
       endDate: b.endDate || "",
       classStartTime: toTimeInputValue(b.classStartTime),
@@ -139,7 +144,6 @@ export default function BatchesPage() {
       const payload = {
         name: form.name,
         courseId: Number(form.courseId),
-        teacherId: form.teacherId ? Number(form.teacherId) : null,
         startDate: form.startDate || null,
         endDate: form.endDate || null,
         classStartTime: fromTimeInputValue(form.classStartTime) || null,
@@ -234,7 +238,7 @@ export default function BatchesPage() {
       <Table
         headers={
           isAdmin
-            ? ["Name", "Course", "Teacher", "Students", "Actions"]
+            ? ["Name", "Course", "Subject teachers", "Students", "Actions"]
             : ["Name", "Course", "Students"]
         }
         isEmpty={batches.length === 0}
@@ -243,7 +247,11 @@ export default function BatchesPage() {
           <TableRow key={b.id}>
             <TableCell className="font-medium">{b.name}</TableCell>
             <TableCell>{b.courseName || "—"}</TableCell>
-            {isAdmin && <TableCell>{b.teacherName || "—"}</TableCell>}
+            {isAdmin && (
+              <TableCell className="max-w-xs truncate" title={formatSubjectTeachers(b)}>
+                {formatSubjectTeachers(b)}
+              </TableCell>
+            )}
             <TableCell>{b.studentCount}</TableCell>
             {isAdmin && (
               <TableCell>
@@ -296,14 +304,8 @@ export default function BatchesPage() {
               <Select
                 label="Course"
                 value={form.courseId}
-                onChange={(v) => setForm({ ...form, courseId: v, teacherId: "" })}
+                onChange={(v) => setForm({ ...form, courseId: v })}
                 options={courses.map((c) => ({ value: String(c.id), label: c.name }))}
-              />
-              <Select
-                label="Main Teacher (optional)"
-                value={form.teacherId}
-                onChange={(v) => setForm({ ...form, teacherId: v })}
-                options={teachers.map((t) => ({ value: String(t.id), label: t.name }))}
               />
               {form.courseId && (
                 <div className="space-y-3 rounded-lg border border-border bg-muted/20 p-3">

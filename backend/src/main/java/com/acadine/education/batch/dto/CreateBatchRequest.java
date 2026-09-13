@@ -13,8 +13,6 @@ public class CreateBatchRequest {
     @NotNull(message = "Course is required")
     private Long courseId;
 
-    private Long teacherId;
-
     @NotBlank(message = "Batch name is required")
     private String name;
 

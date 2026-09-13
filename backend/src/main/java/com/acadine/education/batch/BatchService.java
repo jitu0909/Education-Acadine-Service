@@ -50,9 +50,6 @@ public class BatchService {
         List<Batch> batches;
         if (principal.getRole() == UserRole.TEACHER && principal.getTeacherId() != null) {
             Map<Long, Batch> batchMap = new LinkedHashMap<>();
-            batchRepository.findAllByTenantIdAndTeacherIdAndStatus(
-                    tenantId, principal.getTeacherId(), "ACTIVE")
-                .forEach(batch -> batchMap.put(batch.getId(), batch));
             batchSubjectTeacherRepository
                 .findAllByTenantIdAndTeacherIdAndStatus(tenantId, principal.getTeacherId(), "ACTIVE")
                 .stream()
@@ -83,7 +80,7 @@ public class BatchService {
 
         Batch batch = new Batch();
         batch.setCourseId(request.getCourseId());
-        batch.setTeacherId(request.getTeacherId());
+        batch.setTeacherId(null);
         batch.setName(request.getName());
         batch.setStartDate(request.getStartDate());
         batch.setEndDate(request.getEndDate());
@@ -101,7 +98,7 @@ public class BatchService {
         Batch batch = batchRepository.getByIdForCurrentTenant(id);
         validateBatchRequest(tenantId, request);
         batch.setCourseId(request.getCourseId());
-        batch.setTeacherId(request.getTeacherId());
+        batch.setTeacherId(null);
         batch.setName(request.getName());
         batch.setStartDate(request.getStartDate() != null ? request.getStartDate() : batch.getStartDate());
         batch.setEndDate(request.getEndDate());
@@ -136,19 +133,12 @@ public class BatchService {
     private BatchResponse toResponse(Batch batch, Long tenantId) {
         String courseName = courseRepository.findByIdAndTenantId(batch.getCourseId(), tenantId)
             .map(Course::getName).orElse(null);
-        String teacherName = null;
-        if (batch.getTeacherId() != null) {
-            teacherName = teacherRepository.findByIdAndTenantId(batch.getTeacherId(), tenantId)
-                .map(Teacher::getName).orElse(null);
-        }
         int studentCount = batchEnrollmentService.countActiveStudentsInBatch(tenantId, batch.getId());
 
         return BatchResponse.builder()
             .id(batch.getId())
             .courseId(batch.getCourseId())
             .courseName(courseName)
-            .teacherId(batch.getTeacherId())
-            .teacherName(teacherName)
             .name(batch.getName())
             .startDate(batch.getStartDate())
             .endDate(batch.getEndDate())
@@ -242,11 +232,6 @@ public class BatchService {
     private void validateBatchRequest(Long tenantId, CreateBatchRequest request) {
         courseRepository.findByIdAndTenantId(request.getCourseId(), tenantId)
             .orElseThrow(() -> new ResourceNotFoundException("Course", request.getCourseId()));
-
-        if (request.getTeacherId() != null) {
-            teacherRepository.findByIdAndTenantId(request.getTeacherId(), tenantId)
-                .orElseThrow(() -> new ResourceNotFoundException("Teacher", request.getTeacherId()));
-        }
 
         assertValidClassTimes(request.getClassStartTime(), request.getClassEndTime());
     }
