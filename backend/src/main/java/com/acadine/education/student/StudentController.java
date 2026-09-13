@@ -102,6 +102,14 @@ public class StudentController {
             "Student deactivated. Login access is blocked but records are kept."));
     }
 
+    @PostMapping("/{id}/activate")
+    @PreAuthorize("hasRole('INSTITUTE_ADMIN')")
+    public ResponseEntity<ApiResponse<Void>> activate(@PathVariable Long id) {
+        studentService.activate(id);
+        return ResponseEntity.ok(ApiResponse.ok(null,
+            "Student reactivated. Portal login access is restored."));
+    }
+
     @DeleteMapping("/{id}")
     @PreAuthorize("hasRole('INSTITUTE_ADMIN')")
     public ResponseEntity<ApiResponse<Void>> permanentDelete(@PathVariable Long id) {

@@ -24,7 +24,7 @@ import {
 } from "@/lib/validation";
 import { api } from "@/services/api";
 import type { Batch, Student } from "@/types";
-import { Pencil, Plus, Upload, UserX, Users } from "lucide-react";
+import { Pencil, Plus, Upload, UserCheck, UserX, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useEffect, useRef, useState } from "react";
 
@@ -255,6 +255,28 @@ export default function StudentsPage() {
     }
   };
 
+  const handleActivate = async (student: Student) => {
+    if (student.status === "ACTIVE") {
+      notify.warning("Already active", "This student is already active.");
+      return;
+    }
+    const ok = await confirm({
+      title: "Reactivate student?",
+      description:
+        `"${student.name}" and linked student login will be restored. Assign a batch again from Edit if needed.`,
+      confirmLabel: "Reactivate",
+      tone: "default",
+    });
+    if (!ok) return;
+    try {
+      await api.activateStudent(student.id);
+      load();
+      notify.success("Student reactivated", `${student.name} is active again. Portal login is restored.`);
+    } catch (err) {
+      notify.error("Failed to reactivate student", getApiErrorMessage(err, "Failed to reactivate student"));
+    }
+  };
+
   const handlePermanentDelete = async (id: number, name: string) => {
     const ok = await confirm({
       title: "Permanently delete student?",
@@ -429,7 +451,7 @@ export default function StudentsPage() {
                 >
                   <Users className="h-4 w-4" />
                 </button>
-                {s.status === "ACTIVE" && (
+                {s.status === "ACTIVE" ? (
                   <button
                     type="button"
                     onClick={() => handleDeactivate(s)}
@@ -437,6 +459,18 @@ export default function StudentsPage() {
                     title="Deactivate student"
                   >
                     <UserX className="h-4 w-4" />
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => handleActivate(s)}
+                    className={cn(
+                      tableActionClass("primary"),
+                      "border-emerald-200 bg-emerald-50 text-emerald-700 hover:border-emerald-300 hover:bg-emerald-100"
+                    )}
+                    title="Reactivate student"
+                  >
+                    <UserCheck className="h-4 w-4" />
                   </button>
                 )}
                 <button

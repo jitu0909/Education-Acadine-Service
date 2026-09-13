@@ -20,7 +20,10 @@ if (-not $env:VERCEL_TOKEN) {
   exit 1
 }
 
-Set-Location (Join-Path $root "frontend")
+Set-Location $root
 Write-Host "Building and deploying frontend to Vercel production..." -ForegroundColor Cyan
+Write-Host "(Vercel project Root Directory is 'frontend' — deploy from repo root, not frontend/)" -ForegroundColor DarkGray
 npx vercel deploy --prod --yes --token $env:VERCEL_TOKEN
-Write-Host "Done. Hard-refresh https://edvexa.vercel.app (Ctrl+Shift+R)" -ForegroundColor Green
+Write-Host "Done. If edvexa.vercel.app still shows old UI, run:" -ForegroundColor Green
+Write-Host "  npx vercel alias set <deployment-url> edvexa.vercel.app --token `$env:VERCEL_TOKEN" -ForegroundColor DarkGray
+Write-Host "Then hard-refresh https://edvexa.vercel.app (Ctrl+Shift+R)" -ForegroundColor Green

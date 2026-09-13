@@ -256,6 +256,10 @@ class ApiClient {
     return this.request<void>(`/api/v1/students/${id}/deactivate`, { method: "POST" });
   }
 
+  activateStudent(id: number) {
+    return this.request<void>(`/api/v1/students/${id}/activate`, { method: "POST" });
+  }
+
   permanentDeleteStudent(id: number) {
     return this.request<void>(`/api/v1/students/${id}`, { method: "DELETE" });
   }

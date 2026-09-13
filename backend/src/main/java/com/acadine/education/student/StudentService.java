@@ -360,6 +360,19 @@ public class StudentService {
     }
 
     @Transactional
+    public void activate(Long id) {
+        Long tenantId = studentRepository.requireTenantId();
+        Student student = studentRepository.getByIdForCurrentTenant(id);
+        if ("ACTIVE".equals(student.getStatus())) {
+            throw new IllegalArgumentException("Student is already active");
+        }
+        student.setStatus("ACTIVE");
+        studentRepository.save(student);
+        activateLinkedUser(student.getUserId());
+        syncParentAccessForStudent(tenantId, id);
+    }
+
+    @Transactional
     public void permanentDelete(Long id) {
         Long tenantId = studentRepository.requireTenantId();
         Student student = studentRepository.getByIdForCurrentTenant(id);
@@ -406,6 +419,18 @@ public class StudentService {
             user.setStatus("INACTIVE");
             userRepository.save(user);
             refreshTokenRepository.deleteByUserId(user.getId());
+        });
+    }
+
+    private void activateLinkedUser(Long userId) {
+        if (userId == null) {
+            return;
+        }
+        userRepository.findById(userId).ifPresent(user -> {
+            if (!"ACTIVE".equals(user.getStatus())) {
+                user.setStatus("ACTIVE");
+                userRepository.save(user);
+            }
         });
     }
 
