@@ -410,6 +410,7 @@ export default function TeachersPage() {
                 onChange={(e) => setForm({ ...form, password: e.target.value })}
                 placeholder="Leave blank to keep current password"
                 error={formErrors.password}
+                allowPasswordToggle
               />
             </>
           )}
@@ -439,6 +440,7 @@ export default function TeachersPage() {
                     placeholder="Default: teacher123"
                     onChange={(e) => setForm({ ...form, password: e.target.value })}
                     error={formErrors.password}
+                    allowPasswordToggle
                   />
                 </>
               )}

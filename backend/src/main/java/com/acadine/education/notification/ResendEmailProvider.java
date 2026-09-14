@@ -8,7 +8,6 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
 import java.util.List;
-import java.util.Map;
 
 @Slf4j
 @Component
@@ -23,6 +22,9 @@ public class ResendEmailProvider implements EmailProvider {
     @Value("${app.email.from:}")
     private String from;
 
+    @Value("${app.email.from-name:Edvexa}")
+    private String fromName;
+
     /** When using Resend onboarding@resend.dev, deliver all mail here until domain is verified. */
     @Value("${app.email.sandbox-redirect-to:}")
     private String sandboxRedirectTo;
@@ -35,6 +37,15 @@ public class ResendEmailProvider implements EmailProvider {
 
     @Override
     public void sendEmail(String to, String subject, String textBody) {
+        send(to, subject, textBody, null);
+    }
+
+    @Override
+    public void sendHtmlEmail(String to, String subject, String htmlBody, String textFallback) {
+        send(to, subject, textFallback, htmlBody);
+    }
+
+    private void send(String to, String subject, String textBody, String htmlBody) {
         if (apiKey == null || apiKey.isBlank()) {
             log.warn("RESEND_API_KEY is not set — skipping email to {}", to);
             return;
@@ -47,16 +58,21 @@ public class ResendEmailProvider implements EmailProvider {
         ResolvedDelivery delivery = resolveSandboxDelivery(to, subject, textBody);
 
         try {
+            var body = new java.util.LinkedHashMap<String, Object>();
+            body.put("from", EmailFromFormatter.formattedFrom(from, fromName));
+            body.put("to", List.of(delivery.to()));
+            body.put("subject", delivery.subject());
+            if (htmlBody != null && !htmlBody.isBlank()) {
+                body.put("html", htmlBody);
+                body.put("text", delivery.body());
+            } else {
+                body.put("text", delivery.body());
+            }
             restClient.post()
                 .uri("/emails")
                 .header("Authorization", "Bearer " + apiKey)
                 .contentType(MediaType.APPLICATION_JSON)
-                .body(Map.of(
-                    "from", from,
-                    "to", List.of(delivery.to()),
-                    "subject", delivery.subject(),
-                    "text", delivery.body()
-                ))
+                .body(body)
                 .retrieve()
                 .toBodilessEntity();
             log.info("Email sent via Resend to {}{}",

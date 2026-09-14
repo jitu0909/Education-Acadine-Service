@@ -143,9 +143,11 @@ public class NotificationService {
             settings,
             student,
             links,
-            "Attendance alert: " + student.getName(),
-            NotificationEmailTemplates.absentHtml(student.getName(), instituteName, batchTime, dateLabel),
-            NotificationEmailTemplates.absentText(student.getName(), instituteName, batchTime, dateLabel));
+            "EDVEXA · Attendance Update — " + student.getName(),
+            NotificationEmailTemplates.absentHtml(
+                student.getName(), instituteName, batchTime, dateLabel, subjectName),
+            NotificationEmailTemplates.absentText(
+                student.getName(), instituteName, batchTime, dateLabel, subjectName));
 
         if (settings.isWhatsappEnabled() && student.getParentMobile() != null) {
             log.info("[WHATSAPP -> {}] {}", student.getParentMobile(), smsMessage);
@@ -192,7 +194,7 @@ public class NotificationService {
             settings,
             student,
             links,
-            "Test result: " + exam.getTitle(),
+            "EDVEXA · Test Result — " + exam.getTitle(),
             NotificationEmailTemplates.examResultHtml(firstName, testLabel, scoreLine, reportUrl, instituteName),
             NotificationEmailTemplates.examResultText(firstName, testLabel, scoreLine, reportUrl, instituteName));
 
@@ -244,9 +246,15 @@ public class NotificationService {
         if (!settings.isEmailEnabled()) {
             return;
         }
-        for (String email : resolveParentEmails(student, links)) {
+        List<String> recipients = resolveParentEmails(student, links);
+        if (recipients.isEmpty()) {
+            log.info("Skipping email for student {} — no parent email on file", student.getId());
+            return;
+        }
+        for (String email : recipients) {
             try {
                 emailProvider.sendHtmlEmail(email, subject, htmlBody, textBody);
+                log.info("Parent email sent for student {} to {}", student.getId(), email);
             } catch (Exception e) {
                 log.warn("Failed to send email to {}: {}", email, e.getMessage());
             }

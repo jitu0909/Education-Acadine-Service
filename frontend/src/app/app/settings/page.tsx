@@ -221,33 +221,26 @@ export default function SettingsPage() {
             onChange={(e) => setUserProfileForm({ ...userProfileForm, email: e.target.value })}
           />
           <Input
-            label="Current Password"
-            type="text"
-            value="••••••••"
-            readOnly
-            disabled
-          />
-          <p className="text-xs text-muted-foreground">
-            Your password is hidden for security. Enter your current password below only when changing it.
-          </p>
-          <Input
             label="Current Password (required to change password)"
             type="password"
             value={userProfileForm.currentPassword}
             onChange={(e) => setUserProfileForm({ ...userProfileForm, currentPassword: e.target.value })}
             placeholder="Enter current password to set a new one"
+            allowPasswordToggle
           />
           <Input
             label="New Password"
             type="password"
             value={userProfileForm.newPassword}
             onChange={(e) => setUserProfileForm({ ...userProfileForm, newPassword: e.target.value })}
+            allowPasswordToggle
           />
           <Input
             label="Confirm New Password"
             type="password"
             value={userProfileForm.confirmPassword}
             onChange={(e) => setUserProfileForm({ ...userProfileForm, confirmPassword: e.target.value })}
+            allowPasswordToggle
           />
           <Button onClick={handleSaveUserProfile} disabled={userProfileSaving}>
             {userProfileSaving ? "Saving..." : "Save Profile"}
@@ -294,7 +287,9 @@ export default function SettingsPage() {
             <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
               Server setup required on Render:
               {!notifSettings.serverEmailConfigured && (
-                <span className="block mt-1">Email: set EMAIL_PROVIDER=smtp, SMTP_* and EMAIL_FROM</span>
+                <span className="block mt-1">
+                  Email: set EMAIL_PROVIDER=smtp, SMTP_* and EMAIL_FROM (see docs/email-setup.md)
+                </span>
               )}
               {!notifSettings.serverSmsConfigured && (
                 <span className="block mt-1">SMS: set SMS_PROVIDER=msg91 (or http) with gateway keys</span>

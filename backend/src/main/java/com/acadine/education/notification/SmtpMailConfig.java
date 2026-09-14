@@ -7,6 +7,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.JavaMailSenderImpl;
 
+import java.nio.charset.StandardCharsets;
 import java.util.Properties;
 
 @Configuration
@@ -18,16 +19,25 @@ public class SmtpMailConfig {
             @Value("${SMTP_HOST:}") String host,
             @Value("${SMTP_PORT:587}") int port,
             @Value("${SMTP_USERNAME:}") String username,
-            @Value("${SMTP_PASSWORD:}") String password) {
+            @Value("${SMTP_PASSWORD:}") String password,
+            @Value("${app.email.from:}") String fromEmail,
+            @Value("${app.email.from-name:Edvexa}") String fromName) throws Exception {
         JavaMailSenderImpl sender = new JavaMailSenderImpl();
         sender.setHost(host);
         sender.setPort(port);
         sender.setUsername(username);
         sender.setPassword(password);
+        sender.setDefaultEncoding(StandardCharsets.UTF_8.name());
 
         Properties props = sender.getJavaMailProperties();
+        props.put("mail.transport.protocol", "smtp");
         props.put("mail.smtp.auth", "true");
         props.put("mail.smtp.starttls.enable", "true");
+        props.put("mail.mime.charset", StandardCharsets.UTF_8.name());
+        props.put("mail.mime.allowutf8", "true");
+        if (fromEmail != null && !fromEmail.isBlank()) {
+            props.put("mail.smtp.from", EmailFromFormatter.parseBareEmail(fromEmail));
+        }
         return sender;
     }
 }

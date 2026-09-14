@@ -319,7 +319,7 @@ export default function TestsPage() {
       if (links) {
         notify.success(
           "Results saved",
-          `Parent links sent via SMS/WhatsApp when enabled.\n\n${links}`
+          `Parents are notified by email/SMS when enabled in Settings.\n\n${links}`
         );
       } else {
         notify.success("Results saved");

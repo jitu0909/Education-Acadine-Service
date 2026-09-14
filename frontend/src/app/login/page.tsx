@@ -246,6 +246,7 @@ export default function LoginPage() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   error={fieldErrors.password}
+                  allowPasswordToggle
                   required
                 />
                 <div className="flex justify-end">

@@ -7,13 +7,16 @@ import { cn } from "@/lib/utils";
 export interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {
   label?: string;
   error?: string;
+  /** Show the eye toggle on password fields (use for institute admin screens). */
+  allowPasswordToggle?: boolean;
 }
 
 export const Input = React.forwardRef<HTMLInputElement, InputProps>(
-  ({ className, label, error, id, type, ...props }, ref) => {
+  ({ className, label, error, id, type, allowPasswordToggle = false, ...props }, ref) => {
     const [showPassword, setShowPassword] = React.useState(false);
     const isPassword = type === "password";
-    const inputType = isPassword && showPassword ? "text" : type;
+    const canTogglePassword = isPassword && allowPasswordToggle;
+    const inputType = canTogglePassword && showPassword ? "text" : type;
 
     return (
       <div className="space-y-1.5">
@@ -22,20 +25,20 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
             {label}
           </label>
         )}
-        <div className={cn("relative", isPassword && "flex items-center")}>
+        <div className={cn("relative", canTogglePassword && "flex items-center")}>
           <input
             ref={ref}
             id={id}
             type={inputType}
             className={cn(
               "flex h-11 w-full rounded-lg border border-input bg-white px-4 py-2 text-base transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 focus-visible:border-primary disabled:cursor-not-allowed disabled:opacity-50 sm:h-10 sm:text-sm",
-              isPassword && "pr-11",
+              canTogglePassword && "pr-11",
               error && "border-destructive focus-visible:ring-destructive",
               className
             )}
             {...props}
           />
-          {isPassword && (
+          {canTogglePassword && (
             <button
               type="button"
               tabIndex={-1}

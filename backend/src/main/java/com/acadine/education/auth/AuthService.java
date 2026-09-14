@@ -9,6 +9,7 @@ import com.acadine.education.auth.dto.UpdateProfileRequest;
 import com.acadine.education.common.exception.ConflictException;
 import com.acadine.education.common.security.UserPrincipal;
 import com.acadine.education.notification.EmailProvider;
+import com.acadine.education.notification.NotificationEmailTemplates;
 import com.acadine.education.tenant.entity.Tenant;
 import com.acadine.education.tenant.repository.TenantRepository;
 import com.acadine.education.user.entity.RefreshToken;
@@ -203,22 +204,12 @@ public class AuthService {
     private void sendPasswordResetEmail(User user) {
         String resetToken = jwtTokenProvider.generatePasswordResetToken(user.getId(), user.getEmail());
         String resetLink = publicBaseUrl.replaceAll("/$", "") + "/reset-password?token=" + resetToken;
-        String subject = "Reset your EDVEXA password";
-        String body = """
-            Hello,
-
-            We received a request to reset the password for your EDVEXA account (%s).
-
-            Open this link to choose a new password (valid for 1 hour):
-            %s
-
-            If you did not request this, you can ignore this email.
-
-            — EDVEXA
-            """.formatted(user.getEmail(), resetLink);
+        String subject = "EDVEXA · Reset your password";
+        String htmlBody = NotificationEmailTemplates.passwordResetHtml(user.getEmail(), resetLink);
+        String textBody = NotificationEmailTemplates.passwordResetText(user.getEmail(), resetLink);
 
         try {
-            emailProvider.sendEmail(user.getEmail(), subject, body);
+            emailProvider.sendHtmlEmail(user.getEmail(), subject, htmlBody, textBody);
         } catch (Exception e) {
             log.warn("Failed to send password reset email to {}: {}", user.getEmail(), e.getMessage());
         }

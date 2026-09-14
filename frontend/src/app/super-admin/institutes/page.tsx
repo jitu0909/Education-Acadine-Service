@@ -136,7 +136,7 @@ export default function InstitutesPage() {
             </p>
           )}
           <Input label="Admin Email" type="email" value={form.adminEmail} onChange={(e) => setForm({ ...form, adminEmail: e.target.value })} />
-          <Input label="Admin Password" type="password" value={form.adminPassword} onChange={(e) => setForm({ ...form, adminPassword: e.target.value })} />
+          <Input label="Admin Password" type="password" allowPasswordToggle value={form.adminPassword} onChange={(e) => setForm({ ...form, adminPassword: e.target.value })} />
           <Input label="Admin First Name" value={form.adminFirstName} onChange={(e) => setForm({ ...form, adminFirstName: e.target.value })} />
         </div>
       </Modal>

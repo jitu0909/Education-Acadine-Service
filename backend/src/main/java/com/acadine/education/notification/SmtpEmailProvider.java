@@ -1,5 +1,6 @@
 package com.acadine.education.notification;
 
+import jakarta.mail.internet.InternetAddress;
 import jakarta.mail.internet.MimeMessage;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -20,6 +21,9 @@ public class SmtpEmailProvider implements EmailProvider {
     @Value("${app.email.from:}")
     private String from;
 
+    @Value("${app.email.from-name:Edvexa}")
+    private String fromName;
+
     @Override
     public void sendEmail(String to, String subject, String textBody) {
         sendMime(to, subject, textBody, false);
@@ -37,17 +41,28 @@ public class SmtpEmailProvider implements EmailProvider {
         }
 
         try {
+            InternetAddress fromAddress = EmailFromFormatter.createFromAddress(from, fromName);
             MimeMessage mimeMessage = mailSender.createMimeMessage();
-            MimeMessageHelper helper = new MimeMessageHelper(mimeMessage, false, "UTF-8");
-            helper.setFrom(from);
+            MimeMessageHelper helper = new MimeMessageHelper(mimeMessage, html, "UTF-8");
+            helper.setFrom(fromAddress);
             helper.setTo(to);
             helper.setSubject(subject);
             helper.setText(body, html);
+            normalizeFromHeaders(mimeMessage, fromAddress);
             mailSender.send(mimeMessage);
-            log.info("Email sent via SMTP to {}", to);
+            log.info("Email sent via SMTP to {} from {}", to, fromAddress);
         } catch (Exception e) {
             log.warn("Failed to send email via SMTP to {}: {}", to, e.getMessage());
             throw new IllegalStateException("Failed to send email", e);
         }
+    }
+
+    /** Gmail can show both account name and display name if Sender duplicates From. */
+    private static void normalizeFromHeaders(MimeMessage mimeMessage, InternetAddress fromAddress)
+            throws Exception {
+        mimeMessage.saveChanges();
+        mimeMessage.removeHeader("Sender");
+        mimeMessage.setFrom(fromAddress);
+        mimeMessage.setReplyTo(new InternetAddress[] { fromAddress });
     }
 }

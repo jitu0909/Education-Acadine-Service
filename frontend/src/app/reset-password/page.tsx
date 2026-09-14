@@ -94,6 +94,7 @@ function ResetPasswordForm() {
                 placeholder="••••••••"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
+                allowPasswordToggle
                 required
               />
               <Input
@@ -103,6 +104,7 @@ function ResetPasswordForm() {
                 placeholder="••••••••"
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
+                allowPasswordToggle
                 required
               />
               <Button type="submit" className="w-full" disabled={submitting || !token}>

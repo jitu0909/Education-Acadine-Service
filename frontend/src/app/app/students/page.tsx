@@ -646,23 +646,18 @@ export default function StudentsPage() {
                 error={formErrors.email}
               />
               <Input
-                label="Current password"
-                type="text"
-                value="••••••••"
-                readOnly
-                disabled
-              />
-              <p className="text-xs text-muted-foreground">
-                Password is hidden for security. Use the field below only if you want to set a new one.
-              </p>
-              <Input
                 label="New password"
                 type="password"
                 value={form.password}
                 onChange={(e) => setForm({ ...form, password: e.target.value })}
                 placeholder="Leave blank to keep current password"
                 error={formErrors.password}
+                allowPasswordToggle
               />
+              <p className="text-xs text-muted-foreground">
+                As institute admin you can reset this login without the current password. Default is
+                student123 if never changed.
+              </p>
             </>
           )}
           {showStudentLoginFields && (
@@ -691,6 +686,7 @@ export default function StudentsPage() {
                     placeholder="Default: student123"
                     onChange={(e) => setForm({ ...form, password: e.target.value })}
                     error={formErrors.password}
+                    allowPasswordToggle
                   />
                 </>
               )}
@@ -728,6 +724,7 @@ export default function StudentsPage() {
             onChange={(e) => setParentForm({ ...parentForm, password: e.target.value })}
             placeholder={parentHasLogin ? "Leave blank to keep current password" : ""}
             error={parentErrors.password}
+            allowPasswordToggle
           />
           <Input
             label="First name"
