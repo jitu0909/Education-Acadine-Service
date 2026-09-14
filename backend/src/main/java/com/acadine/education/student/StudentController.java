@@ -10,7 +10,9 @@ import com.acadine.education.student.dto.UpdateMyStudentProfileRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -24,6 +26,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.io.IOException;
 import java.time.LocalDate;
 
 @RestController
@@ -43,6 +46,20 @@ public class StudentController {
             @RequestParam(required = false) String search) {
         return ResponseEntity.ok(ApiResponse.ok(
             studentService.list(principal, page, size, batchId, search)));
+    }
+
+    @GetMapping("/export")
+    @PreAuthorize("hasRole('INSTITUTE_ADMIN')")
+    public ResponseEntity<byte[]> export(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @RequestParam(required = false) Long batchId,
+            @RequestParam(required = false) String search) throws IOException {
+        byte[] file = studentService.exportStudents(principal, batchId, search);
+        return ResponseEntity.ok()
+            .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"students-export.xlsx\"")
+            .contentType(MediaType.parseMediaType(
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
+            .body(file);
     }
 
     @GetMapping("/me")

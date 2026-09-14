@@ -15,6 +15,7 @@ import com.acadine.education.common.exception.ResourceNotFoundException;
 import com.acadine.education.common.security.BatchAccessService;
 import com.acadine.education.common.security.ParentAccessService;
 import com.acadine.education.common.security.UserPrincipal;
+import com.acadine.education.imports.SpreadsheetExporter;
 import com.acadine.education.course.entity.Course;
 import com.acadine.education.course.repository.CourseRepository;
 import com.acadine.education.fee.entity.Fee;
@@ -37,15 +38,18 @@ import com.acadine.education.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.io.IOException;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.Locale;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -112,6 +116,20 @@ public class StudentService {
             .totalElements(result.getTotalElements())
             .totalPages(result.getTotalPages())
             .build();
+    }
+
+    public byte[] exportStudents(UserPrincipal principal, Long batchId, String search) throws IOException {
+        List<StudentResponse> rows = new ArrayList<>();
+        int page = 0;
+        while (true) {
+            PageResponse<StudentResponse> batch = list(principal, page, 100, batchId, search);
+            rows.addAll(batch.getContent());
+            if (page + 1 >= batch.getTotalPages()) {
+                break;
+            }
+            page++;
+        }
+        return SpreadsheetExporter.exportStudents(rows);
     }
 
     public StudentResponse getById(UserPrincipal principal, Long id) {
@@ -617,8 +635,16 @@ public class StudentService {
     }
 
     private Page<Student> searchStudentsForTenant(Long tenantId, String search, PageRequest pageable) {
-        String digits = search.replaceAll("\\D", "");
-        return studentRepository.searchByTenantId(tenantId, search, digits, pageable);
+        String term = search.trim();
+        List<Student> matches = studentRepository.findAllByTenantId(tenantId, Pageable.unpaged())
+            .getContent()
+            .stream()
+            .filter(student -> matchesStudentSearch(student, term))
+            .sorted(Comparator.comparing(
+                (Student student) -> student.getName() != null ? student.getName().toLowerCase(Locale.ROOT) : "",
+                Comparator.naturalOrder()))
+            .toList();
+        return slicePage(matches, pageable);
     }
 
     private boolean matchesStudentSearch(Student student, String search) {

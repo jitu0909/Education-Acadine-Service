@@ -507,6 +507,27 @@ class ApiClient {
     return this.uploadMultipart<BulkImportResult>("/api/v1/import/teachers", file);
   }
 
+  async downloadStudentsExcel(search?: string) {
+    const token = this.getToken();
+    const params = new URLSearchParams();
+    if (search) params.set("search", search);
+    const qs = params.toString();
+    const response = await fetch(`${API_BASE}/api/v1/students/export${qs ? `?${qs}` : ""}`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    if (!response.ok) {
+      this.handleAuthFailure(response.status, !!token);
+      throw new Error(`Could not download students (${response.status})`);
+    }
+    const blob = await response.blob();
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "students-export.xlsx";
+    link.click();
+    URL.revokeObjectURL(url);
+  }
+
   async downloadImportTemplate(kind: "students" | "teachers") {
     const token = this.getToken();
     const response = await fetch(`${API_BASE}/api/v1/import/${kind}/template`, {

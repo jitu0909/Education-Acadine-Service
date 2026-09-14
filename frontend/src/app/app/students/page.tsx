@@ -24,7 +24,7 @@ import {
 } from "@/lib/validation";
 import { api } from "@/services/api";
 import type { Batch, Student } from "@/types";
-import { Pencil, Plus, Upload, UserCheck, UserX, Users } from "lucide-react";
+import { Pencil, Plus, Upload, Download, UserCheck, UserX, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -96,6 +96,23 @@ function validateParentForm(
   return errors;
 }
 
+const STUDENT_PAGE_SIZE = 20;
+
+function matchesStudentSearch(student: Student, query: string): boolean {
+  const term = query.toLowerCase();
+  const digits = query.replace(/\D/g, "");
+  if (student.name?.toLowerCase().includes(term)) return true;
+
+  const matchesPhone = (phone?: string | null) => {
+    if (!phone) return false;
+    if (phone.includes(query)) return true;
+    if (digits.length >= 4) return phone.replace(/\D/g, "").includes(digits);
+    return false;
+  };
+
+  return matchesPhone(student.mobile) || matchesPhone(student.parentMobile);
+}
+
 export default function StudentsPage() {
   const { user, loading } = useRequireAuth(["INSTITUTE_ADMIN"]);
   const { confirm } = useConfirm();
@@ -133,12 +150,24 @@ export default function StudentsPage() {
     password: "",
   });
 
-  const load = useCallback((p = page, q = query) => {
-    api.getStudents(p, q || undefined).then((r) => {
-      setStudents(r.content);
-      setTotalPages(r.totalPages);
-    }).catch(console.error);
-    api.getBatches().then(setBatches).catch(console.error);
+  const load = useCallback(async (p = page, q = query) => {
+    try {
+      const trimmed = q.trim();
+      if (trimmed) {
+        const all = await api.getAllStudents();
+        const filtered = all.filter((student) => matchesStudentSearch(student, trimmed));
+        const start = p * STUDENT_PAGE_SIZE;
+        setStudents(filtered.slice(start, start + STUDENT_PAGE_SIZE));
+        setTotalPages(Math.max(1, Math.ceil(filtered.length / STUDENT_PAGE_SIZE)));
+      } else {
+        const response = await api.getStudents(p, undefined, undefined, STUDENT_PAGE_SIZE);
+        setStudents(response.content);
+        setTotalPages(response.totalPages);
+      }
+      api.getBatches().then(setBatches).catch(console.error);
+    } catch (err) {
+      console.error(err);
+    }
   }, [page, query]);
 
   useEffect(() => {
@@ -159,6 +188,14 @@ export default function StudentsPage() {
   const handleSearch = () => {
     setPage(0);
     setQuery(search.trim());
+  };
+
+  const handleDownloadExcel = async () => {
+    try {
+      await api.downloadStudentsExcel(query.trim() || undefined);
+    } catch (err) {
+      notify.error("Download failed", getApiErrorMessage(err, "Could not download students"));
+    }
   };
 
   const handleImportStudents = async (file: File | null) => {
@@ -396,6 +433,10 @@ export default function StudentsPage() {
           <div className="flex flex-wrap gap-2">
             <Button variant="secondary" onClick={() => api.downloadImportTemplate("students")}>
               Template
+            </Button>
+            <Button variant="secondary" onClick={handleDownloadExcel}>
+              <Download className="mr-2 h-4 w-4" />
+              Download Excel
             </Button>
             <Button variant="secondary" onClick={() => importInputRef.current?.click()}>
               <Upload className="mr-2 h-4 w-4" />
