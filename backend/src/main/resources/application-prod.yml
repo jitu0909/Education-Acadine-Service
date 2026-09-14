@@ -3,6 +3,12 @@
 
 server:
   port: ${PORT:8080}
+  tomcat:
+    threads:
+      max: 10
+      min-spare: 2
+    accept-count: 5
+    max-connections: 20
 
 spring:
   datasource:
@@ -10,8 +16,14 @@ spring:
     username: ${DB_USER}
     password: ${DB_PASSWORD}
     driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: 3
+      minimum-idle: 1
   main:
     lazy-initialization: true
+    banner-mode: off
+  jmx:
+    enabled: false
   autoconfigure:
     exclude:
       - org.springframework.boot.autoconfigure.mail.MailSenderAutoConfiguration
