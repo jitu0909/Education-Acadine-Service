@@ -26,7 +26,7 @@ import { api } from "@/services/api";
 import type { Batch, Student } from "@/types";
 import { Pencil, Plus, Upload, UserCheck, UserX, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 function validateStudentForm(
   form: {
@@ -103,6 +103,7 @@ export default function StudentsPage() {
   const [students, setStudents] = useState<Student[]>([]);
   const [batches, setBatches] = useState<Batch[]>([]);
   const [search, setSearch] = useState("");
+  const [query, setQuery] = useState("");
   const [page, setPage] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
   const [modalOpen, setModalOpen] = useState(false);
@@ -132,21 +133,32 @@ export default function StudentsPage() {
     password: "",
   });
 
-  const load = (p = page, q = search) => {
+  const load = useCallback((p = page, q = query) => {
     api.getStudents(p, q || undefined).then((r) => {
       setStudents(r.content);
       setTotalPages(r.totalPages);
     }).catch(console.error);
     api.getBatches().then(setBatches).catch(console.error);
-  };
+  }, [page, query]);
 
   useEffect(() => {
-    if (user) load();
-  }, [user, page]);
+    if (user) load(page, query || undefined);
+  }, [user, page, query, load]);
+
+  useEffect(() => {
+    if (!user) return;
+    const trimmed = search.trim();
+    const delay = trimmed === "" ? 0 : 350;
+    const timer = setTimeout(() => {
+      setPage(0);
+      setQuery(trimmed);
+    }, delay);
+    return () => clearTimeout(timer);
+  }, [search, user]);
 
   const handleSearch = () => {
     setPage(0);
-    load(0, search);
+    setQuery(search.trim());
   };
 
   const handleImportStudents = async (file: File | null) => {
@@ -416,6 +428,14 @@ export default function StudentsPage() {
           onKeyDown={(e) => e.key === "Enter" && handleSearch()}
         />
         <Button variant="secondary" onClick={handleSearch}>Search</Button>
+        {search && (
+          <Button
+            variant="secondary"
+            onClick={() => setSearch("")}
+          >
+            Clear
+          </Button>
+        )}
       </div>
 
       <Table

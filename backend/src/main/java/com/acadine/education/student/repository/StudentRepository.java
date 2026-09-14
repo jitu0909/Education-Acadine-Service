@@ -43,24 +43,44 @@ public interface StudentRepository extends TenantAwareRepository<Student> {
 
     @Query("SELECT DISTINCT s FROM Student s WHERE s.tenantId = :tenantId AND s.status = 'ACTIVE' AND s.id IN (" +
            "SELECT bs.studentId FROM BatchStudent bs WHERE bs.tenantId = :tenantId AND bs.batchId = :batchId " +
-           "AND bs.status = 'ACTIVE') AND LOWER(s.name) LIKE LOWER(CONCAT('%', :search, '%'))")
+           "AND bs.status = 'ACTIVE') AND (" +
+           "LOWER(s.name) LIKE LOWER(CONCAT('%', :search, '%')) OR " +
+           "COALESCE(s.mobile, '') LIKE CONCAT('%', :search, '%') OR " +
+           "COALESCE(s.parentMobile, '') LIKE CONCAT('%', :search, '%') OR " +
+           "(:digits <> '' AND (" +
+           "COALESCE(s.mobile, '') LIKE CONCAT('%', :digits, '%') OR " +
+           "COALESCE(s.parentMobile, '') LIKE CONCAT('%', :digits, '%'))))")
     Page<Student> searchEnrolledInBatch(@Param("tenantId") Long tenantId,
                                         @Param("batchId") Long batchId,
                                         @Param("search") String search,
+                                        @Param("digits") String digits,
                                         Pageable pageable);
 
     @Query("SELECT DISTINCT s FROM Student s WHERE s.tenantId = :tenantId AND s.status = 'ACTIVE' AND s.id IN (" +
            "SELECT bs.studentId FROM BatchStudent bs WHERE bs.tenantId = :tenantId AND bs.batchId IN :batchIds " +
-           "AND bs.status = 'ACTIVE') AND LOWER(s.name) LIKE LOWER(CONCAT('%', :search, '%'))")
+           "AND bs.status = 'ACTIVE') AND (" +
+           "LOWER(s.name) LIKE LOWER(CONCAT('%', :search, '%')) OR " +
+           "COALESCE(s.mobile, '') LIKE CONCAT('%', :search, '%') OR " +
+           "COALESCE(s.parentMobile, '') LIKE CONCAT('%', :search, '%') OR " +
+           "(:digits <> '' AND (" +
+           "COALESCE(s.mobile, '') LIKE CONCAT('%', :digits, '%') OR " +
+           "COALESCE(s.parentMobile, '') LIKE CONCAT('%', :digits, '%'))))")
     Page<Student> searchEnrolledInBatches(@Param("tenantId") Long tenantId,
                                             @Param("batchIds") List<Long> batchIds,
                                             @Param("search") String search,
+                                            @Param("digits") String digits,
                                             Pageable pageable);
 
-    @Query("SELECT s FROM Student s WHERE s.tenantId = :tenantId AND " +
-           "LOWER(s.name) LIKE LOWER(CONCAT('%', :search, '%'))")
+    @Query("SELECT s FROM Student s WHERE s.tenantId = :tenantId AND (" +
+           "LOWER(s.name) LIKE LOWER(CONCAT('%', :search, '%')) OR " +
+           "COALESCE(s.mobile, '') LIKE CONCAT('%', :search, '%') OR " +
+           "COALESCE(s.parentMobile, '') LIKE CONCAT('%', :search, '%') OR " +
+           "(:digits <> '' AND (" +
+           "COALESCE(s.mobile, '') LIKE CONCAT('%', :digits, '%') OR " +
+           "COALESCE(s.parentMobile, '') LIKE CONCAT('%', :digits, '%'))))")
     Page<Student> searchByTenantId(@Param("tenantId") Long tenantId,
                                    @Param("search") String search,
+                                   @Param("digits") String digits,
                                    Pageable pageable);
 
     long countByTenantIdAndStatus(Long tenantId, String status);
@@ -86,10 +106,16 @@ public interface StudentRepository extends TenantAwareRepository<Student> {
 
     long countByTenantIdAndBatchIdInAndStatus(Long tenantId, List<Long> batchIds, String status);
 
-    @Query("SELECT s FROM Student s WHERE s.tenantId = :tenantId AND s.batchId IN :batchIds AND " +
-           "LOWER(s.name) LIKE LOWER(CONCAT('%', :search, '%'))")
+    @Query("SELECT s FROM Student s WHERE s.tenantId = :tenantId AND s.batchId IN :batchIds AND (" +
+           "LOWER(s.name) LIKE LOWER(CONCAT('%', :search, '%')) OR " +
+           "COALESCE(s.mobile, '') LIKE CONCAT('%', :search, '%') OR " +
+           "COALESCE(s.parentMobile, '') LIKE CONCAT('%', :search, '%') OR " +
+           "(:digits <> '' AND (" +
+           "COALESCE(s.mobile, '') LIKE CONCAT('%', :digits, '%') OR " +
+           "COALESCE(s.parentMobile, '') LIKE CONCAT('%', :digits, '%'))))")
     Page<Student> searchByTenantIdAndBatchIdIn(@Param("tenantId") Long tenantId,
                                                @Param("batchIds") List<Long> batchIds,
                                                @Param("search") String search,
+                                               @Param("digits") String digits,
                                                Pageable pageable);
 }

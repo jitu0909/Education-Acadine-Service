@@ -98,7 +98,7 @@ public class StudentService {
                 result = pageStudentsEnrolledInBatches(tenantId, teacherBatchIds, null, pageable);
             }
         } else if (search != null && !search.isBlank()) {
-            result = studentRepository.searchByTenantId(tenantId, search.trim(), pageable);
+            result = searchStudentsForTenant(tenantId, search.trim(), pageable);
         } else if (batchId != null) {
             result = pageStudentsEnrolledInBatch(tenantId, batchId, pageable);
         } else {
@@ -601,12 +601,10 @@ public class StudentService {
             return Page.empty(pageable);
         }
         if (search != null && !search.isBlank()) {
-            String term = search.toLowerCase();
             List<Student> matches = studentRepository
                 .findAllByTenantIdAndIdInAndStatusOrderByNameAsc(tenantId, studentIds, "ACTIVE")
                 .stream()
-                .filter(student -> student.getName() != null
-                    && student.getName().toLowerCase().contains(term))
+                .filter(student -> matchesStudentSearch(student, search.trim()))
                 .toList();
             return slicePage(matches, pageable);
         }
@@ -616,6 +614,34 @@ public class StudentService {
 
     private List<Long> enrolledStudentIdsForBatch(Long tenantId, Long batchId) {
         return batchEnrollmentService.activeStudentIdsInBatch(tenantId, batchId);
+    }
+
+    private Page<Student> searchStudentsForTenant(Long tenantId, String search, PageRequest pageable) {
+        String digits = search.replaceAll("\\D", "");
+        return studentRepository.searchByTenantId(tenantId, search, digits, pageable);
+    }
+
+    private boolean matchesStudentSearch(Student student, String search) {
+        String term = search.toLowerCase();
+        String digits = search.replaceAll("\\D", "");
+        if (student.getName() != null && student.getName().toLowerCase().contains(term)) {
+            return true;
+        }
+        return matchesPhone(student.getMobile(), search, digits)
+            || matchesPhone(student.getParentMobile(), search, digits);
+    }
+
+    private boolean matchesPhone(String phone, String search, String digits) {
+        if (phone == null || phone.isBlank()) {
+            return false;
+        }
+        if (phone.contains(search)) {
+            return true;
+        }
+        if (digits.isEmpty()) {
+            return false;
+        }
+        return phone.replaceAll("\\D", "").contains(digits);
     }
 
     private Page<Student> slicePage(List<Student> students, PageRequest pageable) {
