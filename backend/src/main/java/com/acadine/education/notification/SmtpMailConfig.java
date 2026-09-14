@@ -1,7 +1,7 @@
 package com.acadine.education.notification;
 
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.mail.javamail.JavaMailSender;
@@ -11,7 +11,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Properties;
 
 @Configuration
-@ConditionalOnProperty(name = "app.email.provider", havingValue = "smtp")
+@ConditionalOnExpression("'${app.email.provider:log}'.equalsIgnoreCase('smtp')")
 public class SmtpMailConfig {
 
     @Bean
@@ -20,8 +20,7 @@ public class SmtpMailConfig {
             @Value("${SMTP_PORT:587}") int port,
             @Value("${SMTP_USERNAME:}") String username,
             @Value("${SMTP_PASSWORD:}") String password,
-            @Value("${app.email.from:}") String fromEmail,
-            @Value("${app.email.from-name:Edvexa}") String fromName) throws Exception {
+            @Value("${app.email.from:}") String fromEmail) {
         JavaMailSenderImpl sender = new JavaMailSenderImpl();
         sender.setHost(host);
         sender.setPort(port);

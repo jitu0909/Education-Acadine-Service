@@ -2,7 +2,7 @@ package com.acadine.education.notification;
 
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
@@ -11,7 +11,7 @@ import java.util.List;
 
 @Slf4j
 @Component
-@ConditionalOnProperty(name = "app.email.provider", havingValue = "resend")
+@ConditionalOnExpression("'${app.email.provider:}'.equalsIgnoreCase('resend')")
 public class ResendEmailProvider implements EmailProvider {
 
     private final RestClient restClient;
