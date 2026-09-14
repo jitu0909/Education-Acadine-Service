@@ -118,17 +118,19 @@ public class StudentService {
             .build();
     }
 
-    public byte[] exportStudents(UserPrincipal principal, Long batchId, String search) throws IOException {
+    public byte[] exportStudents(UserPrincipal principal, Long batchId, String search, String status)
+            throws IOException {
         List<StudentResponse> rows = new ArrayList<>();
         int page = 0;
         while (true) {
             PageResponse<StudentResponse> batch = list(principal, page, 100, batchId, search);
-            rows.addAll(batch.getContent());
+            rows.addAll(filterByStatus(batch.getContent(), status));
             if (page + 1 >= batch.getTotalPages()) {
                 break;
             }
             page++;
         }
+        rows = sortStudentsByStatus(rows, status);
         return SpreadsheetExporter.exportStudents(rows);
     }
 
@@ -668,6 +670,28 @@ public class StudentService {
             return false;
         }
         return phone.replaceAll("\\D", "").contains(digits);
+    }
+
+    private List<StudentResponse> filterByStatus(List<StudentResponse> students, String status) {
+        if (status == null || status.isBlank() || "ALL".equalsIgnoreCase(status)) {
+            return students;
+        }
+        return students.stream()
+            .filter(student -> status.equalsIgnoreCase(student.getStatus()))
+            .toList();
+    }
+
+    private List<StudentResponse> sortStudentsByStatus(List<StudentResponse> students, String status) {
+        if (status != null && !status.isBlank() && !"ALL".equalsIgnoreCase(status)) {
+            return students;
+        }
+        return students.stream()
+            .sorted(Comparator
+                .comparing((StudentResponse student) -> "ACTIVE".equals(student.getStatus()) ? 0 : 1)
+                .thenComparing(
+                    student -> student.getName() != null ? student.getName().toLowerCase(Locale.ROOT) : "",
+                    Comparator.naturalOrder()))
+            .toList();
     }
 
     private Page<Student> slicePage(List<Student> students, PageRequest pageable) {

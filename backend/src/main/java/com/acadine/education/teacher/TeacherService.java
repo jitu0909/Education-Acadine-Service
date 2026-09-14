@@ -1,6 +1,7 @@
 package com.acadine.education.teacher;
 
 import com.acadine.education.common.exception.ConflictException;
+import com.acadine.education.imports.SpreadsheetExporter;
 import com.acadine.education.teacher.dto.CreateTeacherRequest;
 import com.acadine.education.teacher.dto.TeacherResponse;
 import com.acadine.education.teacher.entity.Teacher;
@@ -14,7 +15,10 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.io.IOException;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 
 @Service
 @RequiredArgsConstructor
@@ -25,11 +29,21 @@ public class TeacherService {
     private final RefreshTokenRepository refreshTokenRepository;
     private final PasswordEncoder passwordEncoder;
 
-    public List<TeacherResponse> list() {
+    public List<TeacherResponse> list(String search, String status) {
         return teacherRepository.findAllForCurrentTenant().stream()
-            .filter(t -> "ACTIVE".equals(t.getStatus()))
+            .filter(teacher -> matchesStatus(teacher, status))
+            .filter(teacher -> matchesTeacherSearch(teacher, search))
+            .sorted(Comparator
+                .comparing((Teacher teacher) -> "ACTIVE".equals(teacher.getStatus()) ? 0 : 1)
+                .thenComparing(
+                    teacher -> teacher.getName() != null ? teacher.getName().toLowerCase(Locale.ROOT) : "",
+                    Comparator.naturalOrder()))
             .map(this::toResponse)
             .toList();
+    }
+
+    public byte[] exportTeachers(String search, String status) throws IOException {
+        return SpreadsheetExporter.exportTeachers(list(search, status));
     }
 
     public TeacherResponse getById(Long id) {
@@ -73,7 +87,6 @@ public class TeacherService {
         teacher.setEmail(request.getEmail());
         teacher.setMobile(request.getMobile());
         teacher.setQualification(request.getQualification());
-        teacher.setStatus("ACTIVE");
 
         if (teacher.getUserId() != null && request.getEmail() != null && !request.getEmail().isBlank()) {
             userRepository.findById(teacher.getUserId()).ifPresent(user -> {
@@ -101,7 +114,9 @@ public class TeacherService {
                 if (request.getPassword() != null && !request.getPassword().isBlank()) {
                     user.setPasswordHash(passwordEncoder.encode(request.getPassword()));
                 }
-                user.setStatus("ACTIVE");
+                if ("ACTIVE".equals(teacher.getStatus())) {
+                    user.setStatus("ACTIVE");
+                }
                 userRepository.save(user);
             } else {
                 if (userRepository.existsByEmailAndTenantId(request.getEmail(), tenantId)) {
@@ -129,17 +144,91 @@ public class TeacherService {
     }
 
     @Transactional
-    public void delete(Long id) {
+    public void deactivate(Long id) {
         Teacher teacher = teacherRepository.getByIdForCurrentTenant(id);
+        if ("INACTIVE".equals(teacher.getStatus())) {
+            throw new IllegalArgumentException("Teacher is already deactivated");
+        }
         teacher.setStatus("INACTIVE");
         teacherRepository.save(teacher);
-        if (teacher.getUserId() != null) {
-            userRepository.findById(teacher.getUserId()).ifPresent(user -> {
-                user.setStatus("INACTIVE");
-                userRepository.save(user);
-                refreshTokenRepository.deleteByUserId(user.getId());
-            });
+        deactivateLinkedUser(teacher.getUserId());
+    }
+
+    @Transactional
+    public void activate(Long id) {
+        Teacher teacher = teacherRepository.getByIdForCurrentTenant(id);
+        if ("ACTIVE".equals(teacher.getStatus())) {
+            throw new IllegalArgumentException("Teacher is already active");
         }
+        teacher.setStatus("ACTIVE");
+        teacherRepository.save(teacher);
+        activateLinkedUser(teacher.getUserId());
+    }
+
+    /** @deprecated use {@link #deactivate(Long)} */
+    @Transactional
+    public void delete(Long id) {
+        deactivate(id);
+    }
+
+    private void deactivateLinkedUser(Long userId) {
+        if (userId == null) {
+            return;
+        }
+        userRepository.findById(userId).ifPresent(user -> {
+            user.setStatus("INACTIVE");
+            userRepository.save(user);
+            refreshTokenRepository.deleteByUserId(user.getId());
+        });
+    }
+
+    private void activateLinkedUser(Long userId) {
+        if (userId == null) {
+            return;
+        }
+        userRepository.findById(userId).ifPresent(user -> {
+            user.setStatus("ACTIVE");
+            userRepository.save(user);
+        });
+    }
+
+    private boolean matchesStatus(Teacher teacher, String status) {
+        if (status == null || status.isBlank() || "ALL".equalsIgnoreCase(status)) {
+            return true;
+        }
+        return status.equalsIgnoreCase(teacher.getStatus());
+    }
+
+    private boolean matchesTeacherSearch(Teacher teacher, String search) {
+        if (search == null || search.isBlank()) {
+            return true;
+        }
+        String term = search.trim().toLowerCase(Locale.ROOT);
+        String digits = search.replaceAll("\\D", "");
+        if (teacher.getName() != null && teacher.getName().toLowerCase(Locale.ROOT).contains(term)) {
+            return true;
+        }
+        if (teacher.getEmail() != null && teacher.getEmail().toLowerCase(Locale.ROOT).contains(term)) {
+            return true;
+        }
+        if (teacher.getQualification() != null
+            && teacher.getQualification().toLowerCase(Locale.ROOT).contains(term)) {
+            return true;
+        }
+        return matchesPhone(teacher.getMobile(), search, digits);
+    }
+
+    private boolean matchesPhone(String phone, String search, String digits) {
+        if (phone == null || phone.isBlank()) {
+            return false;
+        }
+        if (phone.contains(search)) {
+            return true;
+        }
+        if (digits.isEmpty()) {
+            return false;
+        }
+        return phone.replaceAll("\\D", "").contains(digits);
     }
 
     private TeacherResponse toResponse(Teacher teacher) {

@@ -53,8 +53,9 @@ public class StudentController {
     public ResponseEntity<byte[]> export(
             @AuthenticationPrincipal UserPrincipal principal,
             @RequestParam(required = false) Long batchId,
-            @RequestParam(required = false) String search) throws IOException {
-        byte[] file = studentService.exportStudents(principal, batchId, search);
+            @RequestParam(required = false) String search,
+            @RequestParam(required = false) String status) throws IOException {
+        byte[] file = studentService.exportStudents(principal, batchId, search, status);
         return ResponseEntity.ok()
             .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"students-export.xlsx\"")
             .contentType(MediaType.parseMediaType(

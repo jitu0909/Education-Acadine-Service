@@ -58,7 +58,7 @@ export default function BatchesPage() {
     api.getBatches().then(setBatches).catch(console.error);
     if (user?.role === "INSTITUTE_ADMIN") {
       api.getCourses().then(setCourses).catch(console.error);
-      api.getTeachers().then(setTeachers).catch(console.error);
+      api.getTeachers(undefined, "ACTIVE").then(setTeachers).catch(console.error);
       api.getAllStudents().then(setStudents).catch(console.error);
     }
   };

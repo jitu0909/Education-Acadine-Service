@@ -280,8 +280,12 @@ class ApiClient {
     });
   }
 
-  getTeachers() {
-    return this.request<Teacher[]>("/api/v1/teachers");
+  getTeachers(search?: string, status?: string) {
+    const params = new URLSearchParams();
+    if (search) params.set("search", search);
+    if (status) params.set("status", status);
+    const qs = params.toString();
+    return this.request<Teacher[]>(`/api/v1/teachers${qs ? `?${qs}` : ""}`);
   }
 
   createTeacher(data: Record<string, unknown>) {
@@ -296,6 +300,14 @@ class ApiClient {
       method: "PUT",
       body: JSON.stringify(data),
     });
+  }
+
+  deactivateTeacher(id: number) {
+    return this.request<void>(`/api/v1/teachers/${id}/deactivate`, { method: "POST" });
+  }
+
+  activateTeacher(id: number) {
+    return this.request<void>(`/api/v1/teachers/${id}/activate`, { method: "POST" });
   }
 
   deleteTeacher(id: number) {
@@ -507,10 +519,11 @@ class ApiClient {
     return this.uploadMultipart<BulkImportResult>("/api/v1/import/teachers", file);
   }
 
-  async downloadStudentsExcel(search?: string) {
+  async downloadStudentsExcel(search?: string, status?: string) {
     const token = this.getToken();
     const params = new URLSearchParams();
     if (search) params.set("search", search);
+    if (status) params.set("status", status);
     const qs = params.toString();
     const response = await fetch(`${API_BASE}/api/v1/students/export${qs ? `?${qs}` : ""}`, {
       headers: token ? { Authorization: `Bearer ${token}` } : {},
@@ -524,6 +537,28 @@ class ApiClient {
     const link = document.createElement("a");
     link.href = url;
     link.download = "students-export.xlsx";
+    link.click();
+    URL.revokeObjectURL(url);
+  }
+
+  async downloadTeachersExcel(search?: string, status?: string) {
+    const token = this.getToken();
+    const params = new URLSearchParams();
+    if (search) params.set("search", search);
+    if (status) params.set("status", status);
+    const qs = params.toString();
+    const response = await fetch(`${API_BASE}/api/v1/teachers/export${qs ? `?${qs}` : ""}`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    if (!response.ok) {
+      this.handleAuthFailure(response.status, !!token);
+      throw new Error(`Could not download teachers (${response.status})`);
+    }
+    const blob = await response.blob();
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "teachers-export.xlsx";
     link.click();
     URL.revokeObjectURL(url);
   }

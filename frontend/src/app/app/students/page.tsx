@@ -26,6 +26,12 @@ import { api } from "@/services/api";
 import type { Batch, Student } from "@/types";
 import { Pencil, Plus, Upload, Download, UserCheck, UserX, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
+import {
+  applyStatusFilter,
+  STATUS_FILTER_OPTIONS,
+  statusFilterParam,
+  type StatusFilter,
+} from "@/lib/statusFilter";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 function validateStudentForm(
@@ -121,6 +127,7 @@ export default function StudentsPage() {
   const [batches, setBatches] = useState<Batch[]>([]);
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("ALL");
   const [page, setPage] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
   const [modalOpen, setModalOpen] = useState(false);
@@ -150,29 +157,26 @@ export default function StudentsPage() {
     password: "",
   });
 
-  const load = useCallback(async (p = page, q = query) => {
+  const load = useCallback(async (p = page, q = query, status = statusFilter) => {
     try {
       const trimmed = q.trim();
-      if (trimmed) {
-        const all = await api.getAllStudents();
-        const filtered = all.filter((student) => matchesStudentSearch(student, trimmed));
-        const start = p * STUDENT_PAGE_SIZE;
-        setStudents(filtered.slice(start, start + STUDENT_PAGE_SIZE));
-        setTotalPages(Math.max(1, Math.ceil(filtered.length / STUDENT_PAGE_SIZE)));
-      } else {
-        const response = await api.getStudents(p, undefined, undefined, STUDENT_PAGE_SIZE);
-        setStudents(response.content);
-        setTotalPages(response.totalPages);
-      }
+      const all = await api.getAllStudents();
+      let filtered = trimmed
+        ? all.filter((student) => matchesStudentSearch(student, trimmed))
+        : all;
+      filtered = applyStatusFilter(filtered, status);
+      const start = p * STUDENT_PAGE_SIZE;
+      setStudents(filtered.slice(start, start + STUDENT_PAGE_SIZE));
+      setTotalPages(Math.max(1, Math.ceil(filtered.length / STUDENT_PAGE_SIZE)));
       api.getBatches().then(setBatches).catch(console.error);
     } catch (err) {
       console.error(err);
     }
-  }, [page, query]);
+  }, [page, query, statusFilter]);
 
   useEffect(() => {
-    if (user) load(page, query || undefined);
-  }, [user, page, query, load]);
+    if (user) load(page, query);
+  }, [user, page, query, statusFilter, load]);
 
   useEffect(() => {
     if (!user) return;
@@ -185,6 +189,11 @@ export default function StudentsPage() {
     return () => clearTimeout(timer);
   }, [search, user]);
 
+  useEffect(() => {
+    if (!user) return;
+    setPage(0);
+  }, [statusFilter, user]);
+
   const handleSearch = () => {
     setPage(0);
     setQuery(search.trim());
@@ -192,7 +201,10 @@ export default function StudentsPage() {
 
   const handleDownloadExcel = async () => {
     try {
-      await api.downloadStudentsExcel(query.trim() || undefined);
+      await api.downloadStudentsExcel(
+        query.trim() || undefined,
+        statusFilterParam(statusFilter)
+      );
     } catch (err) {
       notify.error("Download failed", getApiErrorMessage(err, "Could not download students"));
     }
@@ -467,6 +479,12 @@ export default function StudentsPage() {
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && handleSearch()}
+        />
+        <Select
+          label=""
+          value={statusFilter}
+          onChange={(value) => setStatusFilter(value as StatusFilter)}
+          options={[...STATUS_FILTER_OPTIONS]}
         />
         <Button variant="secondary" onClick={handleSearch}>Search</Button>
         {search && (

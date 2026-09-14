@@ -1,6 +1,7 @@
 package com.acadine.education.imports;
 
 import com.acadine.education.student.dto.StudentResponse;
+import com.acadine.education.teacher.dto.TeacherResponse;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
@@ -39,6 +40,38 @@ public final class SpreadsheetExporter {
                 row.createCell(6).setCellValue(nullToEmpty(student.getLoginEmail()));
                 row.createCell(7).setCellValue(
                     student.getAdmissionDate() != null ? student.getAdmissionDate().toString() : "");
+            }
+
+            for (int i = 0; i < headers.length; i++) {
+                sheet.autoSizeColumn(i);
+            }
+
+            workbook.write(out);
+            return out.toByteArray();
+        }
+    }
+
+    public static byte[] exportTeachers(List<TeacherResponse> teachers) throws IOException {
+        try (XSSFWorkbook workbook = new XSSFWorkbook();
+             ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            Sheet sheet = workbook.createSheet("Teachers");
+            String[] headers = {
+                "Name", "Email", "Login Email", "Mobile", "Qualification", "Status"
+            };
+            Row headerRow = sheet.createRow(0);
+            for (int i = 0; i < headers.length; i++) {
+                headerRow.createCell(i).setCellValue(headers[i]);
+            }
+
+            int rowIndex = 1;
+            for (TeacherResponse teacher : teachers) {
+                Row row = sheet.createRow(rowIndex++);
+                row.createCell(0).setCellValue(nullToEmpty(teacher.getName()));
+                row.createCell(1).setCellValue(nullToEmpty(teacher.getEmail()));
+                row.createCell(2).setCellValue(nullToEmpty(teacher.getLoginEmail()));
+                row.createCell(3).setCellValue(nullToEmpty(teacher.getMobile()));
+                row.createCell(4).setCellValue(nullToEmpty(teacher.getQualification()));
+                row.createCell(5).setCellValue(nullToEmpty(teacher.getStatus()));
             }
 
             for (int i = 0; i < headers.length; i++) {
