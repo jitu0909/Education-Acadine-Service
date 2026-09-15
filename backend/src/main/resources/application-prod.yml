@@ -20,7 +20,7 @@ spring:
       maximum-pool-size: 3
       minimum-idle: 1
   main:
-    lazy-initialization: true
+    lazy-initialization: false
     banner-mode: off
   jmx:
     enabled: false

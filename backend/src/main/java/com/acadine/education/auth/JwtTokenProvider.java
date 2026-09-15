@@ -22,12 +22,15 @@ public class JwtTokenProvider {
     private final long refreshTokenExpirationMs;
     private final long passwordResetTokenExpirationMs;
 
+    private static final String DEV_FALLBACK_SECRET =
+        "acadine-dev-secret-change-in-production-min-256-bits-long-key-here";
+
     public JwtTokenProvider(
             @Value("${app.jwt.secret}") String secret,
             @Value("${app.jwt.access-token-expiration-ms}") long accessTokenExpirationMs,
             @Value("${app.jwt.refresh-token-expiration-ms}") long refreshTokenExpirationMs,
             @Value("${app.jwt.password-reset-token-expiration-ms:3600000}") long passwordResetTokenExpirationMs) {
-        this.key = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
+        this.key = Keys.hmacShaKeyFor(resolveSecretBytes(secret));
         this.accessTokenExpirationMs = accessTokenExpirationMs;
         this.refreshTokenExpirationMs = refreshTokenExpirationMs;
         this.passwordResetTokenExpirationMs = passwordResetTokenExpirationMs;
@@ -110,5 +113,18 @@ public class JwtTokenProvider {
 
     public long getRefreshTokenExpirationMs() {
         return refreshTokenExpirationMs;
+    }
+
+    static byte[] resolveSecretBytes(String configuredSecret) {
+        String secret = configuredSecret == null || configuredSecret.isBlank()
+            ? DEV_FALLBACK_SECRET
+            : configuredSecret.trim();
+        byte[] bytes = secret.getBytes(StandardCharsets.UTF_8);
+        if (bytes.length < 32) {
+            throw new IllegalStateException(
+                "JWT_SECRET must be at least 32 bytes for HS256. "
+                    + "Set a long random JWT_SECRET in Render environment variables.");
+        }
+        return bytes;
     }
 }
