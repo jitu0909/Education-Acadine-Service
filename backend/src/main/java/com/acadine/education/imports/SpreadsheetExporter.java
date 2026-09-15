@@ -42,9 +42,7 @@ public final class SpreadsheetExporter {
                     student.getAdmissionDate() != null ? student.getAdmissionDate().toString() : "");
             }
 
-            for (int i = 0; i < headers.length; i++) {
-                sheet.autoSizeColumn(i);
-            }
+            setColumnWidths(sheet, headers.length);
 
             workbook.write(out);
             return out.toByteArray();
@@ -74,12 +72,17 @@ public final class SpreadsheetExporter {
                 row.createCell(5).setCellValue(nullToEmpty(teacher.getStatus()));
             }
 
-            for (int i = 0; i < headers.length; i++) {
-                sheet.autoSizeColumn(i);
-            }
+            setColumnWidths(sheet, headers.length);
 
             workbook.write(out);
             return out.toByteArray();
+        }
+    }
+
+    /** Fixed widths avoid AWT/font calls that fail on headless Alpine (Render). */
+    private static void setColumnWidths(Sheet sheet, int columnCount) {
+        for (int i = 0; i < columnCount; i++) {
+            sheet.setColumnWidth(i, 20 * 256);
         }
     }
 

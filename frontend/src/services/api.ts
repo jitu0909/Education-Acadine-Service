@@ -519,6 +519,15 @@ class ApiClient {
     return this.uploadMultipart<BulkImportResult>("/api/v1/import/teachers", file);
   }
 
+  private async readDownloadError(response: Response, fallback: string): Promise<string> {
+    try {
+      const payload = (await response.json()) as ApiResponse<unknown>;
+      return payload?.error?.message || fallback;
+    } catch {
+      return fallback;
+    }
+  }
+
   async downloadStudentsExcel(search?: string, status?: string) {
     const token = this.getToken();
     const params = new URLSearchParams();
@@ -530,7 +539,7 @@ class ApiClient {
     });
     if (!response.ok) {
       this.handleAuthFailure(response.status, !!token);
-      throw new Error(`Could not download students (${response.status})`);
+      throw new Error(await this.readDownloadError(response, `Could not download students (${response.status})`));
     }
     const blob = await response.blob();
     const url = URL.createObjectURL(blob);
@@ -552,7 +561,7 @@ class ApiClient {
     });
     if (!response.ok) {
       this.handleAuthFailure(response.status, !!token);
-      throw new Error(`Could not download teachers (${response.status})`);
+      throw new Error(await this.readDownloadError(response, `Could not download teachers (${response.status})`));
     }
     const blob = await response.blob();
     const url = URL.createObjectURL(blob);
