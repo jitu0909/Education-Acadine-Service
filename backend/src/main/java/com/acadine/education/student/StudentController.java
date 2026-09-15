@@ -57,9 +57,8 @@ public class StudentController {
             @RequestParam(required = false) String status) throws IOException {
         byte[] file = studentService.exportStudents(principal, batchId, search, status);
         return ResponseEntity.ok()
-            .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"students-export.xlsx\"")
-            .contentType(MediaType.parseMediaType(
-                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
+            .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"students-export.csv\"")
+            .contentType(MediaType.parseMediaType("text/csv; charset=UTF-8"))
             .body(file);
     }
 

@@ -45,9 +45,8 @@ public class TeacherController {
             @RequestParam(required = false) String status) throws IOException {
         byte[] file = teacherService.exportTeachers(search, status);
         return ResponseEntity.ok()
-            .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"teachers-export.xlsx\"")
-            .contentType(MediaType.parseMediaType(
-                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
+            .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"teachers-export.csv\"")
+            .contentType(MediaType.parseMediaType("text/csv; charset=UTF-8"))
             .body(file);
     }
 

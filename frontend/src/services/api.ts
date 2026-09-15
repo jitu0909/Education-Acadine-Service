@@ -545,7 +545,7 @@ class ApiClient {
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = "students-export.xlsx";
+    link.download = "students-export.csv";
     link.click();
     URL.revokeObjectURL(url);
   }
@@ -567,7 +567,7 @@ class ApiClient {
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = "teachers-export.xlsx";
+    link.download = "teachers-export.csv";
     link.click();
     URL.revokeObjectURL(url);
   }

@@ -2,91 +2,78 @@ package com.acadine.education.imports;
 
 import com.acadine.education.student.dto.StudentResponse;
 import com.acadine.education.teacher.dto.TeacherResponse;
-import org.apache.poi.ss.usermodel.Row;
-import org.apache.poi.ss.usermodel.Sheet;
-import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 
+/** Lightweight CSV exports — opens directly in Excel and works on Render free tier. */
 public final class SpreadsheetExporter {
+
+    private static final byte[] UTF8_BOM = new byte[] {(byte) 0xEF, (byte) 0xBB, (byte) 0xBF};
 
     private SpreadsheetExporter() {
     }
 
     public static byte[] exportStudents(List<StudentResponse> students) throws IOException {
-        try (XSSFWorkbook workbook = new XSSFWorkbook();
-             ByteArrayOutputStream out = new ByteArrayOutputStream()) {
-            Sheet sheet = workbook.createSheet("Students");
-            String[] headers = {
-                "Name", "Mobile", "Parent Mobile", "Parent Email",
-                "Batch", "Status", "Login Email", "Admission Date"
-            };
-            Row headerRow = sheet.createRow(0);
-            for (int i = 0; i < headers.length; i++) {
-                headerRow.createCell(i).setCellValue(headers[i]);
-            }
-
-            int rowIndex = 1;
-            for (StudentResponse student : students) {
-                Row row = sheet.createRow(rowIndex++);
-                row.createCell(0).setCellValue(nullToEmpty(student.getName()));
-                row.createCell(1).setCellValue(nullToEmpty(student.getMobile()));
-                row.createCell(2).setCellValue(nullToEmpty(student.getParentMobile()));
-                row.createCell(3).setCellValue(nullToEmpty(student.getParentEmail()));
-                row.createCell(4).setCellValue(nullToEmpty(student.getBatchName()));
-                row.createCell(5).setCellValue(nullToEmpty(student.getStatus()));
-                row.createCell(6).setCellValue(nullToEmpty(student.getLoginEmail()));
-                row.createCell(7).setCellValue(
-                    student.getAdmissionDate() != null ? student.getAdmissionDate().toString() : "");
-            }
-
-            setColumnWidths(sheet, headers.length);
-
-            workbook.write(out);
-            return out.toByteArray();
+        StringBuilder csv = new StringBuilder();
+        appendRow(csv,
+            "Name", "Mobile", "Parent Mobile", "Parent Email",
+            "Batch", "Status", "Login Email", "Admission Date");
+        for (StudentResponse student : students) {
+            appendRow(csv,
+                student.getName(),
+                student.getMobile(),
+                student.getParentMobile(),
+                student.getParentEmail(),
+                student.getBatchName(),
+                student.getStatus(),
+                student.getLoginEmail(),
+                student.getAdmissionDate() != null ? student.getAdmissionDate().toString() : "");
         }
+        return toCsvBytes(csv);
     }
 
     public static byte[] exportTeachers(List<TeacherResponse> teachers) throws IOException {
-        try (XSSFWorkbook workbook = new XSSFWorkbook();
-             ByteArrayOutputStream out = new ByteArrayOutputStream()) {
-            Sheet sheet = workbook.createSheet("Teachers");
-            String[] headers = {
-                "Name", "Email", "Login Email", "Mobile", "Qualification", "Status"
-            };
-            Row headerRow = sheet.createRow(0);
-            for (int i = 0; i < headers.length; i++) {
-                headerRow.createCell(i).setCellValue(headers[i]);
-            }
-
-            int rowIndex = 1;
-            for (TeacherResponse teacher : teachers) {
-                Row row = sheet.createRow(rowIndex++);
-                row.createCell(0).setCellValue(nullToEmpty(teacher.getName()));
-                row.createCell(1).setCellValue(nullToEmpty(teacher.getEmail()));
-                row.createCell(2).setCellValue(nullToEmpty(teacher.getLoginEmail()));
-                row.createCell(3).setCellValue(nullToEmpty(teacher.getMobile()));
-                row.createCell(4).setCellValue(nullToEmpty(teacher.getQualification()));
-                row.createCell(5).setCellValue(nullToEmpty(teacher.getStatus()));
-            }
-
-            setColumnWidths(sheet, headers.length);
-
-            workbook.write(out);
-            return out.toByteArray();
+        StringBuilder csv = new StringBuilder();
+        appendRow(csv, "Name", "Email", "Login Email", "Mobile", "Qualification", "Status");
+        for (TeacherResponse teacher : teachers) {
+            appendRow(csv,
+                teacher.getName(),
+                teacher.getEmail(),
+                teacher.getLoginEmail(),
+                teacher.getMobile(),
+                teacher.getQualification(),
+                teacher.getStatus());
         }
+        return toCsvBytes(csv);
     }
 
-    /** Fixed widths avoid AWT/font calls that fail on headless Alpine (Render). */
-    private static void setColumnWidths(Sheet sheet, int columnCount) {
-        for (int i = 0; i < columnCount; i++) {
-            sheet.setColumnWidth(i, 20 * 256);
-        }
+    private static byte[] toCsvBytes(StringBuilder csv) {
+        byte[] body = csv.toString().getBytes(StandardCharsets.UTF_8);
+        byte[] file = new byte[UTF8_BOM.length + body.length];
+        System.arraycopy(UTF8_BOM, 0, file, 0, UTF8_BOM.length);
+        System.arraycopy(body, 0, file, UTF8_BOM.length, body.length);
+        return file;
     }
 
-    private static String nullToEmpty(String value) {
-        return value != null ? value : "";
+    private static void appendRow(StringBuilder csv, String... values) {
+        for (int i = 0; i < values.length; i++) {
+            if (i > 0) {
+                csv.append(',');
+            }
+            csv.append(escapeCsv(values[i]));
+        }
+        csv.append('\n');
+    }
+
+    private static String escapeCsv(String value) {
+        if (value == null) {
+            return "";
+        }
+        if (value.contains(",") || value.contains("\"") || value.contains("\n") || value.contains("\r")) {
+            return "\"" + value.replace("\"", "\"\"") + "\"";
+        }
+        return value;
     }
 }
