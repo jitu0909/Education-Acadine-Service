@@ -36,6 +36,7 @@ import type {
 } from "@/types";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080";
+const REQUEST_TIMEOUT_MS = 30000;
 
 class ApiClient {
   private getToken(): string | null {
@@ -68,7 +69,24 @@ class ApiClient {
       headers["Content-Type"] = headers["Content-Type"] ?? "application/json";
     }
 
-    const response = await fetch(`${API_BASE}${path}`, { ...options, headers });
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+
+    let response: Response;
+    try {
+      response = await fetch(`${API_BASE}${path}`, {
+        ...options,
+        headers,
+        signal: controller.signal,
+      });
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") {
+        throw new Error("Request timed out. The server may be waking up — please try again.");
+      }
+      throw error;
+    } finally {
+      clearTimeout(timeout);
+    }
     let data: ApiResponse<T>;
     try {
       data = await response.json();

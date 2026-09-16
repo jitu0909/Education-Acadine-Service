@@ -20,8 +20,10 @@ export function Modal({
   children: React.ReactNode;
   footer?: React.ReactNode;
 }) {
+  if (!open) return null;
+
   return (
-    <DialogPrimitive.Root open={open} onOpenChange={(v) => !v && onClose()}>
+    <DialogPrimitive.Root open onOpenChange={(v) => !v && onClose()}>
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className="fixed inset-0 z-[100] bg-[hsl(var(--sidebar-bg))]/50 backdrop-blur-md" />
         <DialogPrimitive.Content

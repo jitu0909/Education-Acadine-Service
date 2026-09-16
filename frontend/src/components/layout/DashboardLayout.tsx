@@ -9,7 +9,7 @@ import { useToast } from "@/hooks/useToast";
 import { api } from "@/services/api";
 import type { AppNotification } from "@/types";
 import { Bell, LogOut, Menu } from "lucide-react";
-import { useRouter } from "next/navigation";
+import { useRouter, usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 interface DashboardLayoutProps {
@@ -24,9 +24,10 @@ function roleLabel(role: string) {
 }
 
 export function DashboardLayout({ children, title, subtitle, hideTitle }: DashboardLayoutProps) {
-  const { user, logout } = useAuth();
+  const { user, loading, logout } = useAuth();
   const { toast } = useToast();
   const router = useRouter();
+  const pathname = usePathname();
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [unread, setUnread] = useState(0);
   const [open, setOpen] = useState(false);
@@ -51,6 +52,10 @@ export function DashboardLayout({ children, title, subtitle, hideTitle }: Dashbo
   }, [user]);
 
   useEffect(() => {
+    setMobileNavOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
     if (!mobileNavOpen) return;
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -59,7 +64,7 @@ export function DashboardLayout({ children, title, subtitle, hideTitle }: Dashbo
     };
   }, [mobileNavOpen]);
 
-  if (!user) return <AuthLoadingScreen />;
+  if (loading || !user) return <AuthLoadingScreen />;
 
   const navItems = getNavForRole(user.role);
   const bottomNavItems = getMobileBottomNav(user.role);

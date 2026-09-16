@@ -1,5 +1,6 @@
 import { Inter, Plus_Jakarta_Sans } from "next/font/google";
 import type { Metadata, Viewport } from "next";
+import { RouteEffects } from "@/components/layout/RouteEffects";
 import { AuthProvider } from "@/hooks/useAuth";
 import { ConfirmProvider } from "@/hooks/useConfirm";
 import { ToastProvider } from "@/hooks/useToast";
@@ -45,6 +46,7 @@ export default function RootLayout({
     <html lang="en" className={`${sans.variable} ${display.variable}`}>
       <body className="min-h-[100dvh] overflow-x-hidden font-sans antialiased">
         <AuthProvider>
+          <RouteEffects />
           <ToastProvider>
             <ConfirmProvider>{children}</ConfirmProvider>
           </ToastProvider>

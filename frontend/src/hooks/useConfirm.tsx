@@ -86,15 +86,16 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
   return (
     <ConfirmContext.Provider value={value}>
       {children}
-      <DialogPrimitive.Root
-        open={state.open}
-        onOpenChange={(open) => {
-          if (!open) close(false);
-        }}
-      >
-        <DialogPrimitive.Portal>
-          <DialogPrimitive.Overlay className="fixed inset-0 z-[200] bg-[hsl(var(--sidebar-bg))]/55 backdrop-blur-md" />
-          <DialogPrimitive.Content
+      {state.open ? (
+        <DialogPrimitive.Root
+          open
+          onOpenChange={(open) => {
+            if (!open) close(false);
+          }}
+        >
+          <DialogPrimitive.Portal>
+            <DialogPrimitive.Overlay className="fixed inset-0 z-[200] bg-[hsl(var(--sidebar-bg))]/55 backdrop-blur-md" />
+            <DialogPrimitive.Content
             className={cn(
               "fixed z-[201] w-[min(calc(100vw-2rem),28rem)] rounded-2xl border border-border bg-white p-0 shadow-xl",
               "left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2"
@@ -156,7 +157,8 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
             </div>
           </DialogPrimitive.Content>
         </DialogPrimitive.Portal>
-      </DialogPrimitive.Root>
+        </DialogPrimitive.Root>
+      ) : null}
     </ConfirmContext.Provider>
   );
 }

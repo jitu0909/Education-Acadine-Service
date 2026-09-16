@@ -14,7 +14,12 @@ export function useRequireAuth(allowedRoles?: UserRole[]) {
     if (loading) return;
     if (!user) {
       router.replace("/login");
-      return;
+      const fallback = window.setTimeout(() => {
+        if (!window.location.pathname.startsWith("/login")) {
+          window.location.replace("/login");
+        }
+      }, 1500);
+      return () => window.clearTimeout(fallback);
     }
     if (allowedRoles && !allowedRoles.includes(user.role)) {
       router.replace(getDashboardPath(user.role));
