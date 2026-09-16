@@ -248,20 +248,16 @@ export default function AttendancePage() {
           return options.length === 1 ? options[0].value : "";
         });
       })
-      .catch((err) => {
+      .catch(() => {
         if (cancelled) return;
         setSubjectOptions([]);
         setSubjectId("");
-        const message = getApiErrorMessage(err, "");
-        if (message && !/no subjects/i.test(message)) {
-          notify.error("Could not load subjects", message);
-        }
       });
 
     return () => {
       cancelled = true;
     };
-  }, [batchId, isStudent, notify]);
+  }, [batchId, isStudent]);
 
   const handleCourseChange = (nextCourseId: string) => {
     setCourseId(nextCourseId);
