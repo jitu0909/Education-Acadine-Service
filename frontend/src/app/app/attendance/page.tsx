@@ -7,6 +7,7 @@ import { Select } from "@/components/ui/Modal";
 import { Badge, PageHeader, Table, TableCell, TableRow } from "@/components/ui/Table";
 import { useAuth } from "@/hooks/useAuth";
 import { useNotify } from "@/hooks/useNotify";
+import { getApiErrorMessage } from "@/lib/validation";
 import { api } from "@/services/api";
 import type { Batch, BatchAttendance, Course, StudentAttendanceHistory } from "@/types";
 import { Check, RotateCcw, Save, X } from "lucide-react";
@@ -231,9 +232,12 @@ export default function AttendancePage() {
       setSubjectId("");
       return;
     }
+
+    let cancelled = false;
     api
       .getAttendanceSubjects(Number(batchId))
       .then((subjects) => {
+        if (cancelled) return;
         const options = subjects.map((subject) => ({
           value: String(subject.id),
           label: subject.name,
@@ -245,13 +249,18 @@ export default function AttendancePage() {
         });
       })
       .catch((err) => {
+        if (cancelled) return;
         setSubjectOptions([]);
         setSubjectId("");
-        notify.error(
-          "Could not load subjects",
-          err instanceof Error ? err.message : "Add subjects under Courses or assign subject teachers in Batches."
-        );
+        const message = getApiErrorMessage(err, "");
+        if (message && !/no subjects/i.test(message)) {
+          notify.error("Could not load subjects", message);
+        }
       });
+
+    return () => {
+      cancelled = true;
+    };
   }, [batchId, isStudent, notify]);
 
   const handleCourseChange = (nextCourseId: string) => {

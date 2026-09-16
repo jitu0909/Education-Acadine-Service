@@ -38,9 +38,21 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
   const toast = useCallback(
     (input: Omit<ToastItem, "id">) => {
-      const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-      setItems((prev) => [...prev.slice(-4), { ...input, id }]);
-      window.setTimeout(() => dismiss(id), AUTO_DISMISS_MS);
+      let id = "";
+      setItems((prev) => {
+        if (
+          prev.some(
+            (item) => item.title === input.title && item.description === input.description
+          )
+        ) {
+          return prev;
+        }
+        id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+        return [...prev.slice(-2), { ...input, id }];
+      });
+      if (id) {
+        window.setTimeout(() => dismiss(id), AUTO_DISMISS_MS);
+      }
     },
     [dismiss]
   );
