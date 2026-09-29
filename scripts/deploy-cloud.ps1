@@ -1,4 +1,4 @@
-# EDVEXA cloud deploy helper — requires .env.deploy with tokens
+# EDVEXA cloud deploy helper - requires .env.deploy with tokens
 param(
   [switch]$TestDbOnly
 )
@@ -8,7 +8,7 @@ $root = Split-Path $PSScriptRoot -Parent
 $envFile = Join-Path $root ".env.deploy"
 
 if (-not (Test-Path $envFile)) {
-  Write-Host "Missing .env.deploy — copy from Neon/Render/Vercel setup." -ForegroundColor Red
+  Write-Host "Missing .env.deploy - copy from Neon/Render/Vercel setup." -ForegroundColor Red
   exit 1
 }
 
@@ -55,4 +55,4 @@ if (-not $env:RENDER_API_KEY -or -not $env:VERCEL_TOKEN) {
 }
 
 Write-Host "`n=== Deploy backend (Render) + frontend (Vercel) ===" -ForegroundColor Cyan
-Write-Host "Run with tokens filled in .env.deploy — deployment via API/CLI in next step."
+Write-Host "Run with tokens filled in .env.deploy - deployment via API/CLI in next step."

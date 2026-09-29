@@ -43,12 +43,12 @@ mvn -q test -Dtest=EmailSmokeTest
 
 if ($LASTEXITCODE -eq 0) {
   Write-Host ""
-  Write-Host "Success — check inbox: $($env:TEST_EMAIL_TO)" -ForegroundColor Green
+  Write-Host "Success - check inbox: $($env:TEST_EMAIL_TO)" -ForegroundColor Green
   Write-Host "You should see 3 emails:" -ForegroundColor Green
   Write-Host '  1. Attendance Update (absent alert)' -ForegroundColor DarkGray
   Write-Host '  2. Test Result (marks upload)' -ForegroundColor DarkGray
   Write-Host '  3. Password Reset' -ForegroundColor DarkGray
 } else {
-  Write-Host "Email smoke test failed — see errors above." -ForegroundColor Red
+  Write-Host "Email smoke test failed - see errors above." -ForegroundColor Red
   exit $LASTEXITCODE
 }

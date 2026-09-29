@@ -4,7 +4,7 @@ $root = Split-Path $PSScriptRoot -Parent
 $envFile = Join-Path $root ".env.deploy"
 
 if (-not (Test-Path $envFile)) {
-  Write-Host "Missing .env.deploy — add VERCEL_TOKEN from https://vercel.com/account/tokens" -ForegroundColor Red
+  Write-Host "Missing .env.deploy - add VERCEL_TOKEN from https://vercel.com/account/tokens" -ForegroundColor Red
   exit 1
 }
 
@@ -25,5 +25,5 @@ Write-Host "Building and deploying frontend to Vercel production..." -Foreground
 Write-Host "(Vercel project Root Directory is frontend - deploy from repo root, not frontend/)" -ForegroundColor DarkGray
 npx vercel deploy --prod --yes --token $env:VERCEL_TOKEN
 Write-Host "Done. If edvexa.vercel.app still shows old UI, run:" -ForegroundColor Green
-Write-Host "  npx vercel alias set <deployment-url> edvexa.vercel.app --token `$env:VERCEL_TOKEN" -ForegroundColor DarkGray
+Write-Host '  npx vercel alias set DEPLOYMENT_URL edvexa.vercel.app --token $env:VERCEL_TOKEN' -ForegroundColor DarkGray
 Write-Host "Then hard-refresh https://edvexa.vercel.app (Ctrl+Shift+R)" -ForegroundColor Green
