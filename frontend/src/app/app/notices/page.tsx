@@ -32,7 +32,7 @@ export default function NoticesPage() {
     audience: "all" as "all" | "batch",
     courseId: "",
     batchId: "",
-    publishNow: false,
+    publishNow: true,
   });
 
   const isAdminOrTeacher =
@@ -64,7 +64,7 @@ export default function NoticesPage() {
       audience: "all",
       courseId: "",
       batchId: "",
-      publishNow: false,
+      publishNow: true,
     });
     setModalOpen(true);
   };

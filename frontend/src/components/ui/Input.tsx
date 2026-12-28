@@ -13,6 +13,8 @@ export interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> 
 
 export const Input = React.forwardRef<HTMLInputElement, InputProps>(
   ({ className, label, error, id, type, allowPasswordToggle = false, ...props }, ref) => {
+    const reactId = React.useId();
+    const inputId = id || (label ? `field-${reactId}` : undefined);
     const [showPassword, setShowPassword] = React.useState(false);
     const isPassword = type === "password";
     const canTogglePassword = isPassword && allowPasswordToggle;
@@ -21,14 +23,14 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
     return (
       <div className="space-y-1.5">
         {label && (
-          <label htmlFor={id} className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          <label htmlFor={inputId} className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
             {label}
           </label>
         )}
         <div className={cn("relative", canTogglePassword && "flex items-center")}>
           <input
             ref={ref}
-            id={id}
+            id={inputId}
             type={inputType}
             className={cn(
               "flex h-11 w-full rounded-lg border border-input bg-white px-4 py-2 text-base transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 focus-visible:border-primary disabled:cursor-not-allowed disabled:opacity-50 sm:h-10 sm:text-sm",

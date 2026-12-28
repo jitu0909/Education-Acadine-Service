@@ -37,7 +37,10 @@ export function Modal({
             <DialogPrimitive.Title className="font-display text-base font-bold text-foreground">
               {title}
             </DialogPrimitive.Title>
-            <DialogPrimitive.Close className="rounded-xl p-2 text-muted-foreground transition-colors hover:bg-white hover:text-foreground">
+            <DialogPrimitive.Close
+              aria-label="Close"
+              className="rounded-xl p-2 text-muted-foreground transition-colors hover:bg-white hover:text-foreground"
+            >
               <X className="h-4 w-4" />
             </DialogPrimitive.Close>
           </div>
@@ -93,16 +96,19 @@ export function Select({
   placeholder?: string;
   error?: string;
 }) {
+  const reactId = React.useId();
+  const selectId = id || (label ? `select-${reactId}` : undefined);
+
   return (
     <div className="space-y-2">
       {label && (
-        <label htmlFor={id} className="text-sm font-medium text-foreground">
+        <label htmlFor={selectId} className="text-sm font-medium text-foreground">
           {label}
         </label>
       )}
       <SelectPrimitive.Root value={value || undefined} onValueChange={onChange}>
         <SelectPrimitive.Trigger
-          id={id}
+          id={selectId}
           className={cn(
             "flex h-11 w-full items-center justify-between rounded-lg border border-input bg-card px-3.5 py-2 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-ring sm:h-10",
             error && "border-destructive focus:ring-destructive"

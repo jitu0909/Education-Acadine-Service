@@ -132,6 +132,30 @@ JWT_SECRET=your-secret-key-min-256-bits
 NEXT_PUBLIC_API_URL=http://localhost:8080
 ```
 
+## End-to-end tests (Playwright)
+
+Playwright is configured in `frontend/` with desktop + mobile Chromium projects. Cursor can also drive the app through the Playwright MCP server declared in `.cursor/mcp.json`.
+
+```powershell
+# Terminal 1 — API (H2 demo data)
+cd backend
+mvn spring-boot:run "-Dspring-boot.run.profiles=h2"
+
+# Terminal 2 — web
+cd frontend
+copy .env.local.example .env.local   # NEXT_PUBLIC_API_URL=http://127.0.0.1:8080
+npm install
+npm run dev -- -H 127.0.0.1 -p 3411
+
+# Terminal 3 — tests
+cd frontend
+$env:PLAYWRIGHT_BASE_URL="http://127.0.0.1:3411"
+npx playwright install chromium
+npm run test:e2e
+```
+
+Useful scripts: `test:e2e:desktop`, `test:e2e:mobile`, `test:e2e:report`.
+
 ## License
 
 Private — All rights reserved.

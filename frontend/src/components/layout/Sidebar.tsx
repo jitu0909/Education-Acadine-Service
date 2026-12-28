@@ -168,7 +168,9 @@ export function Sidebar({
           <p className="text-[10px] font-semibold uppercase tracking-wide text-sky-700/80">
             Need help?
           </p>
-          <p className="mt-0.5 text-sm font-medium text-foreground">Contact your institute admin</p>
+          <p className="mt-0.5 text-sm font-medium text-foreground">
+            {tenantName ? "Institute contact details" : "Contact support"}
+          </p>
         </button>
       </div>
 

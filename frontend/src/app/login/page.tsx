@@ -117,7 +117,7 @@ export default function LoginPage() {
     <div className="relative flex min-h-[100dvh] flex-col lg:flex-row">
       {/* Mobile hero strip */}
       <div className="relative h-44 overflow-hidden lg:hidden">
-        <Image src={HERO_IMAGE} alt="" fill className="object-cover" priority sizes="100vw" />
+        <Image src={HERO_IMAGE} alt="" fill className="object-cover" priority sizes="(max-width: 1023px) 100vw, 0px" />
         <div className="absolute inset-0 bg-gradient-to-r from-sky-900/90 via-cyan-800/80 to-teal-900/75" />
         <div className="relative flex h-full flex-col justify-end p-5 text-white">
           <Logo variant="light" size="sm" href="/" />
