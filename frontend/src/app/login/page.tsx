@@ -56,12 +56,12 @@ export default function LoginPage() {
     setSessionExpired(params.get("session") === "expired");
   }, []);
 
-  if (loading) return <AuthLoadingScreen />;
-
-  if (user) {
+  useEffect(() => {
+    if (loading || !user) return;
     router.replace(getDashboardPath(user.role));
-    return <AuthLoadingScreen />;
-  }
+  }, [loading, user, router]);
+
+  if (loading || user) return <AuthLoadingScreen />;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

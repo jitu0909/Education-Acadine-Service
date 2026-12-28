@@ -1,5 +1,8 @@
+"use client";
+
 import { Logo } from "@/components/brand/Logo";
-import { Skeleton, SkeletonBentoCard, SkeletonStatCard } from "@/components/ui/Skeleton";
+import { SkeletonBentoCard, SkeletonStatCard } from "@/components/ui/Skeleton";
+import { useEffect, useState } from "react";
 
 export function AppLoadingShell({ statCount = 4 }: { statCount?: number }) {
   return (
@@ -33,11 +36,24 @@ export function AppLoadingShell({ statCount = 4 }: { statCount?: number }) {
 }
 
 export function AuthLoadingScreen() {
+  const [slow, setSlow] = useState(false);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSlow(true), 8000);
+    return () => window.clearTimeout(timer);
+  }, []);
+
   return (
     <div className="flex min-h-[100dvh] items-center justify-center bg-[hsl(var(--canvas))]">
-      <div className="text-center">
+      <div className="mx-auto max-w-sm px-6 text-center">
         <Logo size="md" className="mx-auto" href="/" showIcon glow />
         <p className="mt-4 text-sm font-medium text-muted-foreground">Loading your portal…</p>
+        {slow && (
+          <p className="mt-2 text-xs leading-relaxed text-slate-500">
+            The server may be waking up. This can take up to a minute on the free hosting tier —
+            please keep this tab open.
+          </p>
+        )}
         <div className="mx-auto mt-3 h-1 w-24 overflow-hidden rounded-full bg-slate-200">
           <div className="h-full w-1/2 animate-pulse rounded-full bg-primary" />
         </div>

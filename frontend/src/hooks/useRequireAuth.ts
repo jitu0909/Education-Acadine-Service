@@ -9,6 +9,8 @@ import { useEffect } from "react";
 export function useRequireAuth(allowedRoles?: UserRole[]) {
   const { user, loading } = useAuth();
   const router = useRouter();
+  // Callers pass inline role arrays; compare by value so this effect is stable across renders.
+  const allowedKey = allowedRoles?.length ? allowedRoles.join("|") : "";
 
   useEffect(() => {
     if (loading) return;
@@ -21,10 +23,13 @@ export function useRequireAuth(allowedRoles?: UserRole[]) {
       }, 1500);
       return () => window.clearTimeout(fallback);
     }
-    if (allowedRoles && !allowedRoles.includes(user.role)) {
-      router.replace(getDashboardPath(user.role));
+    if (allowedKey) {
+      const roles = allowedKey.split("|") as UserRole[];
+      if (!roles.includes(user.role)) {
+        router.replace(getDashboardPath(user.role));
+      }
     }
-  }, [user, loading, router, allowedRoles]);
+  }, [user, loading, router, allowedKey]);
 
   return { user, loading };
 }
