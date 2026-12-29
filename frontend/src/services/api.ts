@@ -53,8 +53,20 @@ class ApiClient {
     }
   }
 
-  private handleAuthFailure(status: number, hadToken: boolean) {
-    if (status === 401 || (status === 403 && hadToken)) {
+  /**
+   * Only clear the browser session for true auth failures (missing/expired/disabled token).
+   * Permission denials (403, ACCESS_DENIED) must keep the user signed in — otherwise visiting
+   * an admin-only URL briefly fires a forbidden API and logs TEACHER/STUDENT/PARENT out.
+   */
+  private handleAuthFailure(
+    status: number,
+    hadToken: boolean,
+    errorCode?: string | null
+  ) {
+    if (!hadToken) return;
+    if (status === 403) return;
+    if (errorCode === "ACCESS_DENIED" || errorCode === "INSTITUTE_INACTIVE") return;
+    if (status === 401) {
       this.clearSessionAndRedirect();
     }
   }
@@ -99,6 +111,11 @@ class ApiClient {
     try {
       data = await response.json();
     } catch {
+      // Empty 401 from Spring entry-point on role mismatch — do not wipe session.
+      // Real expired tokens still clear via /auth/me boot or a later JSON 401.
+      if (response.status === 401 && !!token) {
+        throw new Error("Request failed (401)");
+      }
       this.handleAuthFailure(response.status, !!token);
       throw new Error(
         response.ok ? "Invalid server response" : `Request failed (${response.status})`
@@ -106,7 +123,7 @@ class ApiClient {
     }
 
     if (!response.ok || !data.success) {
-      this.handleAuthFailure(response.status, !!token);
+      this.handleAuthFailure(response.status, !!token, data.error?.code);
       const error = new Error(data.error?.message || "Request failed") as Error & {
         code?: string;
         fields?: Record<string, string>;

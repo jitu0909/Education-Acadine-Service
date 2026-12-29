@@ -99,22 +99,22 @@ test.describe("Auth", () => {
   });
 
   test("teacher login", async ({ page }) => {
-    test.skip(true, "Demo teacher may belong to inactive JITS institute");
     await loginAs(page, DEMO.teacher, /\/app$/);
     await expect(page.locator("main").getByText(/Teacher Dashboard|My Batches|My Students/i).first()).toBeVisible();
   });
 
   test("student login", async ({ page }) => {
-    test.skip(true, "Demo student may belong to inactive JITS institute");
     await loginAs(page, DEMO.student, /\/app$/);
     await expect(page.getByText("Loading your portal…")).toHaveCount(0);
     await expect(page.getByRole("heading", { name: /My Dashboard|Dashboard/i }).filter({ visible: true })).toBeVisible();
+    await expect(
+      page.getByText("Present (30 days)").or(page.getByText("Absent (30 days)")).filter({ visible: true }).first()
+    ).toBeVisible();
   });
 
   test("parent login lands on my-child", async ({ page }) => {
-    test.skip(true, "Demo parent may belong to inactive JITS institute");
     await loginAs(page, DEMO.parent, /\/app\/my-child/);
-    await expect(page.locator("main").getByText(/child|parent|dashboard|attendance/i).first()).toBeVisible();
+    await expect(page.locator("main").getByText(/child|parent|dashboard|attendance|Present|Pending/i).first()).toBeVisible();
   });
 
   test("super admin login", async ({ page }) => {

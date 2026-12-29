@@ -75,6 +75,8 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.PUT, "/api/v1/students/me").hasRole("STUDENT")
                 .requestMatchers(HttpMethod.POST, "/api/v1/students/*/parent-login").hasRole("INSTITUTE_ADMIN")
                 .requestMatchers("/api/v1/students/**").hasAnyRole("INSTITUTE_ADMIN", "TEACHER")
+                // Align with TeacherController @PreAuthorize (list/get allow TEACHER)
+                .requestMatchers(HttpMethod.GET, "/api/v1/teachers/**").hasAnyRole("INSTITUTE_ADMIN", "TEACHER")
                 .requestMatchers("/api/v1/teachers/**").hasRole("INSTITUTE_ADMIN")
                 .requestMatchers("/api/v1/parent/**").hasRole("PARENT")
                 .requestMatchers("/api/v1/notifications/**").authenticated()
@@ -103,8 +105,18 @@ public class SecurityConfig {
             .authenticationProvider(authenticationProvider)
             .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
             .exceptionHandling(ex -> ex
-                .authenticationEntryPoint((request, response, authException) ->
-                    response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Authentication required")))
+                .authenticationEntryPoint((request, response, authException) -> {
+                    response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+                    response.setContentType("application/json");
+                    response.getWriter().write(
+                        "{\"success\":false,\"error\":{\"code\":\"UNAUTHORIZED\",\"message\":\"Authentication required\"}}");
+                })
+                .accessDeniedHandler((request, response, accessDeniedException) -> {
+                    response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+                    response.setContentType("application/json");
+                    response.getWriter().write(
+                        "{\"success\":false,\"error\":{\"code\":\"ACCESS_DENIED\",\"message\":\"You do not have permission for this action\"}}");
+                }))
             .headers(headers -> headers.frameOptions(frame -> frame.sameOrigin()));
 
         return http.build();

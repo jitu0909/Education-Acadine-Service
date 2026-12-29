@@ -82,7 +82,7 @@ function matchesTeacherSearch(teacher: Teacher, query: string): boolean {
 }
 
 export default function TeachersPage() {
-  const { user, loading } = useRequireAuth(["INSTITUTE_ADMIN"]);
+  const { user, loading, authorized } = useRequireAuth(["INSTITUTE_ADMIN"]);
   const { confirm } = useConfirm();
   const notify = useNotify();
   const [teachers, setTeachers] = useState<Teacher[]>([]);
@@ -118,16 +118,16 @@ export default function TeachersPage() {
   }, [query, statusFilter]);
 
   useEffect(() => {
-    if (user) load();
-  }, [user, query, statusFilter, load]);
+    if (user && authorized) load();
+  }, [user, authorized, query, statusFilter, load]);
 
   useEffect(() => {
-    if (!user) return;
+    if (!user || !authorized) return;
     const trimmed = search.trim();
     const delay = trimmed === "" ? 0 : 350;
     const timer = setTimeout(() => setQuery(trimmed), delay);
     return () => clearTimeout(timer);
-  }, [search, user]);
+  }, [search, user, authorized]);
 
   const handleSearch = () => setQuery(search.trim());
 

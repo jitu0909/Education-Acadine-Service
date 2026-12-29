@@ -120,7 +120,7 @@ function matchesStudentSearch(student: Student, query: string): boolean {
 }
 
 export default function StudentsPage() {
-  const { user, loading } = useRequireAuth(["INSTITUTE_ADMIN"]);
+  const { user, loading, authorized } = useRequireAuth(["INSTITUTE_ADMIN"]);
   const { confirm } = useConfirm();
   const notify = useNotify();
   const [students, setStudents] = useState<Student[]>([]);
@@ -175,11 +175,12 @@ export default function StudentsPage() {
   }, [page, query, statusFilter]);
 
   useEffect(() => {
-    if (user) load(page, query);
-  }, [user, page, query, statusFilter, load]);
+    // Wait for role gate — wrong-role users redirect; do not hit admin APIs (clears session on 401).
+    if (user && authorized) load(page, query);
+  }, [user, authorized, page, query, statusFilter, load]);
 
   useEffect(() => {
-    if (!user) return;
+    if (!user || !authorized) return;
     const trimmed = search.trim();
     const delay = trimmed === "" ? 0 : 350;
     const timer = setTimeout(() => {
@@ -187,12 +188,12 @@ export default function StudentsPage() {
       setQuery(trimmed);
     }, delay);
     return () => clearTimeout(timer);
-  }, [search, user]);
+  }, [search, user, authorized]);
 
   useEffect(() => {
-    if (!user) return;
+    if (!user || !authorized) return;
     setPage(0);
-  }, [statusFilter, user]);
+  }, [statusFilter, user, authorized]);
 
   const handleSearch = () => {
     setPage(0);

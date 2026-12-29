@@ -34,6 +34,7 @@ export default function FeesPage() {
   const notify = useNotify();
   const router = useRouter();
   const isAdmin = user?.role === "INSTITUTE_ADMIN";
+  const canViewFees = user?.role === "INSTITUTE_ADMIN" || user?.role === "STUDENT";
   const [fees, setFees] = useState<StudentFee[]>([]);
   const [students, setStudents] = useState<Student[]>([]);
   const [assignOpen, setAssignOpen] = useState(false);
@@ -75,8 +76,16 @@ export default function FeesPage() {
   const [recurringErrors, setRecurringErrors] = useState<FieldErrors>({});
 
   useEffect(() => {
-    if (!loading && !user) router.replace("/login");
-  }, [user, loading, router]);
+    if (loading) return;
+    if (!user) {
+      router.replace("/login");
+      return;
+    }
+    // Parents see fees on my-child; teachers have no fee portal.
+    if (!canViewFees) {
+      router.replace(user.role === "PARENT" ? "/app/my-child" : "/app");
+    }
+  }, [user, loading, router, canViewFees]);
 
   const load = () =>
     api.getFees().then(setFees).catch((err) => {
@@ -87,14 +96,14 @@ export default function FeesPage() {
     api.getRecurringFeePlans().then(setRecurringPlans).catch(console.error);
 
   useEffect(() => {
-    if (user) {
+    if (user && canViewFees) {
       load();
       if (isAdmin) {
         api.getStudents().then((r) => setStudents(r.content)).catch(console.error);
         loadRecurringPlans();
       }
     }
-  }, [user, isAdmin]);
+  }, [user, isAdmin, canViewFees]);
 
   const openAssign = () => {
     setAssignForm({ studentId: "", title: "", amount: "", dueDate: "" });
@@ -313,7 +322,7 @@ export default function FeesPage() {
     }
   };
 
-  if (loading || !user) return <AuthLoadingScreen />;
+  if (loading || !user || !canViewFees) return <AuthLoadingScreen />;
 
   const pendingTotal = fees
     .filter((f) => f.status === "PENDING" || f.status === "PARTIAL")

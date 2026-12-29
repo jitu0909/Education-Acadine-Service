@@ -11,6 +11,8 @@ export function useRequireAuth(allowedRoles?: UserRole[]) {
   const router = useRouter();
   // Callers pass inline role arrays; compare by value so this effect is stable across renders.
   const allowedKey = allowedRoles?.length ? allowedRoles.join("|") : "";
+  const authorized =
+    !!user && (!allowedKey || allowedKey.split("|").includes(user.role));
 
   useEffect(() => {
     if (loading) return;
@@ -31,5 +33,5 @@ export function useRequireAuth(allowedRoles?: UserRole[]) {
     }
   }, [user, loading, router, allowedKey]);
 
-  return { user, loading };
+  return { user, loading, authorized };
 }

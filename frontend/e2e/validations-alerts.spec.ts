@@ -112,12 +112,12 @@ test.describe("Validations, alerts, notifications", () => {
     }
 
     // Confirm restore works
-    await loginAs(page, DEMO.admin, /\/app$/);
+    await loginAs(page, DEMO.instituteAdmin, /\/app$/);
   });
 
   test("student create modal blocks empty required fields", async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "chromium-desktop", "desktop only");
-    await loginAs(page, DEMO.admin, /\/app$/);
+    await loginAs(page, DEMO.instituteAdmin, /\/app$/);
     await page.goto("/app/students");
     await page.getByRole("button", { name: /add student/i }).click();
     const dialog = page.getByRole("dialog");
@@ -129,7 +129,7 @@ test.describe("Validations, alerts, notifications", () => {
 
   test("fees assign modal validates required fields", async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "chromium-desktop", "desktop only");
-    await loginAs(page, DEMO.admin, /\/app$/);
+    await loginAs(page, DEMO.instituteAdmin, /\/app$/);
     await page.goto("/app/fees");
     await page.getByRole("button", { name: /assign fee/i }).click();
     const dialog = page.getByRole("dialog");
@@ -146,7 +146,7 @@ test.describe("Validations, alerts, notifications", () => {
     request,
   }, testInfo) => {
     test.skip(testInfo.project.name !== "chromium-desktop", "desktop only");
-    const token = await apiLogin(request, DEMO.admin.email, DEMO.admin.password);
+    const token = await apiLogin(request, DEMO.instituteAdmin.email, DEMO.instituteAdmin.password);
     const settingsRes = await request.get(`${API_BASE}/api/v1/notifications/settings`, {
       headers: { Authorization: `Bearer ${token}` },
       timeout: 60_000,
@@ -163,7 +163,7 @@ test.describe("Validations, alerts, notifications", () => {
     });
     expect(unread.ok()).toBeTruthy();
 
-    await loginAs(page, DEMO.admin, /\/app$/);
+    await loginAs(page, DEMO.instituteAdmin, /\/app$/);
     await page.goto("/app/settings");
     await expect(page.getByRole("heading", { name: /Notifications/i }).or(page.getByText("Notifications")).first()).toBeVisible();
     await expect(

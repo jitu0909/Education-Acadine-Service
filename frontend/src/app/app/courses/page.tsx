@@ -16,7 +16,7 @@ import { BookOpen, Pencil, Plus, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 
 export default function CoursesPage() {
-  const { user, loading } = useRequireAuth(["INSTITUTE_ADMIN"]);
+  const { user, loading, authorized } = useRequireAuth(["INSTITUTE_ADMIN"]);
   const { confirm } = useConfirm();
   const notify = useNotify();
   const [courses, setCourses] = useState<Course[]>([]);
@@ -49,7 +49,7 @@ export default function CoursesPage() {
   };
 
   useEffect(() => {
-    if (!user) return;
+    if (!user || !authorized) return;
     api.getCourses()
       .then((data) => {
         setCourses(data);
@@ -68,7 +68,7 @@ export default function CoursesPage() {
         });
       })
       .catch(console.error);
-  }, [user]);
+  }, [user, authorized]);
 
   const load = () => {
     api.getCourses()
