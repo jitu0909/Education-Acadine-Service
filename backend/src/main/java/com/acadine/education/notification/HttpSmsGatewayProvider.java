@@ -46,8 +46,8 @@ public class HttpSmsGatewayProvider implements SmsProvider {
                 .toBodilessEntity();
             log.info("SMS sent via institute gateway to {}", normalized);
         } catch (Exception e) {
+            // Never fail attendance/result flows when the institute gateway is down.
             log.warn("Failed to send SMS via gateway to {}: {}", normalized, e.getMessage());
-            throw new IllegalStateException("Failed to send SMS via gateway", e);
         }
     }
 

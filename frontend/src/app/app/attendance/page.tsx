@@ -360,7 +360,7 @@ export default function AttendancePage() {
       setStatuses(map);
       notify.success("Attendance saved");
     } catch (err) {
-      notify.error("Failed to save attendance", err instanceof Error ? err.message : "Failed to save");
+      notify.error("Failed to save attendance", getApiErrorMessage(err, "Failed to save attendance"));
     } finally {
       setSaving(false);
     }

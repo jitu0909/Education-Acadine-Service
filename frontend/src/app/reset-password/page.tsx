@@ -95,7 +95,7 @@ function ResetPasswordForm() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 allowPasswordToggle
-                required
+                autoComplete="new-password"
               />
               <Input
                 id="confirm-password"
@@ -105,7 +105,7 @@ function ResetPasswordForm() {
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 allowPasswordToggle
-                required
+                autoComplete="new-password"
               />
               <Button type="submit" className="w-full" disabled={submitting || !token}>
                 {submitting ? "Updating..." : "Update password"}

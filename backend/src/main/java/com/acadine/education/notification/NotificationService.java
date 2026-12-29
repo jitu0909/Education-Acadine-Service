@@ -57,8 +57,23 @@ public class NotificationService {
     @Value("${app.email.from:}")
     private String emailFrom;
 
+    @Value("${app.email.resend.api-key:}")
+    private String resendApiKey;
+
+    @Value("${SMTP_HOST:}")
+    private String smtpHost;
+
     @Value("${app.sms.provider:log}")
     private String configuredSmsProvider;
+
+    @Value("${app.sms.msg91.auth-key:}")
+    private String msg91AuthKey;
+
+    @Value("${app.sms.msg91.sender-id:}")
+    private String msg91SenderId;
+
+    @Value("${app.sms.gateway-url:}")
+    private String smsGatewayUrl;
 
     public List<NotificationResponse> listForUser(Long tenantId, Long userId) {
         return notificationRepository.findAllByTenantIdAndUserIdOrderByCreatedAtDesc(tenantId, userId)
@@ -336,12 +351,31 @@ public class NotificationService {
     }
 
     private boolean isServerEmailConfigured() {
-        return !"log".equalsIgnoreCase(configuredEmailProvider)
-            && emailFrom != null
-            && !emailFrom.isBlank();
+        if ("log".equalsIgnoreCase(configuredEmailProvider)
+            || emailFrom == null
+            || emailFrom.isBlank()) {
+            return false;
+        }
+        if ("resend".equalsIgnoreCase(configuredEmailProvider)) {
+            return resendApiKey != null && !resendApiKey.isBlank();
+        }
+        if ("smtp".equalsIgnoreCase(configuredEmailProvider)) {
+            return smtpHost != null && !smtpHost.isBlank();
+        }
+        return true;
     }
 
     private boolean isServerSmsConfigured() {
-        return !"log".equalsIgnoreCase(configuredSmsProvider);
+        if ("log".equalsIgnoreCase(configuredSmsProvider)) {
+            return false;
+        }
+        if ("msg91".equalsIgnoreCase(configuredSmsProvider)) {
+            return msg91AuthKey != null && !msg91AuthKey.isBlank()
+                && msg91SenderId != null && !msg91SenderId.isBlank();
+        }
+        if ("http".equalsIgnoreCase(configuredSmsProvider)) {
+            return smsGatewayUrl != null && !smsGatewayUrl.isBlank();
+        }
+        return true;
     }
 }

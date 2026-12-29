@@ -285,14 +285,29 @@ export default function SettingsPage() {
           </p>
           {!notifSettings.serverEmailConfigured || !notifSettings.serverSmsConfigured ? (
             <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
-              Server setup required on Render:
-              {!notifSettings.serverEmailConfigured && (
+              <p className="font-semibold">Delivery status on this server</p>
+              {notifSettings.serverEmailConfigured ? (
+                <span className="block mt-1 text-emerald-800">
+                  Email provider is configured — password reset and parent emails can be delivered.
+                </span>
+              ) : (
                 <span className="block mt-1">
-                  Email: set EMAIL_PROVIDER=smtp, SMTP_* and EMAIL_FROM (see docs/email-setup.md)
+                  Email is in logging-only mode. Forgot-password and parent emails will not reach
+                  inboxes until EMAIL_PROVIDER is set to smtp or resend with EMAIL_FROM and provider
+                  keys (see docs/email-setup.md).
                 </span>
               )}
-              {!notifSettings.serverSmsConfigured && (
-                <span className="block mt-1">SMS: set SMS_PROVIDER=msg91 (or http) with gateway keys</span>
+              {notifSettings.serverSmsConfigured ? (
+                <span className="block mt-1 text-emerald-800">
+                  SMS provider is configured — parent mobiles can receive alerts when SMS toggles
+                  are on.
+                </span>
+              ) : (
+                <span className="block mt-1">
+                  SMS is in logging-only mode. Toggles below are saved, but no SMS is sent until
+                  SMS_PROVIDER=msg91 (with MSG91_AUTH_KEY + MSG91_SENDER_ID) or SMS_PROVIDER=http
+                  with SMS_GATEWAY_URL. Attendance/results still save without crashing.
+                </span>
               )}
             </div>
           ) : (

@@ -3,11 +3,20 @@
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { AuthLoadingScreen } from "@/components/ui/AppLoadingShell";
 import { Button } from "@/components/ui/Button";
+import { FormAlert } from "@/components/ui/FormAlert";
 import { Input } from "@/components/ui/Input";
 import { Modal, ModalFooter, Select } from "@/components/ui/Modal";
 import { Badge, PageHeader, Table, TableCell, TableRow } from "@/components/ui/Table";
 import { useAuth } from "@/hooks/useAuth";
 import { useNotify } from "@/hooks/useNotify";
+import {
+  FieldErrors,
+  firstFieldError,
+  getApiErrorMessage,
+  hasFieldErrors,
+  validatePositiveNumber,
+  validateRequired,
+} from "@/lib/validation";
 import { api } from "@/services/api";
 import type { FeePayment, RecurringFeePlan, Student, StudentFee } from "@/types";
 import { CalendarClock, IndianRupee, Pencil, Plus, RefreshCw } from "lucide-react";
@@ -60,12 +69,19 @@ export default function FeesPage() {
     amount: "",
     dueDayOfMonth: "5",
   });
+  const [assignErrors, setAssignErrors] = useState<FieldErrors>({});
+  const [editErrors, setEditErrors] = useState<FieldErrors>({});
+  const [payErrors, setPayErrors] = useState<FieldErrors>({});
+  const [recurringErrors, setRecurringErrors] = useState<FieldErrors>({});
 
   useEffect(() => {
     if (!loading && !user) router.replace("/login");
   }, [user, loading, router]);
 
-  const load = () => api.getFees().then(setFees).catch(console.error);
+  const load = () =>
+    api.getFees().then(setFees).catch((err) => {
+      notify.error("Failed to load fees", getApiErrorMessage(err, "Failed to load fees"));
+    });
 
   const loadRecurringPlans = () =>
     api.getRecurringFeePlans().then(setRecurringPlans).catch(console.error);
@@ -82,6 +98,7 @@ export default function FeesPage() {
 
   const openAssign = () => {
     setAssignForm({ studentId: "", title: "", amount: "", dueDate: "" });
+    setAssignErrors({});
     setAssignOpen(true);
   };
 
@@ -93,6 +110,7 @@ export default function FeesPage() {
       amount: "",
       dueDayOfMonth: "5",
     });
+    setRecurringErrors({});
     setRecurringOpen(true);
   };
 
@@ -112,6 +130,7 @@ export default function FeesPage() {
       amount: String(fee.amount),
       dueDate: fee.dueDate || "",
     });
+    setEditErrors({});
     setEditOpen(true);
   };
 
@@ -122,6 +141,7 @@ export default function FeesPage() {
       paymentMethod: "CASH",
       transactionRef: "",
     });
+    setPayErrors({});
     setPayOpen(true);
   };
 
@@ -138,11 +158,23 @@ export default function FeesPage() {
   };
 
   const handleAssign = async () => {
+    const errors: FieldErrors = {};
+    if (!assignForm.studentId) errors.studentId = "Student is required";
+    const titleError = validateRequired(assignForm.title, "Fee title");
+    if (titleError) errors.title = titleError;
+    const amountError = validatePositiveNumber(assignForm.amount, "Amount");
+    if (amountError) errors.amount = amountError;
+    setAssignErrors(errors);
+    if (hasFieldErrors(errors)) {
+      notify.warning("Check the form", firstFieldError(errors) || "Fix the highlighted fields");
+      return;
+    }
+
     setSubmitting(true);
     try {
       await api.createFee({
         studentId: Number(assignForm.studentId),
-        title: assignForm.title,
+        title: assignForm.title.trim(),
         amount: Number(assignForm.amount),
         dueDate: assignForm.dueDate || null,
       });
@@ -150,7 +182,7 @@ export default function FeesPage() {
       load();
       notify.success("Fee assigned");
     } catch (err) {
-      notify.error("Failed to assign fee", err instanceof Error ? err.message : "Failed to assign fee");
+      notify.error("Failed to assign fee", getApiErrorMessage(err, "Failed to assign fee"));
     } finally {
       setSubmitting(false);
     }
@@ -158,11 +190,22 @@ export default function FeesPage() {
 
   const handleEdit = async () => {
     if (!selectedFee) return;
+    const errors: FieldErrors = {};
+    const titleError = validateRequired(editForm.title, "Fee title");
+    if (titleError) errors.title = titleError;
+    const amountError = validatePositiveNumber(editForm.amount, "Amount");
+    if (amountError) errors.amount = amountError;
+    setEditErrors(errors);
+    if (hasFieldErrors(errors)) {
+      notify.warning("Check the form", firstFieldError(errors) || "Fix the highlighted fields");
+      return;
+    }
+
     setSubmitting(true);
     try {
       await api.updateFee(selectedFee.id, {
         studentId: selectedFee.studentId,
-        title: editForm.title,
+        title: editForm.title.trim(),
         amount: Number(editForm.amount),
         dueDate: editForm.dueDate || null,
       });
@@ -170,7 +213,7 @@ export default function FeesPage() {
       load();
       notify.success("Fee updated");
     } catch (err) {
-      notify.error("Failed to update fee", err instanceof Error ? err.message : "Failed to update fee");
+      notify.error("Failed to update fee", getApiErrorMessage(err, "Failed to update fee"));
     } finally {
       setSubmitting(false);
     }
@@ -178,6 +221,18 @@ export default function FeesPage() {
 
   const handlePay = async () => {
     if (!selectedFee) return;
+    const errors: FieldErrors = {};
+    const amountError = validatePositiveNumber(payForm.amount, "Amount");
+    if (amountError) errors.amount = amountError;
+    else if (Number(payForm.amount) > selectedFee.balanceDue) {
+      errors.amount = `Amount cannot exceed balance due (Rs ${selectedFee.balanceDue})`;
+    }
+    setPayErrors(errors);
+    if (hasFieldErrors(errors)) {
+      notify.warning("Check the form", firstFieldError(errors) || "Fix the highlighted fields");
+      return;
+    }
+
     setSubmitting(true);
     try {
       await api.recordFeePayment(selectedFee.id, {
@@ -189,22 +244,35 @@ export default function FeesPage() {
       load();
       notify.success("Payment recorded");
     } catch (err) {
-      notify.error("Failed to record payment", err instanceof Error ? err.message : "Failed to record payment");
+      notify.error("Failed to record payment", getApiErrorMessage(err, "Failed to record payment"));
     } finally {
       setSubmitting(false);
     }
   };
 
   const handleRecurring = async () => {
+    const errors: FieldErrors = {};
+    const titleError = validateRequired(recurringForm.title, "Plan title");
+    if (titleError) errors.title = titleError;
+    const amountError = validatePositiveNumber(recurringForm.amount, "Amount");
+    if (amountError) errors.amount = amountError;
+    const dueDay = Number(recurringForm.dueDayOfMonth);
+    if (!recurringForm.dueDayOfMonth || Number.isNaN(dueDay) || dueDay < 1 || dueDay > 28) {
+      errors.dueDayOfMonth = "Due day must be between 1 and 28";
+    }
     if (!recurringForm.applyToAllStudents && recurringForm.selectedStudentIds.length === 0) {
-      notify.error("Select students", "Choose at least one student for this recurring plan");
+      errors.students = "Choose at least one student for this recurring plan";
+    }
+    setRecurringErrors(errors);
+    if (hasFieldErrors(errors)) {
+      notify.warning("Check the form", firstFieldError(errors) || "Fix the highlighted fields");
       return;
     }
 
     setSubmitting(true);
     try {
       await api.createRecurringFeePlan({
-        title: recurringForm.title,
+        title: recurringForm.title.trim(),
         amount: Number(recurringForm.amount),
         dueDayOfMonth: Number(recurringForm.dueDayOfMonth),
         applyToAllStudents: recurringForm.applyToAllStudents,
@@ -216,7 +284,7 @@ export default function FeesPage() {
     } catch (err) {
       notify.error(
         "Failed to save recurring plan",
-        err instanceof Error ? err.message : "Failed to save recurring plan"
+        getApiErrorMessage(err, "Failed to save recurring plan")
       );
     } finally {
       setSubmitting(false);
@@ -238,7 +306,7 @@ export default function FeesPage() {
     } catch (err) {
       notify.error(
         "Failed to generate monthly fees",
-        err instanceof Error ? err.message : "Failed to generate monthly fees"
+        getApiErrorMessage(err, "Failed to generate monthly fees")
       );
     } finally {
       setGeneratingMonthly(false);
@@ -388,24 +456,28 @@ export default function FeesPage() {
             }
           >
             <div className="space-y-4">
+              <FormAlert message={firstFieldError(assignErrors) || undefined} />
               <Select
                 label="Student"
                 value={assignForm.studentId}
                 onChange={(v) => setAssignForm({ ...assignForm, studentId: v })}
                 options={students.map((s) => ({ value: String(s.id), label: s.name }))}
                 placeholder="Select student"
+                error={assignErrors.studentId}
               />
               <Input
                 label="Fee Title"
                 value={assignForm.title}
                 onChange={(e) => setAssignForm({ ...assignForm, title: e.target.value })}
                 placeholder="Monthly tuition — March"
+                error={assignErrors.title}
               />
               <Input
                 label="Amount (Rs)"
                 type="number"
                 value={assignForm.amount}
                 onChange={(e) => setAssignForm({ ...assignForm, amount: e.target.value })}
+                error={assignErrors.amount}
               />
               <Input
                 label="Due Date"
@@ -430,16 +502,19 @@ export default function FeesPage() {
             }
           >
             <div className="space-y-4">
+              <FormAlert message={firstFieldError(editErrors) || undefined} />
               <Input
                 label="Fee Title"
                 value={editForm.title}
                 onChange={(e) => setEditForm({ ...editForm, title: e.target.value })}
+                error={editErrors.title}
               />
               <Input
                 label="Amount (Rs)"
                 type="number"
                 value={editForm.amount}
                 onChange={(e) => setEditForm({ ...editForm, amount: e.target.value })}
+                error={editErrors.amount}
               />
               <Input
                 label="Due Date"
@@ -464,6 +539,7 @@ export default function FeesPage() {
             }
           >
             <div className="space-y-4">
+              <FormAlert message={firstFieldError(payErrors) || undefined} />
               <p className="text-sm text-muted-foreground">
                 Balance due: Rs {selectedFee?.balanceDue ?? 0}
               </p>
@@ -472,6 +548,7 @@ export default function FeesPage() {
                 type="number"
                 value={payForm.amount}
                 onChange={(e) => setPayForm({ ...payForm, amount: e.target.value })}
+                error={payErrors.amount}
               />
               <Select
                 label="Payment Method"
@@ -506,6 +583,7 @@ export default function FeesPage() {
             }
           >
             <div className="space-y-4">
+              <FormAlert message={firstFieldError(recurringErrors) || undefined} />
               <Select
                 label="Apply to"
                 value={recurringForm.applyToAllStudents ? "all" : "selected"}
@@ -542,6 +620,9 @@ export default function FeesPage() {
                       <p className="text-sm text-muted-foreground">No students yet. Add students first.</p>
                     )}
                   </div>
+                  {recurringErrors.students && (
+                    <p className="mt-2 text-xs text-destructive">{recurringErrors.students}</p>
+                  )}
                   {recurringForm.selectedStudentIds.length > 0 && (
                     <p className="mt-2 text-xs text-muted-foreground">
                       {recurringForm.selectedStudentIds.length} student(s) selected
@@ -554,12 +635,14 @@ export default function FeesPage() {
                 value={recurringForm.title}
                 onChange={(e) => setRecurringForm({ ...recurringForm, title: e.target.value })}
                 placeholder="Monthly tuition"
+                error={recurringErrors.title}
               />
               <Input
                 label="Amount (Rs)"
                 type="number"
                 value={recurringForm.amount}
                 onChange={(e) => setRecurringForm({ ...recurringForm, amount: e.target.value })}
+                error={recurringErrors.amount}
               />
               <Input
                 label="Due day of month (1–28)"
@@ -570,6 +653,7 @@ export default function FeesPage() {
                 onChange={(e) =>
                   setRecurringForm({ ...recurringForm, dueDayOfMonth: e.target.value })
                 }
+                error={recurringErrors.dueDayOfMonth}
               />
             </div>
           </Modal>

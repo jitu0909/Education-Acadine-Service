@@ -109,8 +109,29 @@ export type ApiErrorLike = Error & {
 };
 
 export function getApiErrorMessage(error: unknown, fallback = "Something went wrong"): string {
-  if (error instanceof Error && error.message) return error.message;
-  return fallback;
+  if (!(error instanceof Error) || !error.message) return fallback;
+
+  const message = error.message.trim();
+  const lower = message.toLowerCase();
+
+  if (
+    lower === "failed to fetch" ||
+    lower.includes("networkerror") ||
+    lower.includes("load failed") ||
+    lower.includes("network request failed")
+  ) {
+    return "Cannot reach the server. It may be waking up or blocked by the network — wait a few seconds and try again.";
+  }
+
+  if (lower.includes("timed out") || lower.includes("timeout") || error.name === "AbortError") {
+    return "Request timed out. The server may be waking up — please try again.";
+  }
+
+  if (lower.includes("cors") || lower.includes("cross-origin")) {
+    return "Browser blocked the request (CORS). Please refresh and try again, or contact support if it persists.";
+  }
+
+  return message || fallback;
 }
 
 export function getApiFieldErrors(error: unknown): FieldErrors {

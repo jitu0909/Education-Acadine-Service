@@ -55,8 +55,8 @@ public class Msg91SmsProvider implements SmsProvider {
                 .body(String.class);
             log.info("SMS sent via MSG91 to {} (response={})", normalizedMobile, response);
         } catch (Exception e) {
+            // Never fail the calling business flow (attendance/results) because SMS delivery failed.
             log.warn("Failed to send SMS via MSG91 to {}: {}", normalizedMobile, e.getMessage());
-            throw new IllegalStateException("Failed to send SMS", e);
         }
     }
 

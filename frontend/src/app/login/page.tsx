@@ -236,7 +236,7 @@ export default function LoginPage() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   error={fieldErrors.email}
-                  required
+                  autoComplete="username"
                 />
                 <Input
                   id="password"
@@ -247,7 +247,7 @@ export default function LoginPage() {
                   onChange={(e) => setPassword(e.target.value)}
                   error={fieldErrors.password}
                   allowPasswordToggle
-                  required
+                  autoComplete="current-password"
                 />
                 <div className="flex justify-end">
                   <button
@@ -323,12 +323,21 @@ export default function LoginPage() {
       >
         <form id="forgot-password-form" onSubmit={handleForgotSubmit} className="space-y-4">
           <p className="text-sm text-muted-foreground">
-            Enter your account email. We will send a link to reset your password.
+            Enter your account email. If an account exists, we send a reset link to that address.
+            Check spam/junk if it does not arrive within a few minutes.
           </p>
           <FormAlert message={forgotError} />
           {forgotSuccess ? (
-            <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
-              {forgotSuccess}
+            <div
+              className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"
+              role="status"
+            >
+              <p>{forgotSuccess}</p>
+              <p className="mt-2 text-xs text-emerald-700/90">
+                Did not get an email? Confirm the address is correct, check spam, then try again.
+                If your institute email delivery is not configured on the server, ask Super Admin
+                to finish email setup.
+              </p>
             </div>
           ) : (
             <Input
@@ -338,7 +347,7 @@ export default function LoginPage() {
               placeholder="admin@edvexa.com"
               value={forgotEmail}
               onChange={(e) => setForgotEmail(e.target.value)}
-              required
+              autoComplete="email"
             />
           )}
         </form>

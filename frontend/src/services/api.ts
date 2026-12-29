@@ -80,8 +80,16 @@ class ApiClient {
         signal: controller.signal,
       });
     } catch (error) {
-      if (error instanceof DOMException && error.name === "AbortError") {
+      if (
+        (error instanceof DOMException && error.name === "AbortError") ||
+        (error instanceof Error && error.name === "AbortError")
+      ) {
         throw new Error("Request timed out. The server may be waking up — please try again.");
+      }
+      if (error instanceof TypeError) {
+        throw new Error(
+          "Cannot reach the server. It may be waking up or blocked by the network — wait a few seconds and try again."
+        );
       }
       throw error;
     } finally {
