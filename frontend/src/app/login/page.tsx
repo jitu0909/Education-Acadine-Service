@@ -174,31 +174,35 @@ export default function LoginPage() {
               ))}
             </ul>
 
-            <div className="mt-8 overflow-hidden rounded-2xl border border-white/15 shadow-float">
-              <div className="relative h-36">
-                <Image
-                  src={TEAM_IMAGE}
-                  alt="Connected coaching teams collaborating"
-                  fill
-                  className="object-cover"
-                  sizes="400px"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-sky-950/80 to-transparent" />
-                <div className="absolute bottom-0 left-0 right-0 p-4">
-                  <p className="text-xs font-semibold uppercase tracking-wider text-sky-200">
-                    Community
-                  </p>
-                  <p className="font-display text-sm font-bold text-white">
-                    Connected coaching teams
-                  </p>
+            <div className="mt-8 space-y-5">
+              <div className="overflow-hidden rounded-2xl border border-white/20 shadow-float">
+                <div className="relative aspect-[16/9] min-h-[9.5rem]">
+                  <Image
+                    src={TEAM_IMAGE}
+                    alt="Connected coaching teams collaborating"
+                    fill
+                    className="object-cover object-center"
+                    sizes="400px"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-sky-950/95 via-sky-950/45 to-transparent" />
+                  <div className="absolute inset-x-0 bottom-0 px-5 pb-5 pt-10">
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-sky-200/95">
+                      Community
+                    </p>
+                    <p className="mt-1 font-display text-base font-bold leading-snug text-white">
+                      Connected coaching teams
+                    </p>
+                  </div>
                 </div>
               </div>
-            </div>
-          </div>
 
-          <div className="flex items-center gap-2 text-xs text-sky-200/80">
-            <Shield className="h-4 w-4" />
-            {BRAND.name} · Encrypted &amp; secure
+              <div className="flex items-center gap-2.5 text-xs font-medium text-sky-100/85">
+                <Shield className="h-3.5 w-3.5 shrink-0 text-sky-200" aria-hidden />
+                <span>
+                  {BRAND.name} · Encrypted &amp; secure
+                </span>
+              </div>
+            </div>
           </div>
         </div>
       </div>
