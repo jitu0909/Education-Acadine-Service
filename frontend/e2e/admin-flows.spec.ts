@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { DEMO, loginAs } from "./helpers";
+import { DEMO, expectNoFatalConsoleErrors, loginAs } from "./helpers";
 
 async function expectPageHeading(page: import("@playwright/test").Page, text: string | RegExp) {
   await expect(page.getByText("Loading your portal…")).toHaveCount(0);
@@ -9,10 +9,11 @@ async function expectPageHeading(page: import("@playwright/test").Page, text: st
 
 test.describe("Institute admin flows", () => {
   test.beforeEach(async ({ page }) => {
-    await loginAs(page, DEMO.admin, /\/app$/);
+    await loginAs(page, DEMO.instituteAdmin, /\/app$/);
   });
 
   test("students page loads and opens add modal", async ({ page }) => {
+    const assertNoFatal = await expectNoFatalConsoleErrors(page);
     await page.goto("/app/students");
     await expectPageHeading(page, /^Students$/);
     const addBtn = page.getByRole("button", { name: /add student/i });
@@ -22,12 +23,14 @@ test.describe("Institute admin flows", () => {
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog")).toHaveCount(0);
 
-    // On desktop use sidebar; on mobile use bottom nav / hamburger destination.
-    const teachersLink = page.locator("aside a[href='/app/teachers']:visible, nav[aria-label='Mobile navigation'] a[href='/app/teachers']");
+    const teachersLink = page.locator(
+      "aside a[href='/app/teachers']:visible, nav[aria-label='Mobile navigation'] a[href='/app/teachers']"
+    );
     if (await teachersLink.count()) {
       await teachersLink.first().click();
       await expect(page).toHaveURL(/\/app\/teachers/);
     }
+    assertNoFatal();
   });
 
   test("teachers page loads", async ({ page }) => {

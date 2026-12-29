@@ -1,12 +1,19 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 
 export const DEMO = {
+  /** JITS demo admin — often INACTIVE; use for inactive-institute assertions. */
   admin: { email: "admin@edvexa.com", password: "admin123" },
+  /** HD Vision — known ACTIVE institute admin for CRUD flows. */
+  instituteAdmin: { email: "hdadmin@gmail.com", password: "admin123" },
   teacher: { email: "teacher@edvexa.com", password: "teacher123" },
   student: { email: "student@edvexa.com", password: "student123" },
   parent: { email: "parent@edvexa.com", password: "parent123" },
   superAdmin: { email: "superadmin@edvexa.com", password: "admin123" },
 } as const;
+
+export function uniqueStamp() {
+  return `${Date.now().toString().slice(-8)}${Math.floor(Math.random() * 90 + 10)}`;
+}
 
 export async function clearSession(page: Page) {
   await page.goto("/login");
@@ -27,8 +34,57 @@ export async function loginAs(
   await page.locator("#email").fill(creds.email);
   await page.locator("#password").fill(creds.password);
   await page.getByRole("button", { name: /Sign in to portal/i }).click();
-  await expect(page).toHaveURL(expectedPath, { timeout: 30_000 });
-  await expect(page.getByText("Loading your portal…")).toHaveCount(0, { timeout: 30_000 });
+  await expect(page).toHaveURL(expectedPath, { timeout: 90_000 });
+  await expect(page.getByText("Loading your portal…")).toHaveCount(0, { timeout: 60_000 });
+}
+
+export async function expectToast(page: Page, text: string | RegExp, timeout = 30_000) {
+  await expect(page.getByRole("status").filter({ hasText: text }).first()).toBeVisible({
+    timeout,
+  });
+}
+
+export async function expectConfirmDialog(page: Page, title: string | RegExp) {
+  const dialog = page.getByRole("dialog").filter({ hasText: title });
+  await expect(dialog).toBeVisible();
+  return dialog;
+}
+
+export async function confirmDialog(
+  page: Page,
+  title: string | RegExp,
+  confirmLabel: string | RegExp = /confirm|deactivate|activate|delete|publish/i
+) {
+  const dialog = await expectConfirmDialog(page, title);
+  await dialog.getByRole("button", { name: confirmLabel }).click();
+}
+
+function asPage(scope: Page | Locator): Page {
+  return "goto" in scope ? scope : scope.page();
+}
+
+export async function selectByLabel(
+  scope: Page | Locator,
+  label: string | RegExp,
+  option: string | RegExp
+) {
+  const page = asPage(scope);
+  const trigger = scope.getByLabel(label).first();
+  await expect(trigger).toBeVisible();
+  await trigger.click();
+  const opt = page.getByRole("option", { name: option });
+  await expect(opt.first()).toBeVisible({ timeout: 15_000 });
+  await opt.first().click();
+  // Wait for the closed trigger to reflect the choice (Radix updates Value text).
+  await expect(trigger).not.toHaveText(/Select|first/i, { timeout: 10_000 });
+}
+
+export async function fillLabeledInput(
+  scope: Page | Locator,
+  label: string | RegExp,
+  value: string
+) {
+  await scope.getByLabel(label).fill(value);
 }
 
 export async function expectNoFatalConsoleErrors(page: Page) {

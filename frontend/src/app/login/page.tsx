@@ -223,7 +223,7 @@ export default function LoginPage() {
                 </div>
               </div>
 
-              <form onSubmit={handleSubmit} className="space-y-4">
+              <form onSubmit={handleSubmit} className="space-y-4" noValidate>
                 <FormAlert message={error} />
                 {sessionExpired && !error && (
                   <FormAlert message="Your session expired. Please sign in again." />
@@ -321,7 +321,7 @@ export default function LoginPage() {
           </>
         }
       >
-        <form id="forgot-password-form" onSubmit={handleForgotSubmit} className="space-y-4">
+        <form id="forgot-password-form" onSubmit={handleForgotSubmit} className="space-y-4" noValidate>
           <p className="text-sm text-muted-foreground">
             Enter your account email. If an account exists, we send a reset link to that address.
             Check spam/junk if it does not arrive within a few minutes.
