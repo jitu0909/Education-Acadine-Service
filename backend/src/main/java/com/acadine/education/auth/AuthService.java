@@ -7,6 +7,7 @@ import com.acadine.education.auth.dto.MessageResponse;
 import com.acadine.education.auth.dto.ResetPasswordRequest;
 import com.acadine.education.auth.dto.UpdateProfileRequest;
 import com.acadine.education.common.exception.ConflictException;
+import com.acadine.education.common.exception.InstituteInactiveException;
 import com.acadine.education.common.security.UserPrincipal;
 import com.acadine.education.notification.EmailProvider;
 import com.acadine.education.notification.NotificationEmailTemplates;
@@ -58,6 +59,8 @@ public class AuthService {
 
         UserPrincipal principal = (UserPrincipal) authentication.getPrincipal();
         User user = userRepository.findById(principal.getId()).orElseThrow();
+
+        assertTenantAllowsLogin(user.getTenantId());
 
         user.setLastLoginAt(Instant.now());
         userRepository.save(user);
@@ -158,6 +161,17 @@ public class AuthService {
         }
         userRepository.save(user);
         return toUserInfo(user, principal, tenantNameFor(user));
+    }
+
+    private void assertTenantAllowsLogin(Long tenantId) {
+        if (tenantId == null) {
+            return; // Super Admin has no tenant
+        }
+        Tenant tenant = tenantRepository.findById(tenantId)
+            .orElseThrow(InstituteInactiveException::new);
+        if (!"ACTIVE".equalsIgnoreCase(tenant.getStatus())) {
+            throw new InstituteInactiveException();
+        }
     }
 
     private String tenantNameFor(User user) {

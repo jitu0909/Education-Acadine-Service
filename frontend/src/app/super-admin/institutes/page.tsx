@@ -71,7 +71,10 @@ export default function InstitutesPage() {
     const action = next === "ACTIVE" ? "Activate" : "Deactivate";
     const ok = await confirm({
       title: `${action} institute?`,
-      description: `${action} ${tenant.name}?`,
+      description:
+        next === "INACTIVE"
+          ? `Deactivate ${tenant.name}? Institute admins and users will not be able to sign in until you activate it again.`
+          : `Activate ${tenant.name}? Institute admins and users will be able to sign in again.`,
       confirmLabel: action,
       tone: next === "INACTIVE" ? "danger" : "default",
     });

@@ -1,12 +1,16 @@
 package com.acadine.education.auth;
 
 import com.acadine.education.common.context.TenantContext;
+import com.acadine.education.common.exception.InstituteInactiveException;
 import com.acadine.education.common.security.UserPrincipal;
+import com.acadine.education.tenant.entity.Tenant;
+import com.acadine.education.tenant.repository.TenantRepository;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.MediaType;
 import org.springframework.lang.NonNull;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -16,6 +20,7 @@ import org.springframework.util.StringUtils;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 
 @Component
 @RequiredArgsConstructor
@@ -23,6 +28,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final JwtTokenProvider jwtTokenProvider;
     private final CustomUserDetailsService userDetailsService;
+    private final TenantRepository tenantRepository;
 
     @Override
     protected void doFilterInternal(
@@ -37,9 +43,30 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 UserPrincipal principal = (UserPrincipal) userDetailsService.loadUserById(userId);
 
                 if (!principal.isEnabled()) {
-                    response.sendError(HttpServletResponse.SC_UNAUTHORIZED,
+                    writeJsonError(response, HttpServletResponse.SC_UNAUTHORIZED, "ACCOUNT_DISABLED",
                         "This account has been deactivated. Contact your institute admin.");
                     return;
+                }
+
+                if (!principal.isSuperAdmin()) {
+                    Long tenantId = principal.getTenantId();
+                    if (tenantId == null) {
+                        writeJsonError(response, HttpServletResponse.SC_FORBIDDEN, "ACCESS_DENIED",
+                            "Institute user must belong to a tenant");
+                        return;
+                    }
+                    if (!isTenantActive(tenantId)) {
+                        writeJsonError(response, HttpServletResponse.SC_FORBIDDEN, "INSTITUTE_INACTIVE",
+                            InstituteInactiveException.DEFAULT_MESSAGE);
+                        return;
+                    }
+                    Long jwtTenantId = jwtTokenProvider.getTenantId(token);
+                    if (jwtTenantId != null && !jwtTenantId.equals(tenantId)) {
+                        writeJsonError(response, HttpServletResponse.SC_UNAUTHORIZED, "INVALID_CREDENTIALS",
+                            "Tenant mismatch in token");
+                        return;
+                    }
+                    TenantContext.setTenantId(tenantId);
                 }
 
                 UsernamePasswordAuthenticationToken authentication =
@@ -48,28 +75,29 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 authentication.setDetails(
                     new WebAuthenticationDetailsSource().buildDetails(request));
                 SecurityContextHolder.getContext().setAuthentication(authentication);
-
-                if (!principal.isSuperAdmin()) {
-                    Long tenantId = principal.getTenantId();
-                    if (tenantId == null) {
-                        response.sendError(HttpServletResponse.SC_FORBIDDEN,
-                            "Institute user must belong to a tenant");
-                        return;
-                    }
-                    Long jwtTenantId = jwtTokenProvider.getTenantId(token);
-                    if (jwtTenantId != null && !jwtTenantId.equals(tenantId)) {
-                        response.sendError(HttpServletResponse.SC_UNAUTHORIZED,
-                            "Tenant mismatch in token");
-                        return;
-                    }
-                    TenantContext.setTenantId(tenantId);
-                }
             }
 
             filterChain.doFilter(request, response);
         } finally {
             TenantContext.clear();
         }
+    }
+
+    private boolean isTenantActive(Long tenantId) {
+        return tenantRepository.findById(tenantId)
+            .map(Tenant::getStatus)
+            .map(status -> "ACTIVE".equalsIgnoreCase(status))
+            .orElse(false);
+    }
+
+    private void writeJsonError(HttpServletResponse response, int status, String code, String message)
+            throws IOException {
+        response.setStatus(status);
+        response.setCharacterEncoding(StandardCharsets.UTF_8.name());
+        response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+        String escaped = message.replace("\\", "\\\\").replace("\"", "\\\"");
+        response.getWriter().write(
+            "{\"success\":false,\"error\":{\"code\":\"" + code + "\",\"message\":\"" + escaped + "\"}}");
     }
 
     private String extractToken(HttpServletRequest request) {

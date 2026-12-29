@@ -15,6 +15,7 @@ import com.acadine.education.tenant.repository.PlanRepository;
 import com.acadine.education.tenant.repository.TenantRepository;
 import com.acadine.education.user.entity.User;
 import com.acadine.education.user.entity.UserRole;
+import com.acadine.education.user.repository.RefreshTokenRepository;
 import com.acadine.education.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -33,6 +34,7 @@ public class TenantService {
     private final TenantRepository tenantRepository;
     private final PlanRepository planRepository;
     private final UserRepository userRepository;
+    private final RefreshTokenRepository refreshTokenRepository;
     private final org.springframework.security.crypto.password.PasswordEncoder passwordEncoder;
     private final ObjectMapper objectMapper;
 
@@ -97,8 +99,20 @@ public class TenantService {
     public TenantResponse updateStatus(Long id, String status) {
         Tenant tenant = tenantRepository.findById(id)
             .orElseThrow(() -> new ResourceNotFoundException("Tenant", id));
-        tenant.setStatus(status);
+        String normalized = status != null ? status.trim().toUpperCase() : "";
+        if (!"ACTIVE".equals(normalized) && !"INACTIVE".equals(normalized)) {
+            throw new IllegalArgumentException("Status must be ACTIVE or INACTIVE");
+        }
+        tenant.setStatus(normalized);
         tenant = tenantRepository.save(tenant);
+
+        // When an institute is deactivated, revoke sessions so admins/users cannot stay signed in.
+        if ("INACTIVE".equals(normalized)) {
+            for (User user : userRepository.findAllByTenantId(tenant.getId())) {
+                refreshTokenRepository.deleteByUserId(user.getId());
+            }
+        }
+
         String planName = tenant.getPlanId() != null
             ? planRepository.findById(tenant.getPlanId()).map(Plan::getName).orElse(null)
             : null;

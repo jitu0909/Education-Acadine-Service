@@ -45,11 +45,20 @@ public class GlobalExceptionHandler {
             .body(ApiResponse.error("INVALID_CREDENTIALS", "Invalid email or password"));
     }
 
+    @ExceptionHandler(InstituteInactiveException.class)
+    public ResponseEntity<ApiResponse<Void>> handleInstituteInactive(InstituteInactiveException ex) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN)
+            .body(ApiResponse.error("INSTITUTE_INACTIVE", ex.getMessage()));
+    }
+
     @ExceptionHandler(DisabledException.class)
     public ResponseEntity<ApiResponse<Void>> handleDisabled(DisabledException ex) {
+        String message = ex.getMessage();
+        if (message == null || message.isBlank() || "User is disabled".equalsIgnoreCase(message)) {
+            message = "This account has been deactivated. Contact your institute admin.";
+        }
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-            .body(ApiResponse.error("ACCOUNT_DISABLED",
-                "This account has been deactivated. Contact your institute admin."));
+            .body(ApiResponse.error("ACCOUNT_DISABLED", message));
     }
 
     @ExceptionHandler(InternalAuthenticationServiceException.class)
