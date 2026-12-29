@@ -335,7 +335,7 @@ export default function LoginPage() {
               <p>{forgotSuccess}</p>
               <p className="mt-2 text-xs text-emerald-700/90">
                 Did not get an email? Confirm the address is correct, check spam, then try again.
-                If your institute email delivery is not configured on the server, ask Super Admin
+                If your institute email delivery is not configured on the server, ask Edvexa Team
                 to finish email setup.
               </p>
             </div>

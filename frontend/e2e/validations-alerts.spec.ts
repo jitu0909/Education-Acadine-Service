@@ -105,7 +105,7 @@ test.describe("Validations, alerts, notifications", () => {
       await page.locator("#password").fill(DEMO.admin.password);
       await page.getByRole("button", { name: /Sign in to portal/i }).click();
       await expect(
-        page.getByRole("alert").getByText(/institute is currently inactive|contact Super Admin/i)
+        page.getByRole("alert").getByText(/institute is currently inactive|contact Edvexa Team/i)
       ).toBeVisible({ timeout: 30_000 });
     } finally {
       await setTenantStatus(request, saToken, tenantId, "ACTIVE");

@@ -56,7 +56,7 @@ test.describe("Auth", () => {
     await page.getByRole("button", { name: /Sign in to portal/i }).click();
     await expect(
       page.getByRole("alert").filter({
-        hasText: /institute is currently inactive|contact Super Admin/i,
+        hasText: /institute is currently inactive|contact Edvexa Team/i,
       })
     ).toBeVisible({ timeout: 45_000 });
     await expect(page).toHaveURL(/\/login/);
